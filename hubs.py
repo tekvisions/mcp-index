@@ -12,6 +12,7 @@ FONTS = "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&f
 LISTED_CAP = 120
 EXTENDED_CAP = 60
 SKIP = {"Other"}
+YEAR = ["2026"]  # set from the snapshot date by write()
 
 
 def esc(v):
@@ -71,7 +72,8 @@ def groups(data):
 
 
 def category_title(cat, n):
-    for t in (f"{cat} MCP Servers ({n:,}) | MCP Index", f"{cat} MCP Servers | MCP Index", f"{cat} MCP Servers"):
+    year = YEAR[0]
+    for t in (f"{cat} MCP Servers {year} ({n:,}) | MCP Index", f"{cat} MCP Servers ({n:,}) | MCP Index", f"{cat} MCP Servers | MCP Index", f"{cat} MCP Servers"):
         if len(t) <= 60:
             return t
     return t[:59] + "…"
@@ -81,6 +83,7 @@ def write(static, data):
     """Write hub pages; return [(url, lastmod)] for the sitemap."""
     static = pathlib.Path(static)
     day = data["generated_date"]
+    YEAR[0] = day[:4]
     g = groups(data)
     cats = sorted((c for c in g if c not in SKIP), key=lambda c: -len(g[c]["listed"]))
     urls = [(SITE + "/categories/", day)]
@@ -178,7 +181,7 @@ def write_topics(static, data):
         own = [x for x in listed + ext if any((x.get("name") or "").lower().startswith(p) for p in vendors)]
         remote = sum(1 for x in listed + ext if x.get("transport") == "Remote")
         url = f"{SITE}/servers/{slug}/"
-        title = next(t for t in (f"{label} MCP Servers ({n:,}) | MCP Index", f"{label} MCP Servers | MCP Index", f"{label} MCP Servers") if len(t) <= 60)
+        title = next(t for t in (f"{label} MCP Server: URL, Setup & {n:,} Options | MCP Index", f"{label} MCP Servers ({n:,}) | MCP Index", f"{label} MCP Servers | MCP Index", f"{label} MCP Servers") if len(t) <= 60)
         desc = clamp(f"{n:,} {label} MCP servers in the official MCP registry as of {day}, {remote:,} of them remote, with install commands or endpoints and update dates for each.")
         own_txt = (" Published under the vendor's own registry namespace: " + ", ".join(f'<a href="/s/{esc(x["slug"])}">{esc(x["name"])}</a>' for x in own[:3]) + ".") if own else ""
         intro = (f'<p class="d-desc"><strong>As of {esc(day)}, {n:,} servers in the official MCP registry mention {esc(label)}</strong>: '
@@ -210,7 +213,7 @@ def write_topics(static, data):
              "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/s/{x['slug']}", "name": x.get("title") or x["name"]} for i, x in enumerate(rem[:100])]}
     dest = static / "remote" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page(f"Remote MCP Servers ({len(rem):,}) | MCP Index", desc, url, [("Home", SITE + "/"), ("Remote servers", url)], body, [items]))
+    dest.write_text(page(f"Remote MCP Servers: {len(rem):,} Hosted URLs ({day[:4]}) | MCP Index", desc, url, [("Home", SITE + "/"), ("Remote servers", url)], body, [items]))
     urls.append((url, day))
     # Topics index
     links = "".join(f'<a class="chip" href="/servers/{s}/">{esc(l)}<span class="n">{n:,}</span></a>' for s, l, n in made)
@@ -273,5 +276,5 @@ def write_stats(static, data):
                "isBasedOn": "https://registry.modelcontextprotocol.io/", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "/stats.json"}]}
     dest = static / "stats" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page(f"MCP Registry Statistics ({day}) | MCP Index", desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset]))
+    dest.write_text(page(f"MCP Server Stats {day[:4]}: {listed:,} Servers Tracked | MCP Index", desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset]))
     return [(url, day)]

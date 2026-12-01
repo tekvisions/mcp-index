@@ -544,10 +544,23 @@ def _recency_phase(ud):
 GENERIC_TITLES = {"site", "mcp", "mcp-server", "mcp server", "server", "api", "app", "tools"}
 
 
+_ACRONYMS = {"mcp": "MCP", "api": "API", "ai": "AI", "sql": "SQL", "aws": "AWS", "gcp": "GCP", "s3": "S3", "llm": "LLM", "ui": "UI",
+             "cli": "CLI", "sdk": "SDK", "pdf": "PDF", "seo": "SEO", "crm": "CRM", "http": "HTTP", "url": "URL", "db": "DB", "id": "ID", "io": "IO", "json": "JSON"}
+
+
+def display_name(title, name):
+    """Readable server name. Publisher titles that are slug-shaped
+    ("playwright-mcp", "mcp_aws_s3-server") become "Playwright MCP"; real titles stay."""
+    base = re.sub(r"\s+", " ", (title or (name or "server").split("/")[-1])).strip()
+    if re.fullmatch(r"[a-z0-9]+(?:[-_.][a-z0-9]+)+|[a-z0-9]+", base):
+        base = " ".join(_ACRONYMS.get(w, w.capitalize()) for w in re.split(r"[-_.]+", base) if w)
+    return base
+
+
 def seo_title(title, name, duplicate):
-    """<=60-char, unique-leaning title. Generic or repeated publisher titles get the
-    registry identity so 349 servers titled "site" stop sharing one <title>."""
-    base = re.sub(r"\s+", " ", (title or name or "server")).strip()
+    """<=60-char title in the researched shape "<Name> MCP Server: Install & Config JSON".
+    Generic or repeated publisher titles carry the registry name so they stay unique."""
+    base = display_name(title, name)
     if (duplicate or base.lower() in GENERIC_TITLES) and name and name.lower() != base.lower():
         tag = f" ({name})"
         if len(base) + len(tag) > 60:
@@ -555,11 +568,49 @@ def seo_title(title, name, duplicate):
             base = (base[:room].rstrip(" -—·,(") + "…" + tag) if room >= 8 else name
         else:
             base += tag
-    core = base if re.search(r"\bmcp\b", base, re.I) else f"{base} MCP server"
-    for full in (f"{core} | MCP Index", core, base):
+    core = base if re.search(r"\bmcp\b", base, re.I) else f"{base} MCP Server"
+    if re.search(r"\bmcp\b", base, re.I) and not re.search(r"\bserver\b", base, re.I) and "(" not in base:
+        core = f"{base} Server"
+    for full in (f"{core}: Install & Config JSON | MCP Index", f"{core}: Install & Config JSON", f"{core} | MCP Index", core, base):
         if len(full) <= 60:
             return full
     return base[:59].rstrip(" -—·,(") + "…"
+
+
+# Registry namespaces owned by a product's maker (the registry authenticates
+# namespace ownership). Used to label vendor entries and to let them keep the clean
+# title when publisher titles collide.
+VENDOR_NAMESPACES = {
+    "github": ("io.github.github/",), "playwright": ("io.github.microsoft/playwright",), "notion": ("com.notion/",),
+    "supabase": ("com.supabase/",), "sentry": ("io.github.getsentry/",), "filesystem": ("io.github.modelcontextprotocol/",),
+    "context7": ("io.github.upstash/context7",),
+}
+
+
+def is_vendor(name, word):
+    return any((name or "").lower().startswith(p) for p in VENDOR_NAMESPACES.get(word, ()))
+
+
+def unique_titles(servers):
+    """Final <title> per registry name, unique case-insensitively across all pages
+    passed in. Within a collision the publisher whose namespace contains the name's
+    first word keeps the clean title (io.github.github for "GitHub"), else the earliest
+    published; every other member carries its registry name."""
+    groups = {}
+    for s in servers:
+        groups.setdefault(seo_title(s.get("title"), s.get("name"), False).lower(), []).append(s)
+    out = {}
+    for members in groups.values():
+        def rank(s):
+            name = (s.get("name") or "").lower()
+            first = (re.findall(r"[a-z0-9]+", display_name(s.get("title"), s.get("name")).lower()) or [""])[0]
+            owner = (owner_of(s.get("name") or "")[0] or "").lower()
+            return (0 if is_vendor(name, first) else 1, 0 if first and owner and (first == owner or owner.startswith(first)) else 1, s.get("published_at") or "9999", name)
+        members = sorted(members, key=rank)
+        out[members[0].get("name")] = seo_title(members[0].get("title"), members[0].get("name"), False)
+        for s in members[1:]:
+            out[s.get("name")] = seo_title(s.get("title"), s.get("name"), True)
+    return out
 
 
 def seo_description(server):
@@ -586,7 +637,7 @@ def seo_description(server):
     return text
 
 
-def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
+def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None):
     """Static-generate /s/<slug>/index.html for every server — the SEO surface.
     Reuses the hub's exact header/nav/footer/theme (style.css). Shared head/footer
     built once for speed; only the per-server body is templated in the loop.
@@ -602,9 +653,10 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
     for s in servers:
         by_cat.setdefault(s.get("category") or "Other", []).append(s)
     cat_total = {c: len(v) for c, v in by_cat.items()}
+    final_titles = titles if titles is not None else unique_titles(servers)
     title_counts = {}
     for s in servers:
-        k = (s.get("title") or s.get("name") or "").strip().lower()
+        k = display_name(s.get("title"), s.get("name")).lower()
         title_counts[k] = title_counts.get(k, 0) + 1
 
     s_root = os.path.join(out_dir, "s")
@@ -705,7 +757,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
         canon = f"{SITE}/s/{slug}"
         cat_href = "/categories/" if cat == "Other" else f"/category/{category_slug(cat)}/"
 
-        page_title = seo_title(title, name, title_counts.get((title or "").strip().lower(), 0) > 1)
+        page_title = final_titles.get(name) or seo_title(title, name, False)
         meta_desc = seo_description(s)
 
         # JSON-LD: BreadcrumbList + SoftwareApplication
@@ -876,9 +928,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
         upd = (s.get("updated_at") or "")[:10]
         pkg_label = next((p.get("registryType") for p in (s.get("packages") or []) if isinstance(p, dict) and p.get("identifier") == coord), None)
         if transport == "Remote" and coord:
-            summary = f"{title} is an MCP server listed in the official MCP registry as {name}, available as a hosted (remote) endpoint and as the {pkg_label or 'published'} package {coord}."
+            summary = f"{display_name(title, name)} is an MCP server listed in the official MCP registry as {name}, available as a hosted (remote) endpoint and as the {pkg_label or 'published'} package {coord}."
         else:
-            summary = f"{title} is a {kind_txt + ' ' if kind_txt else ''}MCP server listed in the official MCP registry as {name}"
+            summary = f"{display_name(title, name)} is a {kind_txt + ' ' if kind_txt else ''}MCP server listed in the official MCP registry as {name}"
             if coord:
                 summary += f", distributed as the {pkg_label or 'published'} package {coord}"
             summary += "."
@@ -985,7 +1037,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
             '<a class="back" href="/">← Back to the index</a>'
             '<div class="d-head"><div class="d-title">'
             f'<div class="d-kicker"><span class="d {e(health)}"></span>{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""}</div>'
-            f'<h1>{e(title)}{new_badge}</h1>'
+            f'<h1>{e(display_name(title, name))}{new_badge}</h1>'
             f'<div class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name">{e(name)} <span class="ncopy">copy</span></div></div></div>'
             f'{summary_html}{desc_html}'
             f'<div class="d-actions">{actions_html}</div>'

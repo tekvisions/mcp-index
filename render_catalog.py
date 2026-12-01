@@ -15,6 +15,8 @@ def static_chrome(text,data,part,page,total):
  text=text.replace('<div class="toggles" id="toggles"></div>','<div class="toggles" id="toggles">'+chip('New ⚡','onlyNew','new',data.get('new_this_week',0))+chip('Remote','transport','Remote')+chip('Local','transport','Local')+chip('Recent registry update','health','active')+'</div>')
  first=(page-1)*PAGE_SIZE
  text=text.replace('<div class="count" id="count"></div>',f'<div class="count" id="count">Showing <b>{first+1:,}–{first+len(part):,}</b> of <b>{total:,}</b> listed servers</div>')
+ if page==1 and day:
+  text=re.sub(r'<title>.*?</title>',lambda m:'<title>'+e(next(x for x in (f'MCP Server List {day[:4]}: Search {total:,} MCP Servers | MCP Index',f'MCP Server List {day[:4]} | MCP Index') if len(x)<=60))+'</title>',text,count=1)
  if day:
   text=re.sub(r'(<span id="liveline">)[^<]*(</span>)',lambda m:m.group(1)+'Official MCP registry snapshot · updated <time datetime="'+e(data['generated_at'])+'">'+e(day)+'</time>'+m.group(2),text)
   text=re.sub(r'(<span id="footgen">)[^<]*(</span>)',lambda m:m.group(1)+'Last successful snapshot '+e(day)+' · refreshed daily from the official registry'+m.group(2),text)
@@ -58,7 +60,9 @@ def render(root,template):
    text=re.sub(r'<title>.*?</title>',f'<title>MCP server list, page {page} of {pages} | The MCP Index</title>',text)
    span=sorted(str(x.get('updated_at') or '')[:10] for x in part if x.get('updated_at'))
    when=(f' updated {span[0]}' if span[0]==span[-1] else f' updated {span[0]} to {span[-1]}') if span else ''
-   desc=f'MCP server list page {page} of {pages}: servers {(page-1)*PAGE_SIZE+1:,}–{(page-1)*PAGE_SIZE+len(part):,} of {len(rows):,} in the official registry,{when}, newest first.'
+   desc=f'MCP server list page {page} of {pages}: servers {(page-1)*PAGE_SIZE+1:,}–{(page-1)*PAGE_SIZE+len(part):,} of {len(rows):,} in the official MCP registry,{when}, newest first.'
+   longer=desc[:-1]+', with install details.'
+   desc=longer if len(longer)<=160 else desc
    text=re.sub(r'<meta name="description" content="[^"]*">',lambda m:'<meta name="description" content="'+html.escape(desc,quote=True)+'">',text,count=1)
    text=re.sub(r'<script[^>]+src="app.js[^\"]*"[^>]*></script>','',text)
    a=text.index('  <div class="controls">');b=text.index('  <div class="colhead"',a)
