@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The MCP Index — data builder.
+"""getmcpindex — data builder.
 
 Pulls the OFFICIAL Model Context Protocol registry (registry.modelcontextprotocol.io),
 dedupes to the latest version per server, derives category + freshness + transport,
@@ -8,6 +8,8 @@ comes from the registry response.
 """
 import json, os, re, html, math, shutil, sys, time, urllib.request, urllib.parse
 from datetime import datetime, timezone
+import shell
+from shell import SUFFIX
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://getmcpindex.com"
@@ -209,7 +211,7 @@ BADGE_HARD_CAP = 600
 
 
 def _badge_svg(s: dict) -> str:
-    """shields.io-style embeddable rank badge. Left label "MCP Index", right
+    """shields.io-style embeddable rank badge. Left label "getmcpindex", right
     "#<rank>" in the mesh node-blue; appends "▲N" when the server climbed
     (rank_delta > 0). Self-contained, theme-neutral, accessible (role/title).
     Character-width estimation keeps the right pill snug without a web font."""
@@ -218,14 +220,14 @@ def _badge_svg(s: dict) -> str:
     rd = s.get("rank_delta")
     if isinstance(rd, int) and rd > 0:
         rank_txt = f"{rank_txt} ▲{rd}"
-    label = "MCP Index"
+    label = "getmcpindex"
     name = s.get("name", "") or ""
     title = s.get("title") or name
     # ~6px per char @ 11px Verdana-ish; +pad. Stable, no font metrics needed.
     lw = len(label) * 6 + 18
     rw = len(rank_txt) * 6 + 18
     total = lw + rw
-    aria = f"MCP Index — {html.escape(title)} ranked {rank_txt}"
+    aria = f"getmcpindex: {html.escape(title)} ranked {rank_txt}"
     # unique gradient id per badge. Use the COLLISION-RESOLVED s["slug"] (assign_slugs
     # appends -2/-3… on dupes) rather than re-slugifying the name — so two servers that
     # slugify to the same base never produce a duplicate id. Re-filtered to [a-z0-9-]
@@ -239,12 +241,13 @@ def _badge_svg(s: dict) -> str:
         f'<stop offset="0" stop-color="#fff" stop-opacity=".12"/>'
         f'<stop offset="1" stop-opacity=".12"/></linearGradient>'
         f'<rect rx="3" width="{total}" height="20" fill="#555"/>'
-        f'<rect rx="3" x="{lw}" width="{rw}" height="20" fill="#1d6fe0"/>'
+        f'<rect rx="3" width="{lw}" height="20" fill="#0F445C"/>'
+        f'<rect rx="3" x="{lw}" width="{rw}" height="20" fill="#FF8449"/>'
         f'<rect rx="3" width="{total}" height="20" fill="url(#{gid})"/>'
         f'<g fill="#fff" text-anchor="middle" '
         f'font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="11">'
         f'<text x="{lw/2:.0f}" y="14">{label}</text>'
-        f'<text x="{lw + rw/2:.0f}" y="14" font-weight="bold">{html.escape(rank_txt)}</text>'
+        f'<text x="{lw + rw/2:.0f}" y="14" font-weight="bold" fill="#0A2E3E">{html.escape(rank_txt)}</text>'
         f'</g></svg>'
     )
 
@@ -318,11 +321,11 @@ def generate_feed(data, badge_slugs=None, out_dir=None) -> None:
 
     feed = {
         "$schema_version": "1",
-        "generator": "The MCP Index (Kymata Labs)",
+        "generator": "getmcpindex (Kymata Labs)",
         "generated_at": data.get("generated_at"),
         "site": SITE,
         "docs": f"{SITE}/#how",
-        "license": "Data derived from the official Model Context Protocol registry; attribution to The MCP Index (getmcpindex.com) appreciated.",
+        "license": "Data derived from the official Model Context Protocol registry; attribution to getmcpindex (getmcpindex.com) appreciated.",
         "count": len(servers),
         "items": [_item(s) for s in servers],
         "movers": data.get("movers", []),
@@ -349,7 +352,7 @@ def generate_rss(data, out_dir=None) -> None:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     rfc = format_datetime(dt)
-    title = "The MCP Index — every Model Context Protocol server"
+    title = "getmcpindex: every Model Context Protocol server"
     desc = ("A living, freshness-tracked index of MCP servers from the official registry — "
             "categorized and updated daily from public source signals.")
     items = []
@@ -598,7 +601,7 @@ def seo_title(title, name, duplicate):
     core = base if re.search(r"\bmcp\b", base, re.I) else f"{base} MCP Server"
     if re.search(r"\bmcp\b", base, re.I) and not re.search(r"\bserver\b", base, re.I) and "(" not in base:
         core = f"{base} Server"
-    for full in (f"{core}: Install & Config JSON | MCP Index", f"{core}: Install & Config JSON", f"{core} | MCP Index", core, base):
+    for full in (f"{core}: Install & Config JSON" + SUFFIX, f"{core}: Install & Config JSON", f"{core}" + SUFFIX, core, base):
         if len(full) <= 60:
             return full
     return base[:59].rstrip(" -—·,(") + "…"
@@ -692,81 +695,15 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
     if page_sink is None:
         os.makedirs(s_root, exist_ok=True)
 
-    # built once — shared chrome
+    # built once: shared chrome from shell.py (same head, header and footer as every page)
     head_top = (
         '<!DOCTYPE html><html lang="en"><head>\n'
         '<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
     )
-    head_static = (
-        '<meta name="theme-color" content="#e7edf3">\n'
-        '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
-        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-        '<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'"><noscript><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"></noscript>\n'
-        '<link rel="icon" href="/favicon.svg">\n'
-        '<link rel="stylesheet" href="/style.css">\n'
-        '<script>(function(){try{var t=localStorage.getItem("theme");'
-        'if(!t){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches)?"dark":"light";}'
-        'document.documentElement.dataset.theme=t;}catch(e){}document.documentElement.classList.add(\'js\');})();</script>\n'
-    )
-    nav = (
-        '</head><body><canvas id="mesh" aria-hidden="true"></canvas>\n'
-        '<nav id="nav"><div class="wrap nav-in">\n'
-        '<a class="brand" href="/"><span class="mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none">'
-        '<circle cx="5" cy="6" r="2.2" fill="#1d6fe0"/><circle cx="19" cy="9" r="2.2" fill="#1d6fe0"/>'
-        '<circle cx="12" cy="18" r="2.2" fill="#0891b2"/><path d="M5 6 L19 9 M19 9 L12 18 M12 18 L5 6" stroke="#1d6fe0" stroke-width="1" opacity=".5"/></svg></span>'
-        'The MCP Index <span class="by">// Kymata Labs</span></a>\n'
-        '<div class="nav-links"><a href="/#index">Browse</a><a href="https://kymatalabs.com/" class="hidem">Kymata Labs ↗</a>'
-        '<button class="themebtn" id="themebtn" type="button" aria-label="Toggle dark mode" title="Toggle theme">'
-        '<svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
-        '<svg class="moon" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>'
-        '</div></div></nav>\n'
-    )
-    footer = (
-        '<footer><div class="wrap"><span class="mono" style="color:var(--node-soft)">How it\'s made</span>'
-        '<h2>The registry of record, made <em>browsable.</em></h2>'
-        '<p>The MCP Index pulls the <a class="inl" href="https://registry.modelcontextprotocol.io/" target="_blank" rel="noopener">official Model Context Protocol registry</a> '
-        'every day, dedupes to the latest version of each server, infers a category, and checks freshness. '
-        'It\'s the registry\'s own data, made fast to search and pleasant to read. Published by '
-        '<a class="inl" href="https://kymatalabs.com/" target="_blank" rel="noopener">Kymata Labs</a>.</p>'
-        '<div class="foot-row"><span>Updated daily from the official registry</span>'
-        '<span>© 2026 Kymata Labs · The MCP Index</span><a href="https://kymatalabs.com/">kymatalabs ↗</a></div></div></footer>\n'
-    )
-    theme_js = (
-        '<script>'
-        '(function(){var cv=document.getElementById("mesh");if(!cv)return;'
-        'if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches)return;'
-        'var ctx=cv.getContext("2d"),W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2),nodes=[],raf,COL;'
-        'function rt(){var d=document.documentElement.dataset.theme==="dark";'
-        'COL=d?{line:"61,139,242",node:"118,174,246",hub:"34,184,214"}:{line:"29,111,224",node:"29,111,224",hub:"8,145,178"};}'
-        'function size(){W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);build();}'
-        'function build(){var c=Math.max(20,Math.min(48,Math.round(W*H/30000)));nodes=[];for(var i=0;i<c;i++)nodes.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.22,vy:(Math.random()-.5)*.22,r:Math.random()<.18?2.6:1.6,hub:Math.random()<.18});}'
-        'var LINK=132;function frame(){ctx.clearRect(0,0,W,H);for(var i=0;i<nodes.length;i++){var a=nodes[i];a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H)a.vy*=-1;}'
-        'for(var i=0;i<nodes.length;i++)for(var j=i+1;j<nodes.length;j++){var a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy);if(d<LINK){var o=(1-d/LINK)*.3;ctx.strokeStyle="rgba("+COL.line+","+o.toFixed(3)+")";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}'
-        'for(var i=0;i<nodes.length;i++){var a=nodes[i];ctx.beginPath();ctx.arc(a.x,a.y,a.r,0,6.2832);ctx.fillStyle=a.hub?"rgba("+COL.hub+",.9)":"rgba("+COL.node+",.65)";ctx.fill();}raf=requestAnimationFrame(frame);}'
-        'rt();size();window.addEventListener("resize",size);window.addEventListener("themechange",rt);'
-        'document.addEventListener("visibilitychange",function(){if(document.hidden)cancelAnimationFrame(raf);else raf=requestAnimationFrame(frame);});raf=requestAnimationFrame(frame);})();'
-        '(function(){var b=document.getElementById("themebtn");if(!b)return;function set(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("theme",t);}catch(e){}'
-        'var m=document.querySelector(\'meta[name="theme-color"]\');if(m)m.setAttribute("content",t==="dark"?"#0a1320":"#e7edf3");window.dispatchEvent(new Event("themechange"));}'
-        'b.addEventListener("click",function(){set(document.documentElement.dataset.theme==="dark"?"light":"dark");});})();'
-        # copy-to-clipboard for [data-copy] (code snippet + registry name)
-        '(function(){function flash(el){if(!el||el.classList.contains("ok"))return;var p=el.getAttribute("data-orig");if(p==null){p=el.textContent;el.setAttribute("data-orig",p);}'
-        'el.textContent="copied ✓";el.classList.add("ok");setTimeout(function(){el.textContent=el.getAttribute("data-orig")||p;el.classList.remove("ok");},1400);}'
-        'function legacy(t){try{var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();document.execCommand("copy");document.body.removeChild(a);}catch(e){}}'
-        'function copy(t,btn){flash(btn);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).catch(function(){legacy(t);});}else{legacy(t);}}'
-        'document.addEventListener("click",function(ev){var host=ev.target.closest("[data-copy]");if(!host)return;'
-        'var t=host.getAttribute("data-copy");var btn=ev.target.closest(".copy")||host.querySelector(".copy")||host.querySelector(".ncopy")||host;copy(t,btn);});})();'
-        # setup tabs: click or arrow keys switch panels (all panels stay in the HTML)
-        '(function(){var l=document.querySelector(\'[role=tablist]\');if(!l)return;var t=[].slice.call(l.querySelectorAll(\'[role=tab]\'));'
-        'function go(i){t.forEach(function(b,j){var on=i===j;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1;'
-        'var p=document.getElementById(b.getAttribute("aria-controls"));if(p)p.classList.toggle("on",on);});t[i].focus();}'
-        't.forEach(function(b,i){b.addEventListener("click",function(){go(i);});b.addEventListener("keydown",function(ev){'
-        'if(ev.key==="ArrowRight"){ev.preventDefault();go((i+1)%t.length);}else if(ev.key==="ArrowLeft"){ev.preventDefault();go((i-1+t.length)%t.length);}});});})();'
-        # scroll-reveal for detail cards
-        '(function(){var els=document.querySelectorAll(".d-card,.d-grid");if(!("IntersectionObserver"in window)||(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches)){els.forEach(function(e){e.classList.add("in");});return;}'
-        'var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}});},{rootMargin:"0px 0px -8% 0px"});'
-        'els.forEach(function(e){io.observe(e);});})();'
-        '</script></body></html>'
-    )
+    head_static = shell.head() + f'<meta property="og:site_name" content="{shell.BRAND}">'
+    nav = '</head><body>' + shell.header()
+    footer = shell.footer()
+    theme_js = shell.scripts() + '</body></html>'
 
     e = html.escape
 
@@ -1078,13 +1015,13 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         embed_block = ""
         if slug in badge_slugs:
             badge_url = f"{SITE}/badge/{slug}.svg"
-            embed_md = f"[![MCP Index rank]({badge_url})]({canon})"
-            embed_html = f'<a href="{canon}"><img src="{badge_url}" alt="MCP Index rank"></a>'
+            embed_md = f"[![getmcpindex rank]({badge_url})]({canon})"
+            embed_html = f'<a href="{canon}"><img src="{badge_url}" alt="getmcpindex rank"></a>'
             embed_block = (
                 '<section class="d-card embed">'
                 '<h2 class="d-h">📛 Embed this badge</h2>'
-                '<p class="run-note">Show your live MCP Index rank in your README — it updates daily and links back here.</p>'
-                f'<p style="margin-top:14px"><img src="{attr(badge_url)}" alt="MCP Index rank badge for {attr(title)}" style="vertical-align:middle"></p>'
+                '<p class="run-note">Show your live getmcpindex rank in your README — it updates daily and links back here.</p>'
+                f'<p style="margin-top:14px"><img src="{attr(badge_url)}" alt="getmcpindex rank badge for {attr(title)}" style="vertical-align:middle"></p>'
                 '<div style="margin-top:14px">'
                 '<div class="run-head"><span class="run-label">Markdown</span></div>'
                 f'<pre class="code" data-copy="{attr(embed_md)}"><code>{e(embed_md)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
@@ -1094,24 +1031,28 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
                 '</section>'
             )
 
+        npm_w = s.get("npm_weekly") if isinstance(s.get("npm_weekly"), int) else None
+        height = 0.55 + 0.45 * min(1.0, max(0.0, (math.log10(npm_w) - 3) / 4)) if npm_w else 0.75
+        figs = "".join(x for x in (
+            f'<div><b>{npm_w:,}</b> npm / week</div>' if npm_w else "",
+            f'<div><b>{gh["stars"]:,}</b> stars · {e(gh.get("fetched") or "")}</div>' if gh and isinstance(gh.get("stars"), int) else "",
+            '<div>summit height = installs (log)</div>' if npm_w else ""))
+        side = setup_block.replace('class="d-card run"', 'class="install run"', 1) if setup_block else install_block.replace('class="d-card run"', 'class="install run"', 1)
         body = (
-            '<main class="detail"><div class="wrap">'
+            '<main class="detail">'
+            f'<section class="strip summit">{shell.terrain([(0.7, 0.45, height), (0.9, 0.8, 0.3)])}<div class="wrap strip-in">'
             '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span class="sep">/</span>'
             f'<a href="/categories/">Categories</a><span class="sep">/</span><a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
             f'<span>{e(title)}</span></nav>'
-            '<a class="back" href="/">← Back to the index</a>'
-            '<div class="d-head"><div class="d-title">'
-            f'<div class="d-kicker"><span class="d {e(health)}"></span>{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""}</div>'
             f'<h1>{e(display_name(title, name))}{new_badge}</h1>'
-            f'<div class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name">{e(name)} <span class="ncopy">copy</span></div></div></div>'
+            f'<p class="by">{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""} · <span class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name"><code>{e(name)}</code> <span class="ncopy copy">copy</span></span></p>'
+            '</div>' + (f'<div class="summit-figs">{figs}</div>' if figs else '') + '</section>'
+            '<div class="wrap d-layout"><div class="d-main">'
             f'{summary_html}{desc_html}{signals_html}'
             f'<div class="d-actions">{actions_html}</div>'
             f'{facts}'
-            '<div class="d-cols">'
-            f'{install_block}'
+            f'{install_block if setup_block else ""}'
             f'{recency_block}'
-            '</div>'
-            f'{setup_block}'
             f'{about_block}'
             f'{embed_block}'
             f'{peers_block}'
@@ -1119,7 +1060,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<div>Published · <b>{e(_fmt_date(s.get("published_at")))}</b></div>'
             f'<div>Updated · <b>{e(_fmt_date(s.get("updated_at")))}</b></div>'
             f'<div>Source · <b>official Model Context Protocol registry</b></div>'
-            '</div></div></main>'
+            f'</div></div><aside class="d-side" aria-label="Install">{side}</aside></div></main>'
         )
 
         page = head_top + head_dyn + head_static + nav + body + footer + theme_js
@@ -1154,11 +1095,11 @@ def write_sitemap(servers, out_dir=None):
 def write_llms_txt(data, out_dir=None):
     out_dir = out_dir or HERE
     sc = data.get("server_count", len(data.get("servers", [])))
-    txt = f"""# The MCP Index
+    txt = f"""# getmcpindex
 
 > A living, searchable index of every server in the official Model Context Protocol (MCP) registry — categorized, freshness-tracked, and updated daily at Kymata Labs.
 
-The MCP Index is the registry of record made browsable. It pulls the official MCP registry (registry.modelcontextprotocol.io) once per day, dedupes to the latest version of each server, infers a category, and computes freshness (active / maintained / stale) from each server's last update. No data is hand-maintained or fabricated — every field comes from the registry response.
+getmcpindex is the registry of record made browsable. It pulls the official MCP registry (registry.modelcontextprotocol.io) once per day, dedupes to the latest version of each server, infers a category, and computes freshness (active / maintained / stale) from each server's last update. No data is hand-maintained or fabricated — every field comes from the registry response.
 
 - Servers indexed: {sc}
 - Source: registry.modelcontextprotocol.io (official MCP registry)

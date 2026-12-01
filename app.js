@@ -1,4 +1,4 @@
-/* The MCP Index — search + filter + sort, rendered from the official registry data.
+/* getmcpindex — search + filter + sort, rendered from the official registry data.
    Vanilla JS, no deps. Public registry data: data.json. */
 (function(){
   "use strict";
@@ -168,7 +168,7 @@
 
   function injectItemList(data){
     var top=(data.servers||[]).slice(0,50);
-    var ld={"@context":"https://schema.org","@type":"ItemList","name":"The MCP Index — featured servers",
+    var ld={"@context":"https://schema.org","@type":"ItemList","name":"getmcpindex: featured servers",
       "numberOfItems":top.length,
       "itemListElement":top.map(function(s,i){return {"@type":"ListItem","position":i+1,
         "url":"https://getmcpindex.com/s/"+(s.slug||slugify(s.name)),"name":s.title||s.name};})};
