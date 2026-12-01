@@ -8,7 +8,7 @@ import html, json, pathlib
 import shell
 from build_data import category_slug
 
-SITE = "https://mcp.kymatalabs.com"
+SITE = "https://getmcpindex.com"
 LISTED_CAP = 120
 EXTENDED_CAP = 60
 SKIP = {"Other"}

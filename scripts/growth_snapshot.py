@@ -10,7 +10,7 @@ instead of guessing numbers.
 """
 import argparse, datetime, json, os, pathlib, re, shutil, subprocess, urllib.error, urllib.request
 
-SITE = "https://mcp.kymatalabs.com"
+SITE = "https://getmcpindex.com"
 LEDGER = pathlib.Path(__file__).resolve().parents[1] / "docs/growth/ledger.json"
 
 

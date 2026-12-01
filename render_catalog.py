@@ -4,7 +4,7 @@ from build_data import assign_slugs
 import shell
 from shell import SUFFIX
 PAGE_SIZE=120
-SITE='https://mcp.kymatalabs.com'
+SITE='https://getmcpindex.com'
 PINS=((0.70,0.60),(0.86,0.36),(0.56,0.80),(0.92,0.74),(0.64,0.24))
 def short(n):return f'{n/1e6:.2f}M' if n>=1e6 else f'{round(n/1e3)}K'
 def home_sections(text,data,total):

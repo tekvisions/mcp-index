@@ -33,7 +33,7 @@ class SettleOnProduction(unittest.TestCase):
         pages = json.loads((func / 'pages.json').read_text()); pack = (func / 'pages.bin').read_bytes(); dic = (func / 'dictionary.bin').read_bytes()
         seen = {'/': 0}; ok = {'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "frame-ancestors 'none'"}
         def fetcher(url, method):
-            path = url.split('mcp.kymatalabs.com', 1)[1]
+            path = url.split('getmcpindex.com', 1)[1]
             if path.startswith('/s/'):
                 slug = path[3:].strip('/')
                 if slug not in pages: return 404, ok, b'nf'
@@ -49,13 +49,13 @@ class SettleOnProduction(unittest.TestCase):
 
     def test_production_check_waits_for_the_edge_then_passes(self):
         self.build(); slept = []
-        r = verify_release.verify(self.out, 'https://mcp.kymatalabs.com', self.root / 'v1.json', fetcher=self.serve(3), delay=0, sleeper=slept.append)
+        r = verify_release.verify(self.out, 'https://getmcpindex.com', self.root / 'v1.json', fetcher=self.serve(3), delay=0, sleeper=slept.append)
         self.assertEqual(r['status'], 'passed'); self.assertEqual(slept, [verify_release.SETTLE_SECONDS] * 3)
 
     def test_production_check_still_fails_when_the_edge_never_switches(self):
         self.build(); slept = []
         with self.assertRaisesRegex(test_reviewed_release.ReleaseError, 'mismatch: /'):
-            verify_release.verify(self.out, 'https://mcp.kymatalabs.com', self.root / 'v2.json', fetcher=self.serve(10**6), delay=0, sleeper=slept.append)
+            verify_release.verify(self.out, 'https://getmcpindex.com', self.root / 'v2.json', fetcher=self.serve(10**6), delay=0, sleeper=slept.append)
         self.assertEqual(len(slept), verify_release.SETTLE_ATTEMPTS - 1)
 
 
