@@ -7,6 +7,10 @@ import publication_state
 from verify_release import verify
 ROOT=pathlib.Path(__file__).resolve().parent
 
+def upload_failed_before_deployment(args,stdout,stderr):
+ """True only for `deploy` failing at the file-upload endpoint with no deployment in the output."""
+ return bool(args) and args[0]=='deploy' and '/v2/files' in stderr and 'dpl_' not in stdout+stderr and '"url"' not in stdout
+
 def cli(args,cwd,logdir,name):
  token=os.environ.get('VERCEL_TOKEN')
  command=['vercel',*args]+(['--token',token] if token else [])
@@ -14,6 +18,11 @@ def cli(args,cwd,logdir,name):
  # Never serialize argv/environment, which may contain the provider token.
  clean=lambda s:s.replace(token,'[REDACTED]') if token else s
  (logdir/(name+'.stdout')).write_text(clean(p.stdout));(logdir/(name+'.stderr')).write_text(clean(p.stderr))
+ if p.returncode and upload_failed_before_deployment(args,p.stdout,p.stderr):
+  # The CLI failed while uploading files, before any deployment existed
+  # (2026-11-30: /v2/files returned an HTML gateway page). Not ambiguous: one retry.
+  p=subprocess.run(command,cwd=cwd,text=True,capture_output=True,timeout=900)
+  (logdir/(name+'.retry.stdout')).write_text(clean(p.stdout));(logdir/(name+'.retry.stderr')).write_text(clean(p.stderr))
  if p.returncode:raise ReleaseError('Vercel '+name+' failed; inspect receipt before retrying any mutation')
  return json.loads(p.stdout) if '--format' in args else p.stdout
 

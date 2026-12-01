@@ -113,3 +113,16 @@ of the 2026-12-01 capture), so a monthly cutoff de-indexed pages that had only
 been quiet for weeks; the evidence requirements keep thin or unverifiable entries
 out of the index. Counts are published in `snapshot.json`
 (`indexable_outside_window_records`, `indexable_policy`, `route_states.extended`).
+
+## Release reliability: 2026-12-01
+
+Two of six scheduled releases (2026-11-25 to 11-30) failed without a content
+fault:
+- 2026-11-28: production verification read `/` 0.2 s after `vercel promote` and
+  received the previous deployment's bytes, so a good release was rolled back.
+  The production verifier now re-reads a status/bytes mismatch up to 12 times,
+  10 s apart (production host only), before failing. Candidate checks are unchanged.
+- 2026-11-30: `vercel deploy` failed when `/v2/files` returned an HTML gateway page
+  after the 122 MB upload, before any deployment existed. `publish_release.cli`
+  retries once only for `deploy` failures at the file-upload endpoint with no
+  deployment id in the output; every other failure still stops the release.
