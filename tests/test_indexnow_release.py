@@ -33,6 +33,21 @@ class IndexNowReleaseTest(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parents[1]
         self.assertEqual((root / f"{ix.KEY}.txt").read_text().strip(), ix.KEY)
 
+    def test_launch_hold_blocks_submission(self):
+        import sys
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            static = pathlib.Path(d) / ".vercel/output/static"; static.mkdir(parents=True)
+            (static / "data.json").write_text(json.dumps(self.data()))
+            (static / f"{ix.KEY}.txt").write_text(ix.KEY)
+            hold = pathlib.Path(d) / "LAUNCH_HOLD"; hold.write_text("x")
+            with mock.patch.object(ix, "HOLD", hold), mock.patch.object(ix, "submit") as sub, \
+                 mock.patch.object(sys, "argv", ["x", "--package", d]):
+                ix.main()
+                sub.assert_not_called()
+                hold.unlink(); ix.main()
+                sub.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
