@@ -40,5 +40,22 @@ class Hubs(unittest.TestCase):
             self.assertFalse((pathlib.Path(d) / 'category/other').exists())
 
 
+    def test_topic_pages_label_vendor_namespace_without_ranking_claims(self):
+        rows = [srv('io.github.github/github-mcp-server', 'GitHub', 'Manage GitHub issues and pull requests'),
+                srv('io.github.someone/gh-helper', 'GH helper', 'Search GitHub code', 'Local')] + \
+               [srv(f'org.example/gh{i}', f'GH {i}', 'GitHub repository tools') for i in range(3)]
+        data = {'generated_date': '2026-12-01', 'server_count': 5, 'servers': rows, 'extended': []}
+        with tempfile.TemporaryDirectory() as d:
+            urls = {u for u, _ in hubs.write_topics(d, data)}
+            self.assertIn('https://mcp.kymatalabs.com/servers/github/', urls)
+            self.assertNotIn('https://mcp.kymatalabs.com/servers/figma/', urls)
+            page = (pathlib.Path(d) / 'servers/github/index.html').read_text()
+            self.assertIn("Published under the vendor's own registry namespace", page)
+            self.assertEqual(page.count('Vendor namespace</span>'), 1)
+            body = page.lower().replace('official mcp registry', '').replace('official model context protocol registry', '')
+            self.assertNotRegex(body, r'\bbest\b|\btop \d|\bofficial\b')
+            remote = (pathlib.Path(d) / 'remote/index.html').read_text()
+            self.assertIn('As of 2026-12-01, 4 of the 5 listed servers', remote)
+
 if __name__ == '__main__':
     unittest.main()
