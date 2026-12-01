@@ -8,7 +8,7 @@ instead of guessing numbers.
   python scripts/growth_snapshot.py            # append today's entry
   python scripts/growth_snapshot.py --dry-run  # print it only
 """
-import argparse, datetime, json, pathlib, re, shutil, subprocess, urllib.request
+import argparse, datetime, json, os, pathlib, re, shutil, subprocess, urllib.error, urllib.request
 
 SITE = "https://mcp.kymatalabs.com"
 LEDGER = pathlib.Path(__file__).resolve().parents[1] / "docs/growth/ledger.json"
@@ -41,24 +41,37 @@ def site_surfaces():
     return out
 
 
-def vercel_bots():
-    cli = shutil.which("vercel")
-    if not cli:
-        return {"status": "unavailable", "reason": "vercel CLI not installed"}
-    cmd = [cli, "metrics", "vercel.request.count", "-p", "mcp-index", "--since", "1d", "--group-by", "bot_category",
-           "--scope", "techtalevisions-projects", "-F", "json", "--token", "dummy"]
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env={"VERCEL_TELEMETRY_DISABLED": "1", **__import__("os").environ})
+def vercel_query(cli, group):
+    cmd = [cli, "--scope", "techtalevisions-projects", "--token", "dummy", "metrics", "vercel.request.count",
+           "-p", "mcp-index", "--since", "1d", "--group-by", group, "-n", "25", "--json"]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env={**os.environ, "VERCEL_TELEMETRY_DISABLED": "1"})
+    out = p.stdout
     try:
-        body = json.loads(p.stdout[p.stdout.index("{"):])
+        body = json.loads(out[out.index("{"):])
     except ValueError:
-        return {"status": "error", "reason": (p.stderr or p.stdout)[-300:]}
+        return {"status": "error", "reason": (p.stderr or out)[-300:]}
     if "error" in body:
         return {"status": "unavailable", "reason": body["error"].get("code"), "message": body["error"].get("message")}
+    rows = body.get("summary") or body.get("data") or []
     totals = {}
-    for row in body.get("data", []):
-        key = row.get("bot_category") or "none"
-        totals[key] = totals.get(key, 0) + (row.get("value") or row.get("vercel.request.count") or 0)
-    return {"status": "ok", "window": "24h", "by_bot_category": totals}
+    for row in rows:
+        key = row.get(group) or "(none)"
+        totals[key] = totals.get(key, 0) + int(row.get("vercel_request_count_count") or 0)
+    return {"status": "ok", "window": "24h", "by_" + group: totals}
+
+
+def vercel_bots():
+    """24h request counts. Needs Vercel CLI >= 68 (older CLIs get payment_required for
+    this project); the dimension is camelCase. The free tier only serves the last 24h,
+    so run once a day at about the same UTC hour. Empty botCategory = not a known bot
+    (humans plus their asset requests)."""
+    cli = os.environ.get("VERCEL_CLI") or shutil.which("vercel")
+    if not cli:
+        return {"status": "unavailable", "reason": "vercel CLI not installed (need >= 68)"}
+    result = vercel_query(cli, "botCategory")
+    if result.get("status") == "ok":
+        result["top_bots"] = vercel_query(cli, "botName").get("by_botName")
+    return result
 
 
 def main():
