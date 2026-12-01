@@ -44,8 +44,30 @@ jobs:
       - run: node --test tests/*.test.mjs
       - name: Complete bounded registry traversal
         run: python registry_collect.py --out .release/capture
+      - name: Restore popularity-signal cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .signals-cache.json.gz
+          key: signals-${{ github.run_id }}
+          restore-keys: signals-
+      - name: Fetch GitHub and npm popularity signals (best effort)
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python signals.py --capture .release/capture --cache .signals-cache.json.gz --out .release/signals.json.gz
+      - name: Save popularity-signal cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .signals-cache.json.gz
+          key: signals-${{ github.run_id }}
       - name: Build and verify immutable output
-        run: python release_pipeline.py build --capture .release/capture --out .release/candidate
+        run: |
+          sig=()
+          if [ -s .release/signals.json.gz ]; then sig=(--signals .release/signals.json.gz); fi
+          python release_pipeline.py build --capture .release/capture --out .release/candidate "${sig[@]}"
       - name: Publish verified candidate and optionally promote
         shell: bash
         run: |
