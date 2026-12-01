@@ -52,7 +52,11 @@ def render(root,template):
   text=text.replace('href="style.css"','href="/style.css"').replace('href="favicon.svg"','href="/favicon.svg"')
   if page>1:
    text=text.replace(f'<link rel="canonical" href="{SITE}/">',f'<link rel="canonical" href="{SITE}/catalog/{page}/">')
-   text=re.sub(r'<title>.*?</title>',f'<title>MCP registry snapshot — page {page} | The MCP Index</title>',text)
+   text=re.sub(r'<title>.*?</title>',f'<title>MCP server list, page {page} of {pages} | The MCP Index</title>',text)
+   span=sorted(str(x.get('updated_at') or '')[:10] for x in part if x.get('updated_at'))
+   when=(f' updated {span[0]}' if span[0]==span[-1] else f' updated {span[0]} to {span[-1]}') if span else ''
+   desc=f'MCP server list page {page} of {pages}: servers {(page-1)*PAGE_SIZE+1:,}–{(page-1)*PAGE_SIZE+len(part):,} of {len(rows):,} in the official registry,{when}, newest first.'
+   text=re.sub(r'<meta name="description" content="[^"]*">',lambda m:'<meta name="description" content="'+html.escape(desc,quote=True)+'">',text,count=1)
    text=re.sub(r'<script[^>]+src="app.js[^\"]*"[^>]*></script>','',text)
    a=text.index('  <div class="controls">');b=text.index('  <div class="colhead"',a)
    text=text[:a]+'<p><a href="/#index">Search and filter the complete saved snapshot</a></p>\n'+text[b:]

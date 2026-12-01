@@ -147,6 +147,26 @@ def updated_template(text):
  for a,b in replacements.items():text=text.replace(a,b)
  return text
 
+def write_llms(static,data):
+ """llms.txt (summary, routes, limits) and llms-full.txt (one dated line per listed server)."""
+ cats=sorted((data.get('category_counts') or {}).items(),key=lambda x:-x[1]);day=data['generated_date']
+ head=('# The MCP Index\n\n> A searchable directory of every server the official Model Context Protocol (MCP) registry marks active and updated within the last '+str(RECENCY_DAYS)+' days, with install commands, transports and dated registry facts. Published by Kymata Labs; refreshed daily.\n\n'
+  'Snapshot: cursor traversal of registry.modelcontextprotocol.io completed '+data['generated_at']+'. Listed servers: '+format(data['server_count'],',')+' of '+format(data['registry_records'],',')+' registry records ('+format(data['deleted_count'],',')+' deleted, '+format(data['deprecated_count'],',')+' deprecated and '+format(data['outside_window_count'],',')+' not updated within '+str(RECENCY_DAYS)+' days are not listed). New this week: '+format(data['new_this_week'],',')+'.\n\n'
+  '## How to use and cite\n- Each server page states its registry name, transport (local stdio or remote), publisher-declared package or endpoint, version, and published/updated dates.\n- Cite a server as: <title> (registry name), The MCP Index, '+SITE+'/s/<slug>, snapshot '+day+'.\n- Facts are publisher declarations from the official registry. Freshness is the registry timestamp, not GitHub adoption, safety review or tested availability. Nothing is executed or connected.\n\n'
+  '## Routes\n- [Home and search]('+SITE+'/): full-text search with ?q=<term>, category and transport filters\n- [Catalog pages]('+SITE+'/catalog/2/): static, newest first, 120 servers per page\n- Server pages: '+SITE+'/s/<slug> (slug = lowercase registry name, non-alphanumerics collapsed to "-")\n- [Every listed server, one line each]('+SITE+'/llms-full.txt)\n- [Sitemap]('+SITE+'/sitemap.xml) with per-page lastmod\n- [Snapshot provenance]('+SITE+'/snapshot.json) · [JSON feed]('+SITE+'/feed.json)\n\n'
+  '## Categories (keyword-inferred)\n'+''.join('- '+c+': '+format(n,',')+'\n' for c,n in cats)+'\n'
+  '## More from Kymata Labs\nOther products from the same publisher. They are not part of this index.\n- [Keyspoken](https://keyspoken.com/): On-device dictation for iPhone\n- [Kymata Health](https://kymatahealth.com/): Evidence-based health guides and calculators\n- [CrowLingo](https://crowlingo.org/): American crow call atlas\n- [Verse Made Simple](https://www.versemadesimple.com/): Bible verses in three reading styles\n- [PercentEase](https://percentease.com/): Percentage calculator\n- [Enzo Adventures](https://enzoadventures.com/): Comic stories and coloring books\n')
+ (static/'llms.txt').write_text(head)
+ clean=lambda s:' '.join(str(s or '').split())
+ lines=[]
+ for x in data['servers']:
+  facts=[x.get('transport') or 'Unknown']
+  facts+=[k+' '+clean(v) for k,v in sorted((x.get('pkg_ids') or {}).items())][:2]
+  if x.get('version'):facts.append('v'+clean(x['version']))
+  if x.get('updated_at'):facts.append('updated '+x['updated_at'][:10])
+  lines.append('- ['+clean(x['title']).replace(']',')')+']('+SITE+'/s/'+x['slug']+'): '+clean(x['name'])+' — '+clean(x.get('description'))+' ('+'; '.join(facts)+')')
+ (static/'llms-full.txt').write_text('# The MCP Index — every listed MCP server\n\nSnapshot '+data['generated_at']+' from the official MCP registry; '+format(len(lines),',')+' servers, newest registry update first. Format: [title](page): registry name — publisher description (transport; package; version; registry update date). Publisher declarations, not independently tested. Summary: '+SITE+'/llms.txt\n\n'+'\n'.join(lines)+'\n')
+
 def build(capture,out,root=ROOT):
  capture=pathlib.Path(capture);out=pathlib.Path(out)
  if out.exists() or out.is_symlink():raise ReleaseError('Build destination must be new')
@@ -212,14 +232,15 @@ def build(capture,out,root=ROOT):
   clean_slug(p.stem)
   if not (static/'badge'/p.name).exists():
    (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical MCP Index badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
- urls=[SITE+'/']+[SITE+'/s/'+x['slug'] for x in data['servers']]+[SITE+'/catalog/'+str(i)+'/' for i in range(2,presentation['pages']+1)]
+ day=data['generated_date']
+ urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]
  chunks=[urls[i:i+25000] for i in range(0,len(urls),25000)]
  sitemap_names=[]
  for i,chunk in enumerate(chunks,1):
   name='sitemap.xml' if len(chunks)==1 else f'sitemap-{i}.xml';sitemap_names.append(name)
-  (static/name).write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+html.escape(u)+'</loc></url>' for u in chunk)+'</urlset>')
- if len(chunks)>1:(static/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<sitemap><loc>'+SITE+'/'+n+'</loc></sitemap>' for n in sitemap_names)+'</sitemapindex>')
- (static/'llms.txt').write_text('# The MCP Index\n\nOfficial registry latest-version snapshot. Cursor traversal completed '+data['generated_at']+'.\n\nListed records: '+str(data['server_count'])+', limited to servers the registry marks active and updated within the last '+str(RECENCY_DAYS)+' days. Deleted, deprecated and older identities that were published before are historical references, not recommendations. Freshness is a registry timestamp, not GitHub adoption, package safety or tested runtime availability. Listings are publisher declarations. No automatic connection or execution is performed.\n\n- Homepage: '+SITE+'/\n- Sitemap: '+SITE+'/sitemap.xml\n- Snapshot provenance: '+SITE+'/snapshot.json\n\n## More from Kymata Labs\nOther products from the same publisher. They are not part of this index.\n- [Keyspoken](https://keyspoken.com/): On-device dictation for iPhone\n- [Kymata Health](https://kymatahealth.com/): Evidence-based health guides and calculators\n- [CrowLingo](https://crowlingo.org/): American crow call atlas\n- [Verse Made Simple](https://www.versemadesimple.com/): Bible verses in three reading styles\n- [PercentEase](https://percentease.com/): Percentage calculator\n- [Enzo Adventures](https://enzoadventures.com/): Comic stories and coloring books\n')
+  (static/name).write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+html.escape(u)+'</loc><lastmod>'+html.escape(m)+'</lastmod></url>' for u,m in chunk)+'</urlset>')
+ if len(chunks)>1:(static/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<sitemap><loc>'+SITE+'/'+n+'</loc><lastmod>'+day+'</lastmod></sitemap>' for n in sitemap_names)+'</sitemapindex>')
+ write_llms(static,data)
  (static/'ai.txt').write_text('The MCP Index is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')
  snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)

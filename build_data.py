@@ -458,6 +458,51 @@ def _recency_phase(ud):
     return "stale", "Dormant · over a year since update"
 
 
+GENERIC_TITLES = {"site", "mcp", "mcp-server", "mcp server", "server", "api", "app", "tools"}
+
+
+def seo_title(title, name, duplicate):
+    """<=60-char, unique-leaning title. Generic or repeated publisher titles get the
+    registry identity so 349 servers titled "site" stop sharing one <title>."""
+    base = re.sub(r"\s+", " ", (title or name or "server")).strip()
+    if (duplicate or base.lower() in GENERIC_TITLES) and name and name.lower() != base.lower():
+        tag = f" ({name})"
+        if len(base) + len(tag) > 60:
+            room = 60 - len(tag) - 1
+            base = (base[:room].rstrip(" -—·,(") + "…" + tag) if room >= 8 else name
+        else:
+            base += tag
+    core = base if re.search(r"\bmcp\b", base, re.I) else f"{base} MCP server"
+    for full in (f"{core} | MCP Index", core, base):
+        if len(full) <= 60:
+            return full
+    return base[:59].rstrip(" -—·,(") + "…"
+
+
+def seo_description(server):
+    """120-160 chars: the publisher description, then dated registry facts in
+    priority order, each added only while the whole stays within 160."""
+    desc = re.sub(r"\s+", " ", (server.get("description") or "")).strip().rstrip(".")
+    if len(desc) > 110:
+        desc = desc[:107]
+        desc = desc[:desc.rfind(" ")].rstrip(" ,.;:—-") + "…"
+    kind = {"Remote": "Remote (hosted) MCP server", "Local": "Local (stdio) MCP server"}.get(server.get("transport"), "MCP server")
+    ids = server.get("pkg_ids") or {}
+    day = (server.get("updated_at") or "")[:10]
+    extras = [f"updated {day}" if day else "", f"v{server['version']}" if server.get("version") else ""]
+    extras += [f"{k} {v}" for k, v in ids.items() if isinstance(v, str) and v and len(v) <= 40][:1]
+    head = (desc + ". " if desc else "")
+    facts = kind
+    for x in filter(None, extras):
+        if len(head + facts + ", " + x + ".") <= 160:
+            facts += ", " + x
+    text = head + facts + "."
+    for tail in (" Install details from the official MCP registry.", " Listed in the official MCP registry."):
+        if len(text) < 120 and len(text + tail) <= 160:
+            text += tail
+    return text
+
+
 def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
     """Static-generate /s/<slug>/index.html for every server — the SEO surface.
     Reuses the hub's exact header/nav/footer/theme (style.css). Shared head/footer
@@ -474,6 +519,10 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
     for s in servers:
         by_cat.setdefault(s.get("category") or "Other", []).append(s)
     cat_total = {c: len(v) for c, v in by_cat.items()}
+    title_counts = {}
+    for s in servers:
+        k = (s.get("title") or s.get("name") or "").strip().lower()
+        title_counts[k] = title_counts.get(k, 0) + 1
 
     s_root = os.path.join(out_dir, "s")
     # A discovery window is not a retirement decision. Keep prior public routes;
@@ -572,10 +621,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
         web = safe_url(s.get("website"))
         canon = f"{SITE}/s/{slug}"
 
-        page_title = f"{title} — MCP server · The MCP Index"
-        meta_desc = (desc or f"{title} is a {transport.lower()} Model Context Protocol (MCP) server in the {cat} category.")
-        if len(meta_desc) > 158:
-            meta_desc = meta_desc[:155].rstrip() + "…"
+        page_title = seo_title(title, name, title_counts.get((title or "").strip().lower(), 0) > 1)
+        meta_desc = seo_description(s)
 
         # JSON-LD: BreadcrumbList + SoftwareApplication
         sw = {

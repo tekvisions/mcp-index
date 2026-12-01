@@ -88,3 +88,13 @@ only active servers and keep the cap.
   can be reviewed before it fails. Raising the cap still needs a measured package
   review. Offline build of the 2026-11-25 capture: 74,321 routes (all 59,615
   historical routes kept), detail function 65 MB of the 160 MB budget.
+
+## Search discovery: 2026-12-01
+
+- After a promoted release passes production verification, `indexnow_release.py`
+  submits the home page and the server pages whose registry update falls within 48
+  hours of the snapshot (at most 10,000 URLs) to api.indexnow.org. It reads the
+  verified package, is best-effort (`continue-on-error`, always exits 0) and adds no
+  deployment. The legacy `indexnow_ping.py` stays held.
+- Sitemaps carry `<lastmod>` (server: registry update date; home and catalog:
+  snapshot date). `llms-full.txt` lists every listed server on one dated line.
