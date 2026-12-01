@@ -14,7 +14,13 @@ def fetch(url,method='GET'):
    if len(body)>MAX_BODY:raise ReleaseError('Response byte bound')
    return r.status,dict(r.headers.items()),body
  except urllib.error.HTTPError as e:return e.code,dict(e.headers.items()),e.read(4096)
-def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15):
+# After `vercel promote` the edge can serve the previous deployment for a short
+# while. On the production host only, a status/bytes mismatch is re-read for up to
+# SETTLE_ATTEMPTS*SETTLE_SECONDS before it counts as a failure (2026-11-28 rolled
+# back a good release: '/' was read 0.2 s after promotion and still old).
+SETTLE_ATTEMPTS=12
+SETTLE_SECONDS=10
+def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15,sleeper=time.sleep):
  out=pathlib.Path(out);receipt=pathlib.Path(receipt)
  if receipt.exists():raise ReleaseError('Verification receipt must be new')
  m=verify_package(out);u=urllib.parse.urlsplit(base)
@@ -23,7 +29,11 @@ def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15):
  root=out/'.vercel/output';files={x['path']:x for x in m['files']};routes=json.loads((root/'functions/details.func/pages.json').read_text())
  observations=[];result={'schema_version':1,'origin':base,'started_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'package_sha256':hashlib.sha256((out/'package-manifest.json').read_bytes()).hexdigest(),'all_historical':all_historical,'candidate_policy':'Each candidate response must retain provider noindex; this is crawler exclusion, not access authentication.','status':'failed','observations':observations}
  def check(path,expected=None,method='GET',status=200):
-  code,h,b=fetcher(base.rstrip('/')+path,method);h={k.lower():v for k,v in h.items()};d=hashlib.sha256(b).hexdigest() if method=='GET' else h.get('x-content-sha256')
+  attempts=SETTLE_ATTEMPTS if u.hostname=='mcp.kymatalabs.com' else 1
+  for attempt in range(attempts):
+   code,h,b=fetcher(base.rstrip('/')+path,method);h={k.lower():v for k,v in h.items()};d=hashlib.sha256(b).hexdigest() if method=='GET' else h.get('x-content-sha256')
+   if code==status and (not expected or d==expected):break
+   if attempt<attempts-1:sleeper(SETTLE_SECONDS)
   row={'path':path,'method':method,'status':code,'sha256':d,'bytes':len(b),'content_type':h.get('content-type'),'x_robots_tag':h.get('x-robots-tag')};observations.append(row)
   if code!=status or (expected and d!=expected):raise ReleaseError('Release response mismatch: '+path)
   if code==200 and (h.get('x-content-type-options')!='nosniff' or 'frame-ancestors' not in h.get('content-security-policy','')):raise ReleaseError('Security headers missing: '+path)
