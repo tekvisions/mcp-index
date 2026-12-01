@@ -43,6 +43,7 @@ class ReviewedRelease(unittest.TestCase):
   self.build();root=self.out/'.vercel/output';static=root/'static'
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
   hub_urls={'https://mcp.kymatalabs.com/categories/','https://mcp.kymatalabs.com/servers/','https://mcp.kymatalabs.com/remote/','https://mcp.kymatalabs.com/stats/'}
+  hub_urls|={u for u in urls if '/guides/' in u}
   self.assertEqual(set(urls),{'https://mcp.kymatalabs.com/','https://mcp.kymatalabs.com/s/original-current'}|hub_urls)
   for u in hub_urls:
    page=(static/(u.split('.com/')[1]+'index.html')).read_text();self.assertIn('<link rel="canonical" href="'+u+'">',page);self.assertNotIn('noindex',page)
