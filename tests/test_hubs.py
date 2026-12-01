@@ -57,5 +57,21 @@ class Hubs(unittest.TestCase):
             remote = (pathlib.Path(d) / 'remote/index.html').read_text()
             self.assertIn('As of 2026-12-01, 4 of the 5 listed servers', remote)
 
+    def test_stats_page_and_json_agree_and_are_dated(self):
+        rows = [srv('a/one', 'One', 'Query PostgreSQL', 'Remote'), srv('io.github.x/two', 'Two', 'Slack messages', 'Local')]
+        for r in rows:
+            r['registries'] = ['npm']; r['published_at'] = '2026-11-30T09:00:00Z'
+        data = {'generated_date': '2026-12-01', 'generated_at': '2026-12-01T05:15:34+00:00', 'server_count': 2, 'servers': rows, 'extended': [],
+                'registry_records': 10, 'deleted_count': 3, 'deprecated_count': 1, 'outside_window_count': 4, 'new_this_week': 2,
+                'category_counts': {'Databases': 1, 'Communication': 1}}
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(hubs.write_stats(d, data), [('https://mcp.kymatalabs.com/stats/', '2026-12-01')])
+            s = json.loads((pathlib.Path(d) / 'stats.json').read_text())
+            self.assertEqual((s['registry_records'], s['active_updated_within_30_days'], s['listed_by_transport']), (10, 2, {'remote': 1, 'local': 1, 'unknown': 0}))
+            page = (pathlib.Path(d) / 'stats/index.html').read_text()
+            self.assertIn('As of 2026-12-01, the official MCP registry holds 10 latest-version server records. 2 (20.0%) are active', page)
+            self.assertIn('"@type":"Dataset"', page)
+            self.assertLessEqual(len(html.unescape(re.search('<title>(.*?)</title>', page).group(1))), 60)
+
 if __name__ == '__main__':
     unittest.main()
