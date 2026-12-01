@@ -83,6 +83,39 @@ class PublicationFilter(unittest.TestCase):
         self.assertIn('updated within the last ' + str(RECENCY_DAYS) + ' days', (static / 'llms.txt').read_text())
         self.assertIn('updated within the last ' + str(RECENCY_DAYS) + ' days', (static / 'index.html').read_text())
 
+    def test_outside_window_servers_with_source_and_connection_get_indexable_pages(self):
+        def rich(name, days, repo=True, desc='Query PostgreSQL databases with read-only SQL from any MCP client.'):
+            r = record(name, updated_days=days)
+            r['server']['description'] = desc
+            r['server']['packages'] = [{'registryType': 'npm', 'identifier': '@example/' + name.split('/')[-1], 'transport': {'type': 'stdio'}}]
+            if repo:
+                r['server']['repository'] = {'url': 'https://github.com/example/' + name.split('/')[-1], 'source': 'github'}
+            return r
+        records = [record('org.example/fresh'), rich('org.example/kept', 60), rich('org.example/tooold', release_pipeline.INDEXABLE_DAYS + 5),
+                   rich('org.example/norepo', 60, repo=False), rich('org.example/thin', 60, desc='MCP server'), rich('org.example/inwindow', 3)]
+        manifest, out = self.build(records, {'tooold': {'name': 'org.example/tooold', 'title': 'Too old'}})
+        static = out / '.vercel/output/static'
+        data = json.loads((static / 'data.json').read_text())
+        # The searchable listing is unchanged: only the 30-day window.
+        self.assertEqual(sorted(x['name'] for x in data['servers']), ['org.example/fresh', 'org.example/inwindow'])
+        self.assertNotIn('extended', data)
+        pages, body = self.pages(out)
+        states = {v['identity']: v['state'] for v in pages.values()}
+        self.assertEqual(states['org.example/kept'], 'extended')
+        self.assertEqual(states['org.example/tooold'], 'dormant_reference')
+        self.assertNotIn('org.example/norepo', states); self.assertNotIn('org.example/thin', states)
+        kept = next(k for k, v in pages.items() if v['identity'] == 'org.example/kept')
+        text = body(kept)
+        self.assertNotIn('noindex', text); self.assertIn('npx -y @example/kept', text)
+        self.assertIn('rel="canonical" href="https://mcp.kymatalabs.com/s/' + kept + '"', text)
+        urls = re.findall(r'<loc>([^<]+)</loc>', (static / 'sitemap.xml').read_text())
+        self.assertIn('https://mcp.kymatalabs.com/s/' + kept, urls)
+        self.assertNotIn('https://mcp.kymatalabs.com/s/tooold', urls)
+        snapshot = json.loads((static / 'snapshot.json').read_text())
+        self.assertEqual(snapshot['indexable_outside_window_records'], 1)
+        self.assertEqual(snapshot['route_states'].get('extended'), 1)
+        self.assertEqual(manifest['historical_routes_missing'], [])
+
     def test_catalog_can_never_be_empty(self):
         records = [record('org.example/dormant', updated_days=RECENCY_DAYS + 3), record('org.example/old', status='deprecated'), record('org.example/gone', status='deleted')]
         with self.assertRaisesRegex(ReleaseError, 'Empty catalog'):

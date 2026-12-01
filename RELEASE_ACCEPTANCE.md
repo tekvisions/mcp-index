@@ -98,3 +98,18 @@ only active servers and keep the cap.
   deployment. The legacy `indexnow_ping.py` stays held.
 - Sitemaps carry `<lastmod>` (server: registry update date; home and catalog:
   snapshot date). `llms-full.txt` lists every listed server on one dated line.
+
+## Indexable pages beyond the listing window: 2026-12-01
+
+Owner delegated the decision. The 30-day listing window (search, `data.json`,
+`MAX_RECORDS`) is unchanged. In addition, an active record last updated more than
+30 and at most `INDEXABLE_DAYS = 120` days before the capture gets a full,
+indexable detail page and a sitemap entry (route state `extended`) when it
+declares all of: a source repository URL, a package or remote, and a description
+of at least 40 characters. Up to `MAX_EXTENDED = 25000` such pages, newest first.
+Everything else outside the window keeps its labelled `noindex,follow` reference.
+Rationale: about 62% of hidden active servers were updated 31-90 days ago (sample
+of the 2026-12-01 capture), so a monthly cutoff de-indexed pages that had only
+been quiet for weeks; the evidence requirements keep thin or unverifiable entries
+out of the index. Counts are published in `snapshot.json`
+(`indexable_outside_window_records`, `indexable_policy`, `route_states.extended`).
