@@ -12,6 +12,9 @@ KEY = "061be3a140873a0279322a63c48f10ef"
 ENDPOINT = "https://api.indexnow.org/indexnow"
 WINDOW_HOURS = 48
 MAX_URLS = 10000
+# While this file exists the new host is not announced to search engines: launch
+# waits for the live SEO/AEO/GEO audit. Delete it to launch.
+HOLD = pathlib.Path(__file__).resolve().parent / "LAUNCH_HOLD"
 
 
 def changed_urls(data):
@@ -54,6 +57,9 @@ def main():
     if (static / f"{KEY}.txt").read_text().strip() != KEY:
         raise SystemExit("indexnow: key file missing from package")
     urls = changed_urls(data)
+    if HOLD.exists():
+        print(f"indexnow: held ({len(urls)} urls) until LAUNCH_HOLD is removed")
+        return
     if a.dry_run:
         print(json.dumps({"urls": len(urls), "sample": urls[:3]}))
         return
