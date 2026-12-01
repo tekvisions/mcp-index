@@ -8,6 +8,7 @@ import argparse, collections, datetime, gzip, hashlib, html, json, pathlib, re, 
 import build_data as legacy
 import registry_collect
 from render_catalog import render
+import hubs
 
 ROOT=pathlib.Path(__file__).resolve().parent
 SITE='https://mcp.kymatalabs.com'
@@ -110,7 +111,7 @@ def make_row(server,meta,now):
       'packages':packages,'remotes':remotes,'repository':legacy.safe_url((server.get('repository') or {}).get('url')) if isinstance(server.get('repository'),dict) else None,
       'website':legacy.safe_url(server.get('websiteUrl')),'published_at':published,'updated_at':updated,'is_latest':True,'updated_days':round(max(0,days),1) if days is not None else None,
       'health':'unknown' if days is None else 'active' if days<=30 else 'maintained' if days<=120 else 'stale','is_new':pd is not None and 0<=pd<=7,
-      'category':legacy.categorize(title+' '+desc+' '+name)}
+      'category':legacy.categorize(legacy.category_text(title,desc,name))}
  return row
 
 def indexable_extra(server,meta,now):
@@ -179,7 +180,7 @@ def write_llms(static,data):
  head=('# The MCP Index\n\n> A searchable directory of every server the official Model Context Protocol (MCP) registry marks active and updated within the last '+str(RECENCY_DAYS)+' days, with install commands, transports and dated registry facts. Published by Kymata Labs; refreshed daily.\n\n'
   'Snapshot: cursor traversal of registry.modelcontextprotocol.io completed '+data['generated_at']+'. Listed servers: '+format(data['server_count'],',')+' of '+format(data['registry_records'],',')+' registry records ('+format(data['deleted_count'],',')+' deleted, '+format(data['deprecated_count'],',')+' deprecated and '+format(data['outside_window_count'],',')+' not updated within '+str(RECENCY_DAYS)+' days are not listed). New this week: '+format(data['new_this_week'],',')+'.\n\n'
   '## How to use and cite\n- Each server page states its registry name, transport (local stdio or remote), publisher-declared package or endpoint, version, and published/updated dates.\n- Cite a server as: <title> (registry name), The MCP Index, '+SITE+'/s/<slug>, snapshot '+day+'.\n- Facts are publisher declarations from the official registry. Freshness is the registry timestamp, not GitHub adoption, safety review or tested availability. Nothing is executed or connected.\n\n'
-  '## Routes\n- [Home and search]('+SITE+'/): full-text search with ?q=<term>, category and transport filters\n- [Catalog pages]('+SITE+'/catalog/2/): static, newest first, 120 servers per page\n- Server pages: '+SITE+'/s/<slug> (slug = lowercase registry name, non-alphanumerics collapsed to "-")\n- [Every listed server, one line each]('+SITE+'/llms-full.txt)\n- [Sitemap]('+SITE+'/sitemap.xml) with per-page lastmod\n- [Snapshot provenance]('+SITE+'/snapshot.json) · [JSON feed]('+SITE+'/feed.json)\n\n'
+  '## Routes\n- [Home and search]('+SITE+'/): full-text search with ?q=<term>, category and transport filters\n- [Catalog pages]('+SITE+'/catalog/2/): static, newest first, 120 servers per page\n- [Categories]('+SITE+'/categories/): one page per category at /category/<slug>/, dated counts, newest first\n- Server pages: '+SITE+'/s/<slug> (slug = lowercase registry name, non-alphanumerics collapsed to "-")\n- [Every listed server, one line each]('+SITE+'/llms-full.txt)\n- [Sitemap]('+SITE+'/sitemap.xml) with per-page lastmod\n- [Snapshot provenance]('+SITE+'/snapshot.json) · [JSON feed]('+SITE+'/feed.json)\n\n'
   '## Categories (keyword-inferred)\n'+''.join('- '+c+': '+format(n,',')+'\n' for c,n in cats)+'\n'
   '## More from Kymata Labs\nOther products from the same publisher. They are not part of this index.\n- [Keyspoken](https://keyspoken.com/): On-device dictation for iPhone\n- [Kymata Health](https://kymatahealth.com/): Evidence-based health guides and calculators\n- [CrowLingo](https://crowlingo.org/): American crow call atlas\n- [Verse Made Simple](https://www.versemadesimple.com/): Bible verses in three reading styles\n- [PercentEase](https://percentease.com/): Percentage calculator\n- [Enzo Adventures](https://enzoadventures.com/): Comic stories and coloring books\n')
  (static/'llms.txt').write_text(head)
@@ -255,13 +256,14 @@ def build(capture,out,root=ROOT):
  shutil.copyfile(root/'packed_pages.js',func/'index.js')
  writejson(func/'.vc-config.json',{'runtime':'nodejs22.x','handler':'index.js','launcherType':'Nodejs','shouldAddHelpers':True,'maxDuration':5})
  presentation=render(static,updated_template((root/'index.source.html').read_text()))
+ hub_urls=hubs.write(static,data)
  # Preserve previously published badge paths without misrepresenting old ranks as current.
  for p in (root/'badge').glob('*.svg'):
   clean_slug(p.stem)
   if not (static/'badge'/p.name).exists():
    (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical MCP Index badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
  day=data['generated_date']
- urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended']]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]
+ urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended']]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]+hub_urls
  chunks=[urls[i:i+25000] for i in range(0,len(urls),25000)]
  sitemap_names=[]
  for i,chunk in enumerate(chunks,1):
@@ -273,7 +275,7 @@ def build(capture,out,root=ROOT):
  snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['source repository URL','declared package or remote','description of at least '+str(MIN_DESCRIPTION)+' characters']},'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)
  security=json.loads((root/'vercel.json').read_text())['headers'][0]['headers']
- config={'version':3,'routes':[{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'handle':'filesystem'}]}
+ config={'version':3,'routes':[{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'handle':'filesystem'}]}
  writejson(output/'config.json',config)
  writejson(out/'previous-route-slugs.json',sorted(original));writejson(out/'route-history.json',history)
  state=dict(data);state.pop('extended',None);state['servers']=[{k:v for k,v in x.items() if k in ('name','rank','rank_history','first_seen','last_seen','slug')} for x in data['servers']]

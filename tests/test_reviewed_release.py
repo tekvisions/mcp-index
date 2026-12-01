@@ -42,7 +42,8 @@ class ReviewedRelease(unittest.TestCase):
   import re,zlib,xml.etree.ElementTree as ET
   self.build();root=self.out/'.vercel/output';static=root/'static'
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-  self.assertEqual(set(urls),{'https://mcp.kymatalabs.com/','https://mcp.kymatalabs.com/s/original-current'})
+  self.assertEqual(set(urls),{'https://mcp.kymatalabs.com/','https://mcp.kymatalabs.com/s/original-current','https://mcp.kymatalabs.com/categories/'})
+  hub=(static/'categories/index.html').read_text();self.assertIn('<link rel="canonical" href="https://mcp.kymatalabs.com/categories/">',hub);self.assertNotIn('noindex',hub)
   self.assertNotIn('https://mcp.kymatalabs.com/privacy.html',urls)
   self.assertIn('href="/s/original-current"',(static/'index.html').read_text())
   func=root/'functions/details.func';pages=json.loads((func/'pages.json').read_text());pack=(func/'pages.bin').read_bytes();dictionary=(func/'dictionary.bin').read_bytes()

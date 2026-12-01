@@ -15,16 +15,30 @@ REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers"
 MAX_PAGES = 60  # safety cap (100/page)
 
 CATEGORY_RULES = [
-    ("Data & DB",       ["database", "postgres", "mysql", "mongo", "redis", "sql", "duckdb", "snowflake", "bigquery", "supabase", "sqlite"]),
-    ("Web & Search",    ["search", "web", "scrape", "scraping", "crawl", "browser", "fetch", "google", "bing", "tavily", "serp"]),
-    ("Dev Tools",       ["github", "gitlab", "git ", "jira", "linear", "code", "developer", "ci/cd", "devtool", "ide", "lsp", "terminal", "shell"]),
-    ("Productivity",    ["slack", "discord", "email", "gmail", "notion", "calendar", "teams", "telegram", "todo", "task", "obsidian", "confluence"]),
-    ("Files & Storage", ["file", "filesystem", "storage", "s3", "drive", "dropbox", "bucket", "document"]),
-    ("Finance",         ["payment", "stripe", "finance", "trading", "crypto", "stock", "bank", "invoice", "accounting"]),
-    ("AI & Models",     ["llm", "image", "video", "model", "agent", "embedding", "rag", "vector", "openai", "anthropic", "huggingface", "inference"]),
-    ("Cloud & DevOps",  ["cloud", "aws", "gcp", "azure", "kubernetes", "docker", "devops", "terraform", "vercel", "cloudflare", "deploy"]),
-    ("Maps & Travel",   ["map", "location", "weather", "travel", "flight", "geo", "places"]),
+    ("Browser Automation", ["playwright", "puppeteer", "selenium", "browser automation", "headless browser", "headless chrome", "browser", "chrome devtools", "web automation"]),
+    ("Databases", ["database", "databases", "postgres", "postgresql", "mysql", "mariadb", "mongodb", "mongo", "redis", "sql", "sqlite", "duckdb", "snowflake", "bigquery", "supabase", "clickhouse", "elasticsearch", "opensearch", "neo4j", "dynamodb", "firestore", "prisma", "cassandra", "sql server"]),
+    ("Code & Git", ["github", "gitlab", "bitbucket", "git", "pull request", "pull requests", "code review", "codebase", "source code", "repository", "repositories", "lsp", "linter", "refactor", "refactoring", "static analysis"]),
+    ("Project Management", ["jira", "linear", "asana", "trello", "clickup", "monday.com", "project management", "issue tracker", "kanban", "sprint", "basecamp"]),
+    ("Docs & Knowledge", ["notion", "confluence", "obsidian", "wiki", "knowledge base", "notes", "note-taking", "google docs", "documentation search", "docs search"]),
+    ("Design", ["figma", "design system", "design systems", "ui design", "canva", "penpot", "excalidraw", "mermaid", "diagram", "diagrams", "icons", "svg"]),
+    ("Communication", ["slack", "discord", "telegram", "whatsapp", "microsoft teams", "email", "emails", "gmail", "outlook", "imap", "smtp", "sms", "twilio", "messaging", "inbox"]),
+    ("Monitoring & Observability", ["sentry", "datadog", "grafana", "prometheus", "observability", "monitoring", "uptime", "incident", "incidents", "pagerduty", "opentelemetry", "new relic", "logs", "logging"]),
+    ("Cloud & Infrastructure", ["aws", "amazon web services", "gcp", "google cloud", "azure", "kubernetes", "k8s", "docker", "terraform", "cloudflare", "vercel", "netlify", "devops", "ci/cd", "deploy", "deployment", "deployments", "infrastructure", "serverless", "dns", "hosting"]),
+    ("Security", ["security", "vulnerability", "vulnerabilities", "pentest", "penetration testing", "cve", "cves", "malware", "threat intelligence", "siem", "secret scanning", "zero trust", "phishing"]),
+    ("Web Search & Scraping", ["web search", "search engine", "search the web", "scrape", "scraping", "scraper", "crawl", "crawler", "crawling", "serp", "tavily", "firecrawl", "searxng", "brave search", "google search", "exa", "perplexity", "web pages", "webpage", "webpages", "fetch"]),
+    ("Files & Storage", ["filesystem", "file system", "local files", "files", "s3", "google drive", "dropbox", "onedrive", "storage", "bucket", "pdf", "pdfs", "documents"]),
+    ("Finance & Payments", ["payment", "payments", "stripe", "paypal", "invoice", "invoices", "invoicing", "accounting", "bookkeeping", "bank", "banking", "trading", "stock", "stocks", "finance", "financial", "crypto", "cryptocurrency", "bitcoin", "ethereum", "solana", "blockchain", "wallet", "defi", "x402", "tax", "taxes", "fintech", "market data"]),
+    ("Commerce & Marketing", ["shopify", "ecommerce", "e-commerce", "woocommerce", "marketing", "seo", "ads", "advertising", "google ads", "meta ads", "crm", "hubspot", "salesforce", "leads", "lead generation", "sales", "newsletter", "social media", "instagram", "linkedin", "tiktok", "twitter", "reddit"]),
+    ("Data & Analytics", ["dataset", "datasets", "data analysis", "analytics", "spreadsheet", "spreadsheets", "google sheets", "excel", "csv", "etl", "dashboard", "dashboards", "open data", "statistics", "business intelligence"]),
+    ("Media & Content", ["image", "images", "image generation", "video", "videos", "audio", "speech", "text-to-speech", "tts", "transcription", "transcribe", "youtube", "podcast", "podcasts", "music", "photo", "photos", "video editing"]),
+    ("AI & Models", ["llm", "llms", "embedding", "embeddings", "rag", "vector database", "vector search", "openai", "anthropic", "gemini", "hugging face", "huggingface", "inference", "machine learning", "agent memory", "long-term memory", "multi-agent"]),
+    ("Maps & Travel", ["map", "maps", "geocoding", "geolocation", "location", "locations", "weather", "forecast", "travel", "flight", "flights", "hotel", "hotels", "places", "transit", "routing", "gps"]),
+    ("Health & Science", ["health", "healthcare", "medical", "clinical", "pubmed", "biology", "chemistry", "research papers", "arxiv", "scientific", "science", "fitness", "nutrition", "drug", "genomics"]),
+    ("Legal & Government", ["legal", "law", "laws", "court", "courts", "regulation", "regulations", "regulatory", "compliance", "government", "sanctions", "patent", "patents", "contract", "contracts", "gdpr", "vat", "procurement"]),
+    ("Productivity", ["calendar", "todo", "to-do", "task", "tasks", "reminder", "reminders", "scheduling", "google workspace", "microsoft 365", "time tracking", "meeting", "meetings"]),
+    ("Developer Tools", ["openapi", "swagger", "graphql", "debug", "debugger", "debugging", "terminal", "shell", "cli", "sdk", "ide", "vscode", "npm", "pypi", "testing", "test automation", "developer", "developers", "coding"]),
 ]
+_CATEGORY_RX = [(n, re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(k) for k in kws) + r")(?![a-z0-9])")) for n, kws in CATEGORY_RULES]
 
 
 def fetch(url):
@@ -60,11 +74,23 @@ def safe_url(u):
 
 
 def categorize(text):
+    """Keyword-inferred category. Whole-word matches only; callers pass title,
+    description and the registry name *without* its namespace, so "io.github.x"
+    no longer files every GitHub-namespaced server under one category."""
     t = (text or "").lower()
-    for name, kws in CATEGORY_RULES:
-        if any(k in t for k in kws):
+    for name, rx in _CATEGORY_RX:
+        if rx.search(t):
             return name
     return "Other"
+
+
+def category_text(title, desc, name):
+    tail = (name or "").split("/", 1)[-1]
+    return " ".join([title or "", desc or "", re.sub(r"[-_.]+", " ", tail)])
+
+
+def category_slug(cat):
+    return re.sub(r"[^a-z0-9]+", "-", (cat or "other").lower()).strip("-")
 
 
 def transport_of(server):
@@ -620,6 +646,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
         repo = safe_url(s.get("repository"))
         web = safe_url(s.get("website"))
         canon = f"{SITE}/s/{slug}"
+        cat_href = "/categories/" if cat == "Other" else f"/category/{category_slug(cat)}/"
 
         page_title = seo_title(title, name, title_counts.get((title or "").strip().lower(), 0) > 1)
         meta_desc = seo_description(s)
@@ -649,7 +676,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
             "@type": "BreadcrumbList",
             "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/"},
-                {"@type": "ListItem", "position": 2, "name": "The MCP Index", "item": SITE + "/#index"},
+                {"@type": "ListItem", "position": 2, "name": cat, "item": SITE + cat_href},
                 {"@type": "ListItem", "position": 3, "name": title, "item": canon},
             ],
         }
@@ -797,7 +824,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
             owner_b = '<span style="color:var(--muted)">—</span>'
         facts = (
             '<div class="d-grid">'
-            f'<div class="cell"><span>Category</span><b><a class="cell-link" href="/#index">{e(cat)}</a></b></div>'
+            f'<div class="cell"><span>Category</span><b><a class="cell-link" href="{cat_href}">{e(cat)}</a></b></div>'
             f'<div class="cell"><span>Transport</span><b>{e(transport)}</b></div>'
             f'<div class="cell"><span>Registry freshness</span><b><span class="d {e(health)}"></span>{e(health_word)}</b></div>'
             f'<div class="cell"><span>Version</span><b>{e(version)}</b></div>'
@@ -817,7 +844,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
                 for p in peers
             )
             more_n = cat_total.get(cat, 0) - 1
-            more_link = (f'<a class="peer-all" href="/#index">Browse all {more_n} in {e(cat)} →</a>'
+            more_link = (f'<a class="peer-all" href="{cat_href}">Browse all {more_n} in {e(cat)} →</a>'
                          if more_n > len(peers) else "")
             peers_block = (
                 '<section class="d-card peers">'
@@ -859,7 +886,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
         body = (
             '<main class="detail"><div class="wrap">'
             '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span class="sep">/</span>'
-            f'<a href="/#index">The MCP Index</a><span class="sep">/</span><a href="/#index">{e(cat)}</a><span class="sep">/</span>'
+            f'<a href="/categories/">Categories</a><span class="sep">/</span><a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
             f'<span>{e(title)}</span></nav>'
             '<a class="back" href="/">← Back to the index</a>'
             '<div class="d-head"><div class="d-title">'
@@ -1015,7 +1042,7 @@ def main():
 
     items = list(seen.values())
     for it in items:
-        it["category"] = categorize((it.get("title") or "") + " " + (it.get("description") or "") + " " + (it.get("name") or ""))
+        it["category"] = categorize(category_text(it.get("title"), it.get("description"), it.get("name")))
         d = days_since(it["updated_at"])
         it["updated_days"] = round(d, 1) if d is not None else None
         if d is None:
