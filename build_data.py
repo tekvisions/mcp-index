@@ -643,14 +643,22 @@ def unique_titles(servers):
     return out
 
 
-def seo_description(server):
+def seo_description(server, ident=False):
     """120-160 chars: the publisher description, then dated registry facts in
-    priority order, each added only while the whole stays within 160."""
+    priority order, each added only while the whole stays within 160.
+    ident=True names the registry identity so publishers that reuse one
+    description across servers still get a distinct snippet per page."""
+    name = server.get("name") or ""
+    if len(name) > 48:  # keep the namespace and the distinctive tail
+        name = name[:20] + "…" + name[-27:]
+    room = max(40, 110 - len(name) - 1) if ident else 110
     desc = re.sub(r"\s+", " ", (server.get("description") or "")).strip().rstrip(".")
-    if len(desc) > 110:
-        desc = desc[:107]
+    if len(desc) > room:
+        desc = desc[:room - 3]
         desc = desc[:desc.rfind(" ")].rstrip(" ,.;:—-") + "…"
     kind = {"Remote": "Remote (hosted) MCP server", "Local": "Local (stdio) MCP server"}.get(server.get("transport"), "MCP server")
+    if ident and name:
+        kind += " " + name
     ids = server.get("pkg_ids") or {}
     day = (server.get("updated_at") or "")[:10]
     extras = [f"updated {day}" if day else "", f"v{server['version']}" if server.get("version") else ""]
@@ -667,7 +675,16 @@ def seo_description(server):
     return text
 
 
-def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None):
+def unique_descriptions(servers):
+    """Meta descriptions keyed by registry name; colliding ones name their identity."""
+    base = {s.get("name"): seo_description(s) for s in servers}
+    seen = {}
+    for d in base.values():
+        seen[d] = seen.get(d, 0) + 1
+    return {s.get("name"): seo_description(s, True) if seen[base[s.get("name")]] > 1 else base[s.get("name")] for s in servers}
+
+
+def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None, descriptions=None):
     """Static-generate /s/<slug>/index.html for every server — the SEO surface.
     Reuses the hub's exact header/nav/footer/theme (style.css). Shared head/footer
     built once for speed; only the per-server body is templated in the loop.
@@ -684,6 +701,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         by_cat.setdefault(s.get("category") or "Other", []).append(s)
     cat_total = {c: len(v) for c, v in by_cat.items()}
     final_titles = titles if titles is not None else unique_titles(servers)
+    final_descs = descriptions if descriptions is not None else unique_descriptions(servers)
     title_counts = {}
     for s in servers:
         k = display_name(s.get("title"), s.get("name")).lower()
@@ -728,7 +746,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         cat_href = "/categories/" if cat == "Other" else f"/category/{category_slug(cat)}/"
 
         page_title = final_titles.get(name) or seo_title(title, name, False)
-        meta_desc = seo_description(s)
+        meta_desc = final_descs.get(name) or seo_description(s)
 
         # JSON-LD: BreadcrumbList + SoftwareApplication
         sw = {

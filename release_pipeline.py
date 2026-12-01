@@ -261,10 +261,10 @@ def build(capture,out,root=ROOT,signals=None):
    encoder=zlib.compressobj(9,zlib.DEFLATED,-15,zdict=dictionary);zipped=encoder.compress(body)+encoder.flush()
    packed.write(zipped);pages[slug]={'offset':offset,'length':len(zipped),'bytes':len(body),'sha256':sha(body),'identity':row['name'],'state':state};route_status[slug]=state;offset+=len(zipped)
    if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
-  titles=legacy.unique_titles(data['servers']+data['extended'])
-  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles)
+  titles=legacy.unique_titles(data['servers']+data['extended']);descs=legacy.unique_descriptions(data['servers']+data['extended'])
+  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs)
   ext_by_slug={x['slug']:x for x in data['extended']}
-  if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles)
+  if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles,descriptions=descs)
   for slug,row in sorted(history['routes'].items()):
    if slug in pages:continue
    active=current.get(row['name'])
@@ -284,6 +284,7 @@ def build(capture,out,root=ROOT,signals=None):
  shutil.copyfile(root/'packed_pages.js',func/'index.js')
  writejson(func/'.vc-config.json',{'runtime':'nodejs22.x','handler':'index.js','launcherType':'Nodejs','shouldAddHelpers':True,'maxDuration':5})
  presentation=render(static,updated_template((root/'index.source.html').read_text()))
+ missing=hubs.not_found();(static/'404.html').write_text(missing);(func/'404.html').write_text(missing)
  hub_urls=hubs.write(static,data)+hubs.write_topics(static,data)+hubs.write_stats(static,data)+guides.write(static,data)
  # Preserve previously published badge paths without misrepresenting old ranks as current.
  for p in (root/'badge').glob('*.svg'):
@@ -303,7 +304,7 @@ def build(capture,out,root=ROOT,signals=None):
  snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['source repository URL','declared package or remote','description of at least '+str(MIN_DESCRIPTION)+' characters']},'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)
  security=json.loads((root/'vercel.json').read_text())['headers'][0]['headers']
- config={'version':3,'routes':[{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'src':'/servers/([a-z0-9-]+)/?','dest':'/servers/$1/index.html'},{'src':'/servers/?','dest':'/servers/index.html'},{'src':'/remote/?','dest':'/remote/index.html'},{'src':'/stats/?','dest':'/stats/index.html'},{'src':'/guides/([a-z0-9-]+)/?','dest':'/guides/$1/index.html'},{'src':'/guides/?','dest':'/guides/index.html'},{'handle':'filesystem'}]}
+ config={'version':3,'routes':[{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'src':'/servers/([a-z0-9-]+)/?','dest':'/servers/$1/index.html'},{'src':'/servers/?','dest':'/servers/index.html'},{'src':'/remote/?','dest':'/remote/index.html'},{'src':'/stats/?','dest':'/stats/index.html'},{'src':'/guides/([a-z0-9-]+)/?','dest':'/guides/$1/index.html'},{'src':'/guides/?','dest':'/guides/index.html'},{'handle':'filesystem'},{'handle':'error'},{'status':404,'src':'/(.*)','dest':'/404.html'}]}
  writejson(output/'config.json',config)
  writejson(out/'previous-route-slugs.json',sorted(original));writejson(out/'route-history.json',history)
  state=dict(data);state.pop('extended',None);state['servers']=[{k:v for k,v in x.items() if k in ('name','rank','rank_history','first_seen','last_seen','slug')} for x in data['servers']]

@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const entries = JSON.parse(fs.readFileSync(path.join(__dirname, 'pages.json'), 'utf8'));
 const fd = fs.openSync(path.join(__dirname, 'pages.bin'), 'r');
 const dictionary = fs.readFileSync(path.join(__dirname, 'dictionary.bin'));
+const missing = fs.existsSync(path.join(__dirname, '404.html')) ? fs.readFileSync(path.join(__dirname, '404.html')) : null;
 module.exports = function(req, res) {
   if (!['GET', 'HEAD'].includes(req.method)) {res.statusCode = 405;res.setHeader('Allow','GET, HEAD');return res.end('Method not allowed');}
   // Accept either the original route or the provider's explicit rewrite target.
@@ -18,7 +19,12 @@ module.exports = function(req, res) {
   const rewritten = pathname === '/details' && url.searchParams.getAll('route').length === 1 ? url.searchParams.get('route') : null;
   const slug = match ? match[1] : (rewritten && /^[a-z0-9-]{1,300}$/.test(rewritten) ? rewritten : null);
   const item = slug && Object.prototype.hasOwnProperty.call(entries, slug) ? entries[slug] : null;
-  if (!item) {res.statusCode=404;return res.end('Page not found');}
+  if (!item) {
+    res.statusCode=404;
+    if (!missing) return res.end('Page not found');
+    res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','public, max-age=0, s-maxage=3600');
+    return res.end(req.method==='HEAD'?undefined:missing);
+  }
   try {
     if (!Number.isSafeInteger(item.offset) || item.offset<0 || !Number.isSafeInteger(item.length) || item.length<1 || item.length>1000000) throw new Error('Invalid packed range');
     const packed = Buffer.alloc(item.length);

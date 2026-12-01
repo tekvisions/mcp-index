@@ -53,6 +53,18 @@ def page(title, desc, canonical, crumbs, body, extra_ld=()):
             f"<main class=\"detail hub\"><div class=\"wrap\">{rest}</div></main>{shell.footer()}{shell.scripts()}</body></html>")
 
 
+def not_found():
+    """Branded 404 body, shared by static misses and unknown /s/ slugs. Not indexable, no canonical."""
+    body = ('<h1>Page not found</h1><p>Nothing is published at this address. Server pages move only when the official '
+            'registry renames a server; search finds the current one.</p><p><a class="chip" href="/#index">Search every server</a> '
+            '<a class="chip" href="/categories/">Browse categories</a> <a class="chip" href="/remote/">Remote servers</a> '
+            '<a class="chip" href="/guides/">Setup guides</a></p>')
+    text = page("Page not found" + shell.SUFFIX, "This page does not exist on getmcpindex. Search the official MCP registry snapshot or browse servers by category.",
+                SITE + "/404", [("Home", SITE + "/"), ("Not found", SITE + "/404")], body)
+    text = text.replace(f'<link rel="canonical" href="{SITE}/404">', '<meta name="robots" content="noindex">')
+    return text.replace(f'<meta property="og:url" content="{SITE}/404">', "")
+
+
 def row(x):
     when = (x.get("updated_at") or "")[:10]
     stamp = f'Updated <time datetime="{esc(x.get("updated_at"))}">{esc(when)}</time>' if when else "Update date not recorded"

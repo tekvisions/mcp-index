@@ -1,0 +1,58 @@
+"""Launch gate fixes: list pages describe themselves, a branded 404, distinct meta descriptions."""
+import json, pathlib, re, subprocess, tempfile, unittest
+
+import build_data, hubs
+from tests.test_redesign import TOP, home_pages
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class CatalogPages(unittest.TestCase):
+    def test_page_two_has_its_own_h1_share_tags_and_no_faq_markup(self):
+        home, page2 = home_pages(TOP)
+        self.assertEqual(len(re.findall(r"<h1\b", page2)), 1)
+        self.assertIn("MCP server list, page 2 of 2</h1>", page2)
+        self.assertIn('<meta property="og:url" content="https://getmcpindex.com/catalog/2/">', page2)
+        self.assertNotIn('"FAQPage"', page2)
+        self.assertIn('"BreadcrumbList"', page2)
+        self.assertIn('"FAQPage"', home)
+        self.assertIn('<meta property="og:url" content="https://getmcpindex.com/">', home)
+
+
+class NotFound(unittest.TestCase):
+    def test_404_page_is_branded_and_not_indexable(self):
+        page = hubs.not_found()
+        self.assertIn("<h1>Page not found</h1>", page)
+        self.assertIn('<meta name="robots" content="noindex">', page)
+        self.assertNotIn('rel="canonical"', page)
+        self.assertNotIn('property="og:url"', page)
+
+    def test_function_serves_the_branded_404_for_unknown_servers(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "index.js").write_text((ROOT / "packed_pages.js").read_text())
+            (d / "pages.json").write_text("{}"); (d / "pages.bin").write_bytes(b""); (d / "dictionary.bin").write_bytes(b"x")
+            (d / "404.html").write_text("<h1>Page not found</h1>")
+            js = ("const f=require(process.argv[1]+'/index.js');const r={h:{},setHeader(k,v){this.h[k]=v},end(b){console.log(JSON.stringify([this.statusCode,this.h['Content-Type'],String(b)]))}};"
+                  "f({method:'GET',url:'/s/nope'},r)")
+            out = json.loads(subprocess.run(["node", "-e", js, str(d)], capture_output=True, text=True, check=True).stdout)
+            self.assertEqual(out, [404, "text/html; charset=utf-8", "<h1>Page not found</h1>"])
+
+
+class Descriptions(unittest.TestCase):
+    def test_reused_publisher_descriptions_get_distinct_snippets(self):
+        same = "Real local JSON analysis of visitor rules window in the Newborns lane with twenty five tools for agents"
+        rows = [{"name": f"io.github.x/s{i}", "description": same, "transport": "Remote"} for i in range(3)]
+        rows += [{"name": "ai.livecore/" + w + "-crop-resize-vertical-broll-b-roll-motion-graphics-animation-title-chromakey", "description": same, "transport": "Remote"} for w in ("reframe", "editor")]
+        rows.append({"name": "io.github.y/solo", "description": "Something else entirely for a solo server", "transport": "Local"})
+        out = build_data.unique_descriptions(rows)
+        self.assertEqual(len(set(out.values())), 6)
+        for v in out.values():
+            self.assertLessEqual(len(v), 160)
+            self.assertGreaterEqual(len(v), 70)
+        self.assertIn("io.github.x/s1", out["io.github.x/s1"])
+        self.assertEqual(out["io.github.y/solo"], build_data.seo_description(rows[-1]))
+
+
+if __name__ == "__main__":
+    unittest.main()
