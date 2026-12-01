@@ -7,6 +7,7 @@ page can never disagree.
 """
 import json, pathlib
 from build_data import client_setup, display_name
+from shell import SUFFIX
 from hubs import SITE, esc, ld, clamp, page, row
 
 CHECKED = "2026-12-01"
@@ -15,7 +16,7 @@ REMOTE_EXAMPLE = "io.github.github/github-mcp-server"
 
 CLIENTS = [
     {"slug": "claude-code", "name": "Claude Code", "doc": "https://code.claude.com/docs/en/mcp", "labels": ["Claude Code"],
-     "steps": ["Copy the <code>claude mcp add</code> command for the server from its page on The MCP Index.",
+     "steps": ["Copy the <code>claude mcp add</code> command for the server from its page on getmcpindex.",
                "Run it in your terminal. Use <code>--transport stdio</code> for a local package and <code>--transport http</code> for a hosted URL.",
                "Pass required secrets with <code>--env NAME=value</code> (local) or <code>--header \"Name: value\"</code> (remote)."]},
     {"slug": "claude-desktop", "name": "Claude Desktop", "doc": "https://modelcontextprotocol.io/docs/develop/connect-local-servers", "labels": ["Claude Desktop / Cursor (mcpServers JSON)"],
@@ -75,9 +76,9 @@ def write(static, data):
     local, remote = rows.get(LOCAL_EXAMPLE), rows.get(REMOTE_EXAMPLE)
     urls, index_links = [], []
     for c in CLIENTS:
-        title = f"How to Add an MCP Server to {c['name']} | MCP Index"
+        title = f"How to Add an MCP Server to {c['name']}" + SUFFIX
         if len(title) > 60:
-            title = f"Add an MCP Server to {c['name']} | MCP Index"
+            title = f"Add an MCP Server to {c['name']}" + SUFFIX
         desc = clamp(f"Step-by-step: add a local or remote MCP server to {c['name']}, with copy-paste commands checked against the official docs on {CHECKED}.")
         examples = ""
         for ex, kind in ((local, "local package"), (remote, "hosted (remote) server")):
@@ -91,10 +92,10 @@ def write(static, data):
                 f'<section class="d-card" id="steps"><h2 class="d-h">Steps</h2><ol class="steps">{"".join(f"<li>{s}</li>" for s in c["steps"])}</ol>'
                 f'<p class="run-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED}.</p></section>'
                 + (f'<section class="d-card" id="examples"><h2 class="d-h">Copy-paste examples</h2>{examples}</section>' if examples else "")
-                + '<section class="d-card"><h2 class="d-h">Find a server</h2><p>Every server page on The MCP Index has a ready-made setup for '
+                + '<section class="d-card"><h2 class="d-h">Find a server</h2><p>Every server page on getmcpindex has a ready-made setup for '
                   f'{esc(c["name"])} under <strong>Set up in your MCP client</strong>. <a href="/#index">Search all servers</a>, browse <a href="/categories/">categories</a> or <a href="/remote/">remote servers</a>.</p></section>')
         faq = _faq([(f"How do I add an MCP server to {c['name']}?", " ".join(s.replace("<code>", "").replace("</code>", "").replace("&lt;", "<").replace("&gt;", ">") for s in c["steps"])),
-                    (f"Where do I find the command for a specific server?", f"Each server page on The MCP Index shows a {c['name']} setup generated from the server's official registry declaration.")])
+                    (f"Where do I find the command for a specific server?", f"Each server page on getmcpindex shows a {c['name']} setup generated from the server's official registry declaration.")])
         urls.append((_write(static, f"guides/add-mcp-server-to-{c['slug']}/", title, desc, f"How to add an MCP server to {c['name']}", body, c["name"], [faq]), day))
         index_links.append((f"/guides/add-mcp-server-to-{c['slug']}/", f"Add an MCP server to {c['name']}"))
 
@@ -104,7 +105,7 @@ def write(static, data):
         blocks = [b for ex in (local, remote) if ex for b in _blocks(ex, c["labels"]) if "JSON" in b[0] or "toml" in b[0]]
         if blocks:
             sections += f'<h2 class="d-h" style="margin-top:22px">{esc(c["name"])}</h2>' + "".join(_code(l, cd) for l, cd in blocks)
-    urls.append((_write(static, "guides/mcp-config-json/", "MCP Config JSON Examples for Every Client | MCP Index",
+    urls.append((_write(static, "guides/mcp-config-json/", "MCP Config JSON Examples for Every Client" + SUFFIX,
                         clamp(f"mcpServers JSON, opencode.json and Codex config.toml examples for local and remote MCP servers, checked against each client's docs on {CHECKED}."),
                         "MCP config JSON examples", f'<p class="d-desc" id="summary"><strong>Claude Desktop and Cursor read an <code>mcpServers</code> JSON object; OpenCode uses an <code>mcp</code> object in <code>opencode.json</code>; Codex uses <code>[mcp_servers.&lt;name&gt;]</code> tables in <code>~/.codex/config.toml</code>.</strong> Real examples below, generated from registry declarations.</p><section class="d-card">{sections}</section>',
                         "MCP config JSON"), day))
@@ -123,7 +124,7 @@ def write(static, data):
     faq = _faq([("What is an MCP server?", "A program that gives AI applications access to tools and data through the open Model Context Protocol."),
                 ("Does ChatGPT use MCP?", "Yes. ChatGPT can add MCP servers under Settings, MCP servers, as STDIO commands or Streamable HTTP URLs."),
                 ("How many MCP servers are there?", f"As of {day}, the official MCP registry lists {data['registry_records']:,} server records, {len(listed):,} of them active and updated in the last 30 days.")])
-    urls.append((_write(static, "guides/what-is-an-mcp-server/", "What Is an MCP Server? Plain-English Guide | MCP Index",
+    urls.append((_write(static, "guides/what-is-an-mcp-server/", "What Is an MCP Server? Plain-English Guide" + SUFFIX,
                         clamp(f"What an MCP server is, how AI apps like Claude, ChatGPT and Cursor use it, and how many exist: {len(listed):,} active in the official registry as of {day}."),
                         "What is an MCP server?", what, "What is an MCP server?", [faq]), day))
     lvr = (f'<p class="d-desc" id="summary"><strong>A local MCP server is a package you install and your AI app starts on your machine over stdio; a remote MCP server is hosted by its publisher and reached over HTTP by URL.</strong> '
@@ -131,9 +132,9 @@ def write(static, data):
            '<section class="d-card"><h2 class="d-h">Which should I use?</h2><ul class="steps">'
            '<li><strong>Local</strong> when the server needs your files, your terminal or software on your computer, or you want data to stay on your machine.</li>'
            '<li><strong>Remote</strong> when the service already lives online (SaaS APIs), you want nothing to install, or you use an app that only connects by URL.</li>'
-           '<li>Some servers offer both; their pages on The MCP Index show both setups.</li></ul></section>'
+           '<li>Some servers offer both; their pages on getmcpindex show both setups.</li></ul></section>'
            '<p><a href="/remote/">Browse remote MCP servers</a> · <a href="/#index">Search all servers</a></p>')
-    urls.append((_write(static, "guides/local-vs-remote-mcp-servers/", "Local vs Remote MCP Servers: Which to Use | MCP Index",
+    urls.append((_write(static, "guides/local-vs-remote-mcp-servers/", "Local vs Remote MCP Servers: Which to Use" + SUFFIX,
                         clamp(f"Local MCP servers run on your machine over stdio; remote ones are hosted and reached by URL. {rem:,} of {len(listed):,} active registry servers are remote as of {day}."),
                         "Local vs remote MCP servers", lvr, "Local vs remote"), day))
     index_links += [("/guides/what-is-an-mcp-server/", "What is an MCP server?"), ("/guides/local-vs-remote-mcp-servers/", "Local vs remote MCP servers")]
@@ -150,14 +151,14 @@ def write(static, data):
     body = (f'<p class="d-desc" id="summary"><strong>As of {esc(day)}, {len(nokey):,} recently updated servers in the official MCP registry declare no required secret '
             '(no API key or token in their install or connection settings).</strong> That is a registry declaration, not a price: some still need a sign-in (OAuth) or a paid account at the provider.</p>'
             f'<section class="d-card"><h2 class="d-h">Newest servers with no declared API key <span class="d-h-n">{len(nokey):,}</span></h2><div class="rows">{"".join(row(x) for x in nokey[:120])}</div></section>')
-    free_title = next(x for x in (f"Free MCP Servers: {len(nokey):,} With No API Key | MCP Index", "Free MCP Servers With No API Key | MCP Index") if len(x) <= 60)
+    free_title = next(x for x in (f"Free MCP Servers: {len(nokey):,} With No API Key" + SUFFIX, "Free MCP Servers With No API Key" + SUFFIX) if len(x) <= 60)
     urls.append((_write(static, "guides/free-mcp-servers/", free_title,
                         clamp(f"{len(nokey):,} MCP servers in the official registry declare no required API key or token as of {day}. Some may still need sign-in or a paid account."),
                         "MCP servers with no API key required", body, "No API key"), day))
     index_links.append(("/guides/free-mcp-servers/", "MCP servers with no API key"))
 
     links = "".join(f'<li><a href="{u}">{esc(t)}</a></li>' for u, t in index_links)
-    urls.append((_write(static, "guides/", "MCP Server Guides: Install, Config & Basics | MCP Index",
+    urls.append((_write(static, "guides/", "MCP Server Guides: Install, Config & Basics" + SUFFIX,
                         clamp(f"How to add MCP servers to Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode and ChatGPT, plus config JSON and MCP basics. Checked {CHECKED}."),
                         "MCP server guides", f'<section class="d-card"><ul class="steps">{links}</ul></section>', "Guides"), day))
     return urls

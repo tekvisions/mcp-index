@@ -21,6 +21,7 @@ class SettleOnProduction(unittest.TestCase):
         for name in release_pipeline.ASSETS:
             src = test_reviewed_release.SOURCE / name
             if src.is_file():
+                (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, self.repo / name)
     build = test_reviewed_release.ReviewedRelease.build
     """End-to-end: the real verifier, a real built package, an edge that serves the

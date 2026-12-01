@@ -31,7 +31,7 @@ MIN_DESCRIPTION=40
 MAX_PACKAGE_BYTES=220_000_000
 MAX_FUNCTION_BYTES=160_000_000
 MAX_FILES=1600
-ASSETS=('style.css','app.js','advertising.js','favicon.svg','privacy.html','ads.txt','robots.txt','og.png','og-20261030.png','061be3a140873a0279322a63c48f10ef.txt')
+ASSETS=('style.css','app.js','site.js','terrain.js','fonts/schibsted-grotesk-latin.woff2','fonts/fragment-mono-latin.woff2','advertising.js','favicon.svg','privacy.html','ads.txt','robots.txt','og.png','og-20261030.png','061be3a140873a0279322a63c48f10ef.txt')
 class ReleaseError(ValueError): pass
 def sha(b):return hashlib.sha256(b).hexdigest()
 def encoded(x):return json.dumps(x,ensure_ascii=False,separators=(',',':')).encode()
@@ -156,9 +156,9 @@ def normalized(source,receipt,history,prior):
 def retained_page(slug,row,reason,date):
  e=lambda x:html.escape(str(x),quote=True)
  return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-  '<meta name="robots" content="noindex,follow"><title>'+e(row['title'])+' — historical registry reference | The MCP Index</title>'
+  '<meta name="robots" content="noindex,follow"><title>'+e(row['title'])+' — historical registry reference | getmcpindex</title>'
   '<link rel="canonical" href="'+SITE+'/s/'+slug+'/"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/favicon.svg"></head>'
-  '<body><main class="detail"><div class="wrap"><a class="back" href="/">The MCP Index · Kymata Labs</a><h1>'+e(row['title'])+'</h1>'
+  '<body><main class="detail"><div class="wrap"><a class="back" href="/">getmcpindex · Kymata Labs</a><h1>'+e(row['title'])+'</h1>'
   '<p class="d-name">'+e(row['name'])+'</p><section class="d-card"><h2>Historical registry reference</h2><p>'+e(reason)+'</p><p>Current traversal completed '+e(date)+'. This retained URL preserves the original server identity; it is not a recommendation or a working connection.</p>'
   '<p>Old install commands are withheld. Verify publisher identity, safety, availability and current documentation before using any server.</p><a href="/">Browse the current registry snapshot</a></section></div></main></body></html>').encode()
 
@@ -178,9 +178,9 @@ def updated_template(text):
 def write_llms(static,data):
  """llms.txt (summary, routes, limits) and llms-full.txt (one dated line per listed server)."""
  cats=sorted((data.get('category_counts') or {}).items(),key=lambda x:-x[1]);day=data['generated_date']
- head=('# The MCP Index\n\n> A searchable directory of every server the official Model Context Protocol (MCP) registry marks active and updated within the last '+str(RECENCY_DAYS)+' days, with install commands, transports and dated registry facts. Published by Kymata Labs; refreshed daily.\n\n'
+ head=('# getmcpindex\n\n> A searchable directory of every server the official Model Context Protocol (MCP) registry marks active and updated within the last '+str(RECENCY_DAYS)+' days, with install commands, transports and dated registry facts. Published by Kymata Labs; refreshed daily.\n\n'
   'Snapshot: cursor traversal of registry.modelcontextprotocol.io completed '+data['generated_at']+'. Listed servers: '+format(data['server_count'],',')+' of '+format(data['registry_records'],',')+' registry records ('+format(data['deleted_count'],',')+' deleted, '+format(data['deprecated_count'],',')+' deprecated and '+format(data['outside_window_count'],',')+' not updated within '+str(RECENCY_DAYS)+' days are not listed). New this week: '+format(data['new_this_week'],',')+'.\n\n'
-  '## How to use and cite\n- Each server page states its registry name, transport (local stdio or remote), publisher-declared package or endpoint, version, and published/updated dates.\n- Cite a server as: <title> (registry name), The MCP Index, '+SITE+'/s/<slug>, snapshot '+day+'.\n- Facts are publisher declarations from the official registry. Freshness is the registry timestamp, not GitHub adoption, safety review or tested availability. Nothing is executed or connected.\n\n'
+  '## How to use and cite\n- Each server page states its registry name, transport (local stdio or remote), publisher-declared package or endpoint, version, and published/updated dates.\n- Cite a server as: <title> (registry name), getmcpindex, '+SITE+'/s/<slug>, snapshot '+day+'.\n- Facts are publisher declarations from the official registry. Freshness is the registry timestamp, not GitHub adoption, safety review or tested availability. Nothing is executed or connected.\n\n'
   '## Routes\n- [Home and search]('+SITE+'/): full-text search with ?q=<term>, category and transport filters\n- [Catalog pages]('+SITE+'/catalog/2/): static, newest first, 120 servers per page\n- [Categories]('+SITE+'/categories/): one page per category at /category/<slug>/, dated counts, newest first\n- [Servers by product]('+SITE+'/servers/): /servers/<product>/ (e.g. github, postgres, playwright), marking vendor-namespace entries\n- [Remote servers]('+SITE+'/remote/): hosted MCP servers with declared endpoints\n- [Guides]('+SITE+'/guides/): add an MCP server to Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode or ChatGPT; config JSON; MCP basics\n- [Registry statistics]('+SITE+'/stats/): dated counts by status, transport, package registry, category and day; JSON at /stats.json\n- Server pages: '+SITE+'/s/<slug> (slug = lowercase registry name, non-alphanumerics collapsed to "-")\n- [Every listed server, one line each]('+SITE+'/llms-full.txt)\n- [Sitemap]('+SITE+'/sitemap.xml) with per-page lastmod\n- [Snapshot provenance]('+SITE+'/snapshot.json) · [JSON feed]('+SITE+'/feed.json)\n\n'
   '## Categories (keyword-inferred)\n'+''.join('- '+c+': '+format(n,',')+'\n' for c,n in cats)+'\n'
   '## More from Kymata Labs\nOther products from the same publisher. They are not part of this index.\n- [Keyspoken](https://keyspoken.com/): On-device dictation for iPhone\n- [Kymata Health](https://kymatahealth.com/): Evidence-based health guides and calculators\n- [CrowLingo](https://crowlingo.org/): American crow call atlas\n- [Verse Made Simple](https://www.versemadesimple.com/): Bible verses in three reading styles\n- [PercentEase](https://percentease.com/): Percentage calculator\n- [Enzo Adventures](https://enzoadventures.com/): Comic stories and coloring books\n')
@@ -193,7 +193,7 @@ def write_llms(static,data):
   if x.get('version'):facts.append('v'+clean(x['version']))
   if x.get('updated_at'):facts.append('updated '+x['updated_at'][:10])
   lines.append('- ['+clean(x['title']).replace(']',')')+']('+SITE+'/s/'+x['slug']+'): '+clean(x['name'])+' — '+clean(x.get('description'))+' ('+'; '.join(facts)+')')
- (static/'llms-full.txt').write_text('# The MCP Index — every listed MCP server\n\nSnapshot '+data['generated_at']+' from the official MCP registry; '+format(len(lines),',')+' servers, newest registry update first. Format: [title](page): registry name — publisher description (transport; package; version; registry update date). Publisher declarations, not independently tested. Summary: '+SITE+'/llms.txt\n\n'+'\n'.join(lines)+'\n')
+ (static/'llms-full.txt').write_text('# getmcpindex: every listed MCP server\n\nSnapshot '+data['generated_at']+' from the official MCP registry; '+format(len(lines),',')+' servers, newest registry update first. Format: [title](page): registry name — publisher description (transport; package; version; registry update date). Publisher declarations, not independently tested. Summary: '+SITE+'/llms.txt\n\n'+'\n'.join(lines)+'\n')
 
 def load_signals(path):
  """Optional popularity signals (signals.py). Invalid or missing input means none."""
@@ -213,6 +213,14 @@ def attach_signals(rows,body):
   if isinstance(g,dict) and isinstance(g.get('stars'),int):row['github']={k:g.get(k) for k in ('stars','forks','pushed_at','archived','license','fetched')}
   if isinstance(s.get('npm_weekly'),int):row['npm_weekly']=s['npm_weekly'];row['npm_fetched']=s.get('npm_fetched')
 
+def top_installed(rows,n=5):
+ """The home page ranking: listed servers with the most npm downloads last week, with their Claude Code install line."""
+ out=[]
+ for x in sorted((r for r in rows if isinstance(r.get('npm_weekly'),int)),key=lambda r:-r['npm_weekly'])[:n]:
+  setup=legacy.client_setup(x) or {}
+  cmd=next((c for label,c in setup.get('blocks') or [] if label=='Claude Code'),None)
+  out.append({'slug':x['slug'],'name':x['name'],'title':legacy.display_name(x.get('title'),x['name']),'description':(x.get('description') or '')[:140],'category':x.get('category'),'transport':x.get('transport'),'npm_weekly':x['npm_weekly'],'npm_fetched':x.get('npm_fetched'),'claude_code':cmd})
+ return out
 def build(capture,out,root=ROOT,signals=None):
  capture=pathlib.Path(capture);out=pathlib.Path(out)
  if out.exists() or out.is_symlink():raise ReleaseError('Build destination must be new')
@@ -229,12 +237,12 @@ def build(capture,out,root=ROOT,signals=None):
  out.mkdir(mode=0o700,parents=True);output=out/'.vercel/output';static=output/'static';static.mkdir(parents=True);func=output/'functions/details.func';func.mkdir(parents=True)
  for name in ASSETS:
   p=root/name
-  if p.is_file():shutil.copyfile(p,static/name)
+  if p.is_file():(static/name).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,static/name)
  if (root/'gen_og.py').is_file():
   import gen_og
   gen_og.render(data,static/'og.png');gen_og.render(data,static/'og-20261030.png')
  # Long history belongs in the detail output/state, not every browser's search download.
- public=dict(data);public.pop('extended',None);public['servers']=[dict({k:v for k,v in x.items() if k not in ('rank_history','packages','remotes','github','npm_weekly','npm_fetched')},**({'stars':x['github']['stars']} if x.get('github') else {})) for x in data['servers']]
+ public=dict(data);public.pop('extended',None);public['top']=top_installed(data['servers']);public['servers']=[dict({k:v for k,v in x.items() if k not in ('rank_history','packages','remotes','github','npm_weekly','npm_fetched')},**({'stars':x['github']['stars']} if x.get('github') else {})) for x in data['servers']]
  writejson(static/'data.json',public)
  # Stream rendered HTML into the bounded compressed package. Do not materialize
  # tens of thousands of temporary pages on the publisher's disk.
@@ -268,8 +276,8 @@ def build(capture,out,root=ROOT,signals=None):
    else:
     meta=metas.get(row['name']);state=exclusion(meta,now) if meta else 'unobserved'
     if state=='deleted':reason='The official registry marks this server as deleted.'
-    elif state=='deprecated':reason='The official registry marks this server as deprecated'+(' with the publisher message: '+meta['statusMessage'].strip().rstrip('.')+'.' if isinstance(meta.get('statusMessage'),str) and meta['statusMessage'].strip() else '.')+' The MCP Index lists only servers the registry marks active.'
-    elif state=='dormant':reason='The official registry lists this server as active, but its latest version was last updated '+(meta.get('updatedAt') or meta.get('publishedAt') or 'at an unrecorded date')[:10]+'. The MCP Index lists only active servers updated within the last '+str(RECENCY_DAYS)+' days, so this earlier page is kept as a dated reference.'
+    elif state=='deprecated':reason='The official registry marks this server as deprecated'+(' with the publisher message: '+meta['statusMessage'].strip().rstrip('.')+'.' if isinstance(meta.get('statusMessage'),str) and meta['statusMessage'].strip() else '.')+' getmcpindex lists only servers the registry marks active.'
+    elif state=='dormant':reason='The official registry lists this server as active, but its latest version was last updated '+(meta.get('updatedAt') or meta.get('publishedAt') or 'at an unrecorded date')[:10]+'. getmcpindex lists only active servers updated within the last '+str(RECENCY_DAYS)+' days, so this earlier page is kept as a dated reference.'
     else:reason='This identity was absent from the completed latest-version traversal. Absence alone does not establish why it is unavailable.'
     append_page(slug,retained_page(slug,row,reason,data['generated_at']),row,state+'_reference')
  writejson(func/'pages.json',pages)
@@ -281,7 +289,7 @@ def build(capture,out,root=ROOT,signals=None):
  for p in (root/'badge').glob('*.svg'):
   clean_slug(p.stem)
   if not (static/'badge'/p.name).exists():
-   (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical MCP Index badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
+   (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical getmcpindex badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
  day=data['generated_date']
  urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended']]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]+hub_urls
  chunks=[urls[i:i+25000] for i in range(0,len(urls),25000)]
@@ -291,7 +299,7 @@ def build(capture,out,root=ROOT,signals=None):
   (static/name).write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+html.escape(u)+'</loc><lastmod>'+html.escape(m)+'</lastmod></url>' for u,m in chunk)+'</urlset>')
  if len(chunks)>1:(static/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<sitemap><loc>'+SITE+'/'+n+'</loc><lastmod>'+day+'</lastmod></sitemap>' for n in sitemap_names)+'</sitemapindex>')
  write_llms(static,data)
- (static/'ai.txt').write_text('The MCP Index is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')
+ (static/'ai.txt').write_text('getmcpindex is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')
  snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['source repository URL','declared package or remote','description of at least '+str(MIN_DESCRIPTION)+' characters']},'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)
  security=json.loads((root/'vercel.json').read_text())['headers'][0]['headers']

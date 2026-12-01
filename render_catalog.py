@@ -1,8 +1,44 @@
 """Offline presentation candidate. Does not collect data or release the publication hold."""
 import hashlib,html,json,pathlib,re
 from build_data import assign_slugs
+import shell
+from shell import SUFFIX
 PAGE_SIZE=120
 SITE='https://mcp.kymatalabs.com'
+PINS=((0.70,0.60),(0.86,0.36),(0.56,0.80),(0.92,0.74),(0.64,0.24))
+def short(n):return f'{n/1e6:.2f}M' if n>=1e6 else f'{round(n/1e3)}K'
+def home_sections(text,data,total):
+ """Hero terrain, summit pins, the weekly ranking and the job list, from data['top'] (npm signals)."""
+ import math
+ e=lambda v:html.escape(str(v),quote=True)
+ top=[x for x in (data.get('top') or []) if isinstance(x.get('npm_weekly'),int)][:5]
+ hi=lambda n:(math.log10(max(n,1000))-3)/4*0.85+0.12
+ peaks=[(PINS[i][0],PINS[i][1],hi(x['npm_weekly'])) for i,x in enumerate(top)] or [(0.7,0.58,1.0),(0.88,0.32,0.5),(0.58,0.8,0.4)]
+ pins=''.join(f'<div class="peak-pin{" top" if x["npm_weekly"]>=1_000_000 else ""}" style="left:{PINS[i][0]*100:.0f}%;bottom:{PINS[i][1]*100:.0f}%" aria-hidden="true"><i></i><span>{e(x["title"])} · {short(x["npm_weekly"])}/wk</span></div>' for i,x in enumerate(top))
+ text=text.replace('<!--home:terrain-->',shell.terrain(peaks)).replace('<!--home:pins-->',pins)
+ text=text.replace('<span id="hcount">the official MCP registry</span>',f'<span id="hcount">{total:,} servers</span>')
+ if top:
+  mx=math.log10(max(x['npm_weekly'] for x in top))
+  def row(i,x):
+   on=max(1,round(24*(math.log10(max(x['npm_weekly'],1000))-3)/max(mx-3,0.01)))
+   ticks=''.join('<i class="on"></i>' if j<on else '<i></i>' for j in range(24))
+   terms=' '.join(str(x.get(k) or '') for k in ('title','name','description','category')).lower()
+   copy=f'<span data-copy="{e(x["claude_code"])}"><button class="btn-line copy" type="button" aria-label="Copy the Claude Code install for {e(x["title"])}">Copy install</button></span>' if x.get('claude_code') else ''
+   return (f'<div class="rank-row" data-peak="{i}" data-terms="{e(terms)}"><span class="rk">{i+1:02d}</span><div style="min-width:0"><a class="nmx" href="/s/{e(x["slug"])}">{e(x["title"])}</a>'
+           f'<div class="sub">{e(x.get("description") or "")}</div></div><div class="ticks" aria-hidden="true">{ticks}</div>'
+           f'<div class="wk">{x["npm_weekly"]:,}<small>{e((x.get("transport") or "").lower())}</small></div>{copy}</div>')
+  week=e(top[0].get('npm_fetched') or '')
+  ranking=(f'<section class="wrap split" aria-labelledby="rank-h"><div><h2 id="rank-h">Most installed this week</h2>'
+           f'<p class="note">npm downloads over the last 7 days, read {week}. Point at a row to find its summit.</p></div><div>'
+           +''.join(row(i,x) for i,x in enumerate(top))+'<p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></div></section>')
+ else:ranking=''
+ text=text.replace('<!--home:ranking-->',ranking)
+ from build_data import category_slug
+ cats=[c for c,_ in sorted((data.get('category_counts') or {}).items(),key=lambda x:-x[1]) if c!='Other']
+ jobs=' / '.join(f'<a href="/category/{category_slug(c)}/">{e(c)}</a>' for c in cats[:8])+(f' / <a class="all" href="/categories/">all {len(cats)}</a>' if cats else '')
+ return text.replace('<!--home:jobs-->',jobs)
+def shell_parts(text):
+ return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer()).replace('<!--shell:scripts-->',shell.scripts())
 def static_chrome(text,data,part,page,total):
  """Server-render what app.js used to build after downloading the full snapshot."""
  e=lambda v:html.escape(str(v),quote=True)
@@ -16,7 +52,7 @@ def static_chrome(text,data,part,page,total):
  first=(page-1)*PAGE_SIZE
  text=text.replace('<div class="count" id="count"></div>',f'<div class="count" id="count">Showing <b>{first+1:,}–{first+len(part):,}</b> of <b>{total:,}</b> listed servers</div>')
  if page==1 and day:
-  text=re.sub(r'<title>.*?</title>',lambda m:'<title>'+e(next(x for x in (f'MCP Server List {day[:4]}: Search {total:,} MCP Servers | MCP Index',f'MCP Server List {day[:4]} | MCP Index') if len(x)<=60))+'</title>',text,count=1)
+  text=re.sub(r'<title>.*?</title>',lambda m:'<title>'+e(next(x for x in (f'MCP Server List {day[:4]}: Search {total:,} MCP Servers'+SUFFIX,f'MCP Server List {day[:4]}'+SUFFIX) if len(x)<=60))+'</title>',text,count=1)
  if day:
   text=re.sub(r'(<span id="liveline">)[^<]*(</span>)',lambda m:m.group(1)+'Official MCP registry snapshot · updated <time datetime="'+e(data['generated_at'])+'">'+e(day)+'</time>'+m.group(2),text)
   text=re.sub(r'(<span id="footgen">)[^<]*(</span>)',lambda m:m.group(1)+'Last successful snapshot '+e(day)+' · refreshed daily from the official registry'+m.group(2),text)
@@ -51,13 +87,15 @@ def render(root,template):
   window=(data.get('publication_filter') or {}).get('updated_within_days')
   listed=f'only registry-active servers updated within the last {window} days are listed' if window else 'registry-deleted records are excluded from search'
   status=f'Latest-version cursor traversal completed; {listed}. Availability and safety are not independently verified.' if data.get('collection_complete') is True else 'Completeness unverified; refresh paused.'
-  text=static_chrome(text,data,part,page,len(rows))
+  text=static_chrome(text,data,part,page,len(rows));text=shell_parts(home_sections(text,data,len(rows)))
+  if page>1:
+   a=text.index('<section class="strip hero"');b=text.index('<section id="index"');text=text[:a]+text[b:]
   start=text.index('  <div class="rows" id="rows">');end=text.index('</section>',start)
   text=text[:start]+f'<p>Snapshot {html.escape(data["generated_at"])} · {len(rows):,} saved records · page {page} of {pages}. {status}</p>\n  <div class="rows" id="rows">'+''.join(cards)+'</div>\n<div class="more" id="more"></div>\n<nav aria-label="Catalog pages" style="position:static;z-index:auto;background:transparent;backdrop-filter:none;border:0;display:flex;flex-wrap:wrap;gap:8px;margin:24px 0;align-items:center">'+nav+'</nav></div>\n'+text[end:]
   text=text.replace('href="style.css"','href="/style.css"').replace('href="favicon.svg"','href="/favicon.svg"')
   if page>1:
    text=text.replace(f'<link rel="canonical" href="{SITE}/">',f'<link rel="canonical" href="{SITE}/catalog/{page}/">')
-   text=re.sub(r'<title>.*?</title>',f'<title>MCP server list, page {page} of {pages} | The MCP Index</title>',text)
+   text=re.sub(r'<title>.*?</title>',f'<title>MCP server list, page {page} of {pages}'+SUFFIX+'</title>',text)
    span=sorted(str(x.get('updated_at') or '')[:10] for x in part if x.get('updated_at'))
    when=(f' updated {span[0]}' if span[0]==span[-1] else f' updated {span[0]} to {span[-1]}') if span else ''
    desc=f'MCP server list page {page} of {pages}: servers {(page-1)*PAGE_SIZE+1:,}–{(page-1)*PAGE_SIZE+len(part):,} of {len(rows):,} in the official MCP registry,{when}, newest first.'
