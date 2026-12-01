@@ -1,0 +1,44 @@
+import html, json, pathlib, re, tempfile, unittest
+import hubs
+from build_data import categorize, category_text, seo_title
+
+
+def srv(name, title, desc, transport='Remote', updated='2026-11-30T10:00:00Z'):
+    return {'name': name, 'title': title, 'description': desc, 'transport': transport, 'updated_at': updated,
+            'slug': re.sub('[^a-z0-9]+', '-', name.lower()).strip('-'), 'category': categorize(category_text(title, desc, name))}
+
+
+class Taxonomy(unittest.TestCase):
+    def test_namespace_and_substrings_no_longer_decide_category(self):
+        self.assertEqual(categorize(category_text('Kling', 'Kling AI video generation for MCP hosts', 'io.github.mindstone/mcp-server-kling')), 'Media & Content')
+        self.assertEqual(categorize(category_text('Guide', 'Provides a side panel guide', 'io.github.acme/guide')), 'Other')
+        self.assertEqual(categorize(category_text('PG', 'Query PostgreSQL with read-only SQL', 'com.example/pg')), 'Databases')
+        self.assertEqual(categorize(category_text('GitHub', 'Manage GitHub issues and pull requests', 'io.github.github/github-mcp-server')), 'Code & Git')
+
+
+class Hubs(unittest.TestCase):
+    def test_category_pages_are_dated_indexable_and_escape_publisher_text(self):
+        data = {'generated_date': '2026-12-01', 'server_count': 3, 'servers': [
+            srv('com.example/pg', 'PG <script>', 'Query PostgreSQL with read-only SQL'),
+            srv('org.example/mysql', 'My', 'MySQL database access', 'Local'),
+            srv('org.example/vague', 'Vague', 'Does things')],
+            'extended': [srv('org.example/old-pg', 'Old PG', 'Postgres schema explorer for SQL databases', 'Local', '2026-10-01T00:00:00Z')]}
+        with tempfile.TemporaryDirectory() as d:
+            urls = hubs.write(d, data)
+            self.assertEqual({u for u, _ in urls}, {'https://mcp.kymatalabs.com/categories/', 'https://mcp.kymatalabs.com/category/databases/'})
+            page = (pathlib.Path(d) / 'category/databases/index.html').read_text()
+            self.assertNotIn('<script>', page.split('</head>')[1])
+            self.assertIn('As of 2026-12-01, the official MCP registry lists 2 active Databases MCP servers', page)
+            self.assertIn('1 remote (hosted) and 1 local (stdio)', page)
+            self.assertIn('/s/org-example-old-pg', page)
+            self.assertNotIn('noindex', page)
+            title = html.unescape(re.search('<title>(.*?)</title>', page).group(1))
+            descr = html.unescape(re.search('name="description" content="(.*?)"', page).group(1))
+            self.assertLessEqual(len(title), 60); self.assertTrue(120 <= len(descr) <= 160, descr)
+            graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))
+            self.assertEqual([x['@type'] for x in graph], ['BreadcrumbList', 'ItemList'])
+            self.assertFalse((pathlib.Path(d) / 'category/other').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
