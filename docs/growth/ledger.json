@@ -127,6 +127,79 @@
         }
       },
       "note": "'unknown' includes ~35,185 requests from this session's own audit crawl (2026-12-01 04:30-05:10 UTC, UA mcp-index-audit/1.0); exclude it when comparing days."
+    },
+    {
+      "taken_at": "2026-12-01T10:45:58+00:00",
+      "site": {
+        "snapshot": {
+          "captured_at": "2026-11-29T18:20:29.605050+00:00",
+          "search_records": 34894,
+          "source_records": 79735,
+          "route_states": {
+            "current": 34894,
+            "dormant_reference": 41550,
+            "deleted_reference": 458,
+            "deprecated_reference": 1061
+          }
+        },
+        "sitemap": {
+          "urls": 35185,
+          "with_lastmod": 0
+        },
+        "/llms.txt": {
+          "status": 200,
+          "bytes": 1255
+        },
+        "/llms-full.txt": {
+          "status": 404
+        },
+        "/robots.txt": {
+          "status": 200,
+          "bytes": 72
+        }
+      },
+      "vercel_requests": {
+        "status": "ok",
+        "window": "24h",
+        "by_botCategory": {
+          "unknown": 38585,
+          "ai_crawler": 29550,
+          "search_engine_crawler": 8626,
+          "ai_assistant": 5489,
+          "(none)": 3981,
+          "search_engine_optimization": 1912,
+          "preview": 78,
+          "advertising": 23,
+          "accessibility": 4
+        },
+        "top_bots": {
+          "(none)": 42566,
+          "meta-webindexer": 18817,
+          "shapbot": 8202,
+          "googleother": 4669,
+          "perplexitybot": 4350,
+          "googlebot": 3316,
+          "amazonbot": 2021,
+          "seranking-backlinks": 1481,
+          "oai-searchbot": 1101,
+          "semrush": 427,
+          "gptbot": 404,
+          "exasearchbot": 314,
+          "bingbot": 309,
+          "meta-externalagent": 68,
+          "facebookexternalhit": 58,
+          "applebot": 38,
+          "chatgpt-user": 31,
+          "google-adsbot": 23,
+          "petalbot": 14,
+          "chrome-privacy-preserving-prefetch-proxy": 10,
+          "skypeuripreview": 10,
+          "gpt-actions": 6,
+          "ahrefsbot": 4,
+          "duckduckbot": 4,
+          "google-read-aloud": 4
+        }
+      }
     }
   ]
 }
