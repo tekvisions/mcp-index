@@ -1,8 +1,8 @@
 /* The MCP Index — shared theme (hub + detail pages). LIGHT blueprint is native; DARK overrides via :root[data-theme="dark"]. */
 :root{
   --bg:#e7edf3; --bg-2:#dde5ee; --panel:#f4f7fa; --panel-2:#eaf0f6;
-  --ink:#0d1a2b; --ink-soft:#37485d; --muted:#73849a; --line:#ccd8e4; --line-2:#d8e2ec;
-  --node:#1d6fe0; --node-soft:#5b96ec; --cyan:#0891b2; --amber:#c98a1a; --rose:#d6455f;
+  --ink:#0d1a2b; --ink-soft:#37485d; --muted:#5a6b80; --line:#ccd8e4; --line-2:#d8e2ec;
+  --node:#1a60c8; --node-soft:#5b96ec; --cyan:#0a6f8a; --amber:#c98a1a; --rose:#d6455f;
   --grid:#d4dfea;
   --disp:"Archivo",sans-serif; --mono:"Space Mono",ui-monospace,monospace; --sans:"Hanken Grotesk",system-ui,sans-serif;
   --ease:cubic-bezier(.2,.7,.2,1);
@@ -10,7 +10,7 @@
 /* DARK theme — tasteful dark slate surfaces, electric-blue node identity preserved */
 :root[data-theme="dark"]{
   --bg:#0a1320; --bg-2:#0d1929; --panel:#101d30; --panel-2:#15273d;
-  --ink:#e7eef6; --ink-soft:#a9bccf; --muted:#6f8198; --line:#21344b; --line-2:#1b2c41;
+  --ink:#e7eef6; --ink-soft:#a9bccf; --muted:#8395ab; --line:#21344b; --line-2:#1b2c41;
   --node:#3d8bf2; --node-soft:#76aef6; --cyan:#22b8d6; --amber:#e0a83c; --rose:#e26a80;
   --grid:#142539;
 }
@@ -78,7 +78,7 @@ section{position:relative;z-index:2}
   border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:7px 12px;cursor:pointer;transition:.22s;white-space:nowrap}
 .chip:hover{border-color:var(--node);color:var(--node)}
 .chip.active{background:var(--node);color:#fff;border-color:var(--node)}
-.chip .n{opacity:.55;margin-left:6px}
+.chip .n{opacity:.85;margin-left:6px}
 .toggles{display:flex;gap:7px;flex-wrap:wrap}
 .count{font-family:var(--mono);font-size:11.5px;color:var(--muted);letter-spacing:.03em;margin:20px 0 0}
 .count b{color:var(--ink);font-weight:700}
@@ -151,7 +151,7 @@ footer{border-top:1px solid var(--ink);margin-top:70px;padding:60px 0 44px;backg
 footer h2{font-family:var(--disp);font-size:clamp(24px,4vw,40px);font-weight:700;letter-spacing:-.03em;margin-bottom:18px;max-width:22ch;color:#fff}
 footer h2 em{font-style:normal;color:var(--node-soft)}
 footer p{color:#9fb0c2;font-weight:300;max-width:64ch;margin-bottom:16px;line-height:1.65}
-footer a.inl{color:var(--node-soft);text-decoration:none;border-bottom:1px solid transparent;transition:border-color .25s}
+footer a.inl{color:var(--node-soft);text-decoration:underline;text-underline-offset:3px;border-bottom:1px solid transparent;transition:border-color .25s}
 footer a.inl:hover{border-color:var(--node-soft)}
 .foot-row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:18px;color:#8499ad;font-family:var(--mono);font-size:11px;margin-top:34px}
 .foot-row a{color:#dfe8f1;text-decoration:none;border-bottom:1px solid transparent;transition:border-color .25s}
@@ -341,3 +341,6 @@ pre.code .copy.ok{color:var(--node);border-color:var(--node)}
 .geo-faq .q { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; }
 .geo-faq .q h3 { font-weight: 600; font-size: 14.5px; margin: 0 0 7px; color: var(--ink); }
 .geo-faq .q p { font-size: 12.5px; color: var(--muted); line-height: 1.65; margin: 0; }
+
+/* WCAG 2.5.8: footer link targets need >=24px hit areas with spacing */
+.foot-row a{display:inline-flex;align-items:center;min-height:24px;padding:2px 0}
