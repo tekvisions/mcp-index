@@ -5,9 +5,9 @@ from build_data import seo_title, display_name, categorize, category_text
 
 class LeafTitles(unittest.TestCase):
     def test_researched_pattern_and_readable_names(self):
-        self.assertEqual(seo_title('Playwright', 'io.github.microsoft/playwright-mcp', False), 'Playwright MCP Server: Install & Config JSON | MCP Index')
+        self.assertEqual(seo_title('Playwright', 'io.github.microsoft/playwright-mcp', False), 'Playwright MCP Server: Install & Config JSON | getmcpindex')
         self.assertEqual(display_name('playwright-mcp', 'io.github.microsoft/playwright-mcp'), 'Playwright MCP')
-        self.assertEqual(seo_title('playwright-mcp', 'io.github.microsoft/playwright-mcp', False), 'Playwright MCP Server: Install & Config JSON | MCP Index')
+        self.assertEqual(seo_title('playwright-mcp', 'io.github.microsoft/playwright-mcp', False), 'Playwright MCP Server: Install & Config JSON | getmcpindex')
         self.assertEqual(display_name('mcp_aws_s3-server', 'x/y'), 'MCP AWS S3 Server')
         self.assertEqual(display_name('GitHub', 'io.github.github/github-mcp-server'), 'GitHub')
         # never "MCP Server MCP Server"
@@ -37,8 +37,8 @@ class LeafTitles(unittest.TestCase):
                    {'name': 'io.github.microsoft/playwright-mcp', 'title': 'playwright-mcp', 'published_at': '2025-12-01T00:00:00Z'},
                    {'name': 'io.github.other/pw', 'title': 'Playwright MCP', 'published_at': '2025-09-01T00:00:00Z'}]
         u = unique_titles(servers)
-        self.assertEqual(u['io.github.github/github-mcp-server'], 'GitHub MCP Server: Install & Config JSON | MCP Index')
-        self.assertEqual(u['io.github.microsoft/playwright-mcp'], 'Playwright MCP Server: Install & Config JSON | MCP Index')
+        self.assertEqual(u['io.github.github/github-mcp-server'], 'GitHub MCP Server: Install & Config JSON | getmcpindex')
+        self.assertEqual(u['io.github.microsoft/playwright-mcp'], 'Playwright MCP Server: Install & Config JSON | getmcpindex')
         self.assertIn('io.github.someone/github', u['io.github.someone/github'])
         self.assertIn('io.github.other/pw', u['io.github.other/pw'])
         self.assertEqual(len({v.lower() for v in u.values()}), 4)
@@ -66,10 +66,10 @@ class HubTitles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             data = self.data(); hubs.write(d, data); hubs.write_topics(d, data); hubs.write_stats(d, data)
             t = self.titles(d)
-        self.assertEqual(t['servers/github'], 'GitHub MCP Server: URL, Setup & 6 Options | MCP Index')
-        self.assertEqual(t['category/code-git'], 'Code & Git MCP Servers 2026 (6) | MCP Index')
-        self.assertEqual(t['remote'], 'Remote MCP Servers: 6 Hosted URLs (2026) | MCP Index')
-        self.assertEqual(t['stats'], 'MCP Server Stats 2026: 7 Servers Tracked | MCP Index')
+        self.assertEqual(t['servers/github'], 'GitHub MCP Server: URL, Setup & 6 Options | getmcpindex')
+        self.assertEqual(t['category/code-git'], 'Code & Git MCP Servers 2026 (6) | getmcpindex')
+        self.assertEqual(t['remote'], 'Remote MCP Servers: 6 Hosted URLs (2026) | getmcpindex')
+        self.assertEqual(t['stats'], 'MCP Server Stats 2026: 7 Servers Tracked | getmcpindex')
         for k, v in t.items():
             self.assertLessEqual(len(v), 60, (k, v))
         self.assertEqual(len(set(t.values())), len(t))

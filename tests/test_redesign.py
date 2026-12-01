@@ -1,0 +1,97 @@
+"""Contour Signal redesign: one shell everywhere, self-hosted fonts, brand in titles, data-backed terrain."""
+import json, pathlib, re, tempfile, unittest
+
+import build_data, hubs, release_pipeline, shell
+from render_catalog import render
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+TOP = [{"slug": "io-github-microsoft-playwright-mcp", "name": "io.github.microsoft/playwright-mcp", "title": "Playwright", "description": "Playwright Tools for MCP",
+        "category": "Browser Automation", "transport": "Local", "npm_weekly": 9076986, "npm_fetched": "2026-11-30",
+        "claude_code": "claude mcp add --transport stdio playwright-mcp -- npx -y @playwright/mcp"},
+       {"slug": "io-github-upstash-context7", "name": "io.github.upstash/context7", "title": "Context7", "description": "Up-to-date docs <b>",
+        "category": "Docs & Knowledge", "transport": "Remote", "npm_weekly": 1262754, "npm_fetched": "2026-11-30", "claude_code": None}]
+
+
+def home_pages(top):
+    with tempfile.TemporaryDirectory() as d:
+        p = pathlib.Path(d)
+        data = {"generated_at": "2026-12-01T05:00:00Z", "category_counts": {"Browser Automation": 3, "Other": 9, "Databases": 2},
+                "top": top, "servers": [{"name": f"x/{n}", "title": f"S{n}", "updated_at": "2026-12-01"} for n in range(130)]}
+        (p / "data.json").write_text(json.dumps(data))
+        render(p, (ROOT / "index.source.html").read_text())
+        return (p / "index.html").read_text(), (p / "catalog/2/index.html").read_text()
+
+
+class Shell(unittest.TestCase):
+    def test_header_carries_the_m1_wordmark_and_one_brand_string(self):
+        h = shell.header("/remote/")
+        self.assertIn('aria-label="get/mcp/index home"', h)
+        self.assertIn('get<span class="wm-s">/</span><span class="wm-m">mcp</span><span class="wm-s">/</span>index', h)
+        self.assertIn('href="/remote/" aria-current="page"', h)
+        self.assertEqual(shell.SUFFIX, " | getmcpindex")
+
+    def test_no_page_type_loads_google_fonts(self):
+        page = hubs.page("T" + shell.SUFFIX, "d", hubs.SITE + "/remote/", [("Home", hubs.SITE + "/"), ("Remote", hubs.SITE + "/remote/")], "<h1>Remote</h1><p>x</p>")
+        home, _ = home_pages(TOP)
+        for text in (page, home):
+            self.assertNotIn("fonts.googleapis", text)
+            self.assertIn("/fonts/schibsted-grotesk-latin.woff2", text)
+            self.assertIn('<script src="/site.js" defer></script>', text)
+
+    def test_hub_heading_sits_in_a_terrain_strip(self):
+        page = hubs.page("T", "d", hubs.SITE + "/stats/", [("Home", hubs.SITE + "/")], "<h1>Stats</h1><p>body</p>")
+        strip = page[page.index('<section class="strip">'):page.index("</section>")]
+        self.assertIn('<canvas class="terrain"', strip)
+        self.assertIn("<h1>Stats</h1>", strip)
+        self.assertIn('aria-current="page"', page)
+
+
+class Home(unittest.TestCase):
+    def test_ranking_rows_point_at_their_summits_and_copy_real_commands(self):
+        home, page2 = home_pages(TOP)
+        self.assertEqual(re.findall(r'data-peak="(\d)"', home), ["0", "1"])
+        self.assertIn('data-copy="claude mcp add --transport stdio playwright-mcp -- npx -y @playwright/mcp"', home)
+        self.assertEqual(home.count("Copy install"), 1)  # no command, no button
+        self.assertIn("9,076,986", home)
+        self.assertIn("Playwright · 9.08M/wk", home)
+        self.assertNotIn("<b>", home.split('id="rank-h"')[1].split("</section>")[0])
+        peaks = json.loads(re.search(r'data-peaks="([^"]+)"', home).group(1))
+        self.assertGreater(peaks[0][2], peaks[1][2])
+        self.assertIn('<a href="/category/browser-automation/">Browser Automation</a>', home)
+        self.assertNotIn('class="strip hero"', page2)
+        self.assertNotIn('id="rank-h"', page2)
+
+    def test_without_signals_the_ranking_is_left_out(self):
+        home, _ = home_pages([])
+        self.assertNotIn('id="rank-h"', home)
+        self.assertIn('<canvas class="terrain"', home)
+
+    def test_top_installed_ranks_by_weekly_npm_downloads(self):
+        rows = [{"slug": "a", "name": "io.github.x/a", "title": "A", "npm_weekly": 10, "packages": [{"registryType": "npm", "identifier": "a", "transport": {"type": "stdio"}}]},
+                {"slug": "b", "name": "io.github.x/b", "title": "B", "npm_weekly": 500},
+                {"slug": "c", "name": "io.github.x/c", "title": "C"}]
+        top = release_pipeline.top_installed(rows)
+        self.assertEqual([x["slug"] for x in top], ["b", "a"])
+
+
+class Assets(unittest.TestCase):
+    def test_new_assets_ship_and_csp_allows_only_self_hosted_fonts(self):
+        for name in ("site.js", "terrain.js", "fonts/schibsted-grotesk-latin.woff2", "fonts/fragment-mono-latin.woff2"):
+            self.assertIn(name, release_pipeline.ASSETS)
+            self.assertTrue((ROOT / name).is_file(), name)
+        csp = json.loads((ROOT / "vercel.json").read_text())["headers"][0]["headers"][0]["value"]
+        self.assertIn("font-src 'self'", csp)
+        self.assertNotIn("googleapis", csp)
+
+    def test_motion_respects_reduced_motion(self):
+        css = (ROOT / "style.css").read_text()
+        self.assertIn("prefers-reduced-motion:reduce", css)
+        self.assertEqual(css.count("@font-face"), 2)
+        self.assertIn(':root[data-theme="light"]', css)
+        for name in ("terrain.js", "site.js"):
+            self.assertIn("prefers-reduced-motion: reduce", (ROOT / name).read_text())
+        self.assertIn("IntersectionObserver", (ROOT / "terrain.js").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

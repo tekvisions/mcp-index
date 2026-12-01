@@ -81,6 +81,6 @@ class TabsMarkup(unittest.TestCase):
         self.assertEqual(tabs, ['Claude Code', 'Claude Desktop / Cursor', 'Codex', 'Gemini CLI', 'OpenCode', 'ChatGPT'])
         self.assertEqual(page.count('role="tabpanel"'), 6)
         self.assertEqual(page.count('aria-selected="true"'), 1)
-        self.assertIn("classList.add('js')", page.split('</head>')[0])
+        self.assertRegex(page.split('</head>')[0], r"classList\.add\(['\"]js['\"]\)")
         self.assertIn('codex mcp add acme-mcp', page)  # non-default panels are still in the HTML
         self.assertNotIn(' hidden', page[page.index('id="setup"'):page.index('</section>', page.index('id="setup"'))])

@@ -5,10 +5,10 @@ Every number and line on these pages comes from the verified snapshot rows
 by quality; servers are ordered by their recorded registry update, newest first.
 """
 import html, json, pathlib
+import shell
 from build_data import category_slug
 
 SITE = "https://mcp.kymatalabs.com"
-FONTS = "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap"
 LISTED_CAP = 120
 EXTENDED_CAP = 60
 SKIP = {"Other"}
@@ -32,29 +32,25 @@ def clamp(text, lo=120, hi=160):
 
 
 def page(title, desc, canonical, crumbs, body, extra_ld=()):
+    """Every hub and guide page: shared shell, a terrain strip holding the crumbs and H1, then the body."""
     graph = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(crumbs)]}] + list(extra_ld)
     nav = '<nav class="crumbs" aria-label="Breadcrumb">' + '<span class="sep">/</span>'.join(
         f'<a href="{esc(u.replace(SITE, "") or "/")}">{esc(n)}</a>' if i < len(crumbs) - 1 else f"<span>{esc(n)}</span>"
         for i, (n, u) in enumerate(crumbs)) + "</nav>"
+    cut = body.find("</h1>")
+    heading, rest = (body[:cut + 5], body[cut + 5:]) if body.startswith("<h1>") and cut > 0 else ("", body)
+    seed = sum(map(ord, canonical)) % 7 / 20
+    peaks = [(0.68 + seed / 2, 0.58, 1.0), (0.9 - seed / 3, 0.28, 0.45), (0.55 + seed, 0.84, 0.35)]
+    active = next((u for _, u in shell.NAV if u != "/" and canonical.replace(SITE, "").startswith(u.rstrip("/"))), "")
     return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
             f"<title>{esc(title)}</title><meta name=\"description\" content=\"{esc(desc)}\"><link rel=\"canonical\" href=\"{esc(canonical)}\">"
             f"<meta property=\"og:title\" content=\"{esc(title)}\"><meta property=\"og:description\" content=\"{esc(desc)}\"><meta property=\"og:type\" content=\"website\">"
+            f"<meta property=\"og:site_name\" content=\"{shell.BRAND}\">"
             f"<meta property=\"og:url\" content=\"{esc(canonical)}\"><meta property=\"og:image\" content=\"{SITE}/og-20261030.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
-            f"<script type=\"application/ld+json\">{ld(graph)}</script><meta name=\"theme-color\" content=\"#e7edf3\">"
-            f"<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"
-            f"<link href=\"{FONTS}\" rel=\"stylesheet\" media=\"print\" onload=\"this.media='all'\"><noscript><link href=\"{FONTS}\" rel=\"stylesheet\"></noscript>"
-            "<link rel=\"icon\" href=\"/favicon.svg\"><link rel=\"stylesheet\" href=\"/style.css\">"
-            "<script>(function(){try{var t=localStorage.getItem(\"theme\");if(!t){t=(window.matchMedia&&window.matchMedia(\"(prefers-color-scheme:dark)\").matches)?\"dark\":\"light\";}document.documentElement.dataset.theme=t;}catch(e){}})();</script>"
-            "</head><body><nav id=\"nav\"><div class=\"wrap nav-in\"><a class=\"brand\" href=\"/\">The MCP Index <span class=\"by\">// Kymata Labs</span></a>"
-            "<div class=\"nav-links\"><a href=\"/#index\">Search</a><a href=\"/categories/\">Categories</a><a href=\"/servers/\">Products</a><a href=\"/remote/\">Remote</a><a href=\"/stats/\">Stats</a><a href=\"/guides/\">Guides</a></div></div></nav>"
-            f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{body}</div></main>"
-            "<footer><div class=\"wrap\"><p>Data: the <a class=\"inl\" href=\"https://registry.modelcontextprotocol.io/\" rel=\"noopener\">official Model Context Protocol registry</a>, "
-            "refreshed daily. Listings are publisher declarations, not safety or availability checks. Published by <a class=\"inl\" href=\"https://kymatalabs.com/\">Kymata Labs</a>.</p>"
-            "<div class=\"foot-row\"><a href=\"/\">Search all servers</a><a href=\"/categories/\">All categories</a><a href=\"/llms.txt\">llms.txt</a><a href=\"/privacy.html\">Privacy</a></div></div></footer>"
-            "<script>document.addEventListener('click',function(e){var b=e.target.closest('.copy');if(!b)return;var h=b.closest('[data-copy]');if(!h||!navigator.clipboard)return;"
-            "navigator.clipboard.writeText(h.getAttribute('data-copy')).then(function(){b.textContent='copied ✓';setTimeout(function(){b.textContent='copy'},1400);});});</script>"
-            "</body></html>")
+            f"<script type=\"application/ld+json\">{ld(graph)}</script>{shell.head()}</head><body>{shell.header(active)}"
+            f"<section class=\"strip\">{shell.terrain(peaks)}<div class=\"wrap strip-in\">{nav}{heading}</div></section>"
+            f"<main class=\"detail hub\"><div class=\"wrap\">{rest}</div></main>{shell.footer()}{shell.scripts()}</body></html>")
 
 
 def row(x):
@@ -75,7 +71,7 @@ def groups(data):
 
 def category_title(cat, n):
     year = YEAR[0]
-    for t in (f"{cat} MCP Servers {year} ({n:,}) | MCP Index", f"{cat} MCP Servers ({n:,}) | MCP Index", f"{cat} MCP Servers | MCP Index", f"{cat} MCP Servers"):
+    for t in (f"{cat} MCP Servers {year} ({n:,})" + shell.SUFFIX, f"{cat} MCP Servers ({n:,})" + shell.SUFFIX, f"{cat} MCP Servers" + shell.SUFFIX, f"{cat} MCP Servers"):
         if len(t) <= 60:
             return t
     return t[:59] + "…"
@@ -128,7 +124,7 @@ def write(static, data):
              "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/category/{category_slug(c)}/", "name": c} for i, c in enumerate(cats)]}
     dest = static / "categories" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page("MCP Server Categories | MCP Index", desc, SITE + "/categories/", [("Home", SITE + "/"), ("Categories", SITE + "/categories/")], body, [items]))
+    dest.write_text(page("MCP Server Categories" + shell.SUFFIX, desc, SITE + "/categories/", [("Home", SITE + "/"), ("Categories", SITE + "/categories/")], body, [items]))
     return urls
 
 
@@ -183,7 +179,7 @@ def write_topics(static, data):
         own = [x for x in listed + ext if any((x.get("name") or "").lower().startswith(p) for p in vendors)]
         remote = sum(1 for x in listed + ext if x.get("transport") == "Remote")
         url = f"{SITE}/servers/{slug}/"
-        title = next(t for t in (f"{label} MCP Server: URL, Setup & {n:,} Options | MCP Index", f"{label} MCP Servers ({n:,}) | MCP Index", f"{label} MCP Servers | MCP Index", f"{label} MCP Servers") if len(t) <= 60)
+        title = next(t for t in (f"{label} MCP Server: URL, Setup & {n:,} Options" + shell.SUFFIX, f"{label} MCP Servers ({n:,})" + shell.SUFFIX, f"{label} MCP Servers" + shell.SUFFIX, f"{label} MCP Servers") if len(t) <= 60)
         desc = clamp(f"{n:,} {label} MCP servers in the official MCP registry as of {day}, {remote:,} of them remote, with install commands or endpoints and update dates for each.")
         own_txt = (" Published under the vendor's own registry namespace: " + ", ".join(f'<a href="/s/{esc(x["slug"])}">{esc(x["name"])}</a>' for x in own[:3]) + ".") if own else ""
         intro = (f'<p class="d-desc"><strong>As of {esc(day)}, {n:,} servers in the official MCP registry mention {esc(label)}</strong>: '
@@ -215,7 +211,7 @@ def write_topics(static, data):
              "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/s/{x['slug']}", "name": x.get("title") or x["name"]} for i, x in enumerate(rem[:100])]}
     dest = static / "remote" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page(f"Remote MCP Servers: {len(rem):,} Hosted URLs ({day[:4]}) | MCP Index", desc, url, [("Home", SITE + "/"), ("Remote servers", url)], body, [items]))
+    dest.write_text(page(f"Remote MCP Servers: {len(rem):,} Hosted URLs ({day[:4]})" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("Remote servers", url)], body, [items]))
     urls.append((url, day))
     # Topics index
     links = "".join(f'<a class="chip" href="/servers/{s}/">{esc(l)}<span class="n">{n:,}</span></a>' for s, l, n in made)
@@ -225,7 +221,7 @@ def write_topics(static, data):
     tdesc = clamp(f"MCP servers grouped by product as of {day}: GitHub, PostgreSQL, Playwright, Figma, Jira, Notion, Supabase, Slack and more, from the official MCP registry.")
     dest = static / "servers" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page("MCP Servers by Product | MCP Index", tdesc, SITE + "/servers/", [("Home", SITE + "/"), ("Topics", SITE + "/servers/")], body))
+    dest.write_text(page("MCP Servers by Product" + shell.SUFFIX, tdesc, SITE + "/servers/", [("Home", SITE + "/"), ("Topics", SITE + "/servers/")], body))
     urls.append((SITE + "/servers/", day))
     return urls
 
@@ -278,5 +274,5 @@ def write_stats(static, data):
                "isBasedOn": "https://registry.modelcontextprotocol.io/", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "/stats.json"}]}
     dest = static / "stats" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page(f"MCP Server Stats {day[:4]}: {listed:,} Servers Tracked | MCP Index", desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset]))
+    dest.write_text(page(f"MCP Server Stats {day[:4]}: {listed:,} Servers Tracked" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset]))
     return [(url, day)]
