@@ -199,11 +199,11 @@
     var used={};
     ALL.forEach(function(s){if(s.slug) used[s.slug]=true;});
     ALL.forEach(function(s){if(!s.slug){var base=slugify(s.name),slug=base,n=1;while(used[slug]){n+=1;slug=base+'-'+n;}used[slug]=true;s.slug=slug;}});
-    injectItemList(data);
+    if(!D.getElementById("ld-itemlist")) injectItemList(data);
     // movers strip — biggest climbers since the prior run (rank_delta), or newest
     // servers on day one before registry-position history exists.
     renderMovers(data.movers||[]);
-    D.getElementById("metarow").innerHTML =
+    if(!D.getElementById("metarow").children.length) D.getElementById("metarow").innerHTML =
       statCell(data.server_count,"Servers indexed")
       + statCell(data.new_this_week,"New this week")
       + statCell(data.active_count,"Registry updated &lt;30d")
@@ -254,7 +254,8 @@
     var heads=D.querySelectorAll(".colhead .sortable");
     function paint(){ heads.forEach(function(h){
       var k=h.getAttribute("data-sort");
-      h.setAttribute("aria-sort", sort.key===k ? (sort.dir>0?"ascending":"descending") : "none");
+      h.setAttribute("aria-pressed", sort.key===k ? "true" : "false");
+      h.setAttribute("title", sort.key===k ? "Sorted "+(sort.dir>0?"ascending":"descending") : "Sort");
     }); }
     heads.forEach(function(h){
       h.addEventListener("click",function(){
@@ -278,16 +279,48 @@
     render();
   }
 
-  fetch("/data.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error('Unavailable');return r.text();}).then(async function(raw){
-    var expected=D.documentElement.dataset.snapshotSha256;
-    if(!expected||!W.crypto||!W.crypto.subtle)throw new Error('Unbound snapshot');
-    var bytes=await W.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
-    var actual=Array.from(new Uint8Array(bytes)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
-    if(actual!==expected)throw new Error('Snapshot changed');
-    return JSON.parse(raw);
-  }).then(build).catch(function(e){
-    var rows=D.getElementById("rows");
-    if(rows.innerHTML.indexOf('href="/s/')<0)rows.innerHTML='<div class="loading">Could not load the index. Refresh to retry.</div>';
-    else D.getElementById("count").textContent='Live filters are unavailable. Browse the saved catalog pages below or refresh to retry.';
+  /* The first catalog page, stats and filter chips are server-rendered. The full
+     search snapshot (several MB) loads only when someone searches, filters or sorts,
+     or arrives with ?q=. Crawlers and readers who only browse never download it. */
+  var loading=null, pending=null;
+  function replay(){
+    var p=pending; pending=null; if(!p) return;
+    var el=p.sort ? D.querySelector('.colhead .sortable[data-sort="'+p.sort+'"]')
+      : D.querySelector('.chip[data-group="'+p.group+'"][data-val="'+String(p.val).replace(/"/g,'\\"')+'"]');
+    if(el) el.click();
+  }
+  function load(){
+    if(loading) return loading;
+    loading=fetch("/data.json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw new Error('Unavailable');return r.text();}).then(async function(raw){
+      var expected=D.documentElement.dataset.snapshotSha256;
+      if(!expected||!W.crypto||!W.crypto.subtle)throw new Error('Unbound snapshot');
+      var bytes=await W.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+      var actual=Array.from(new Uint8Array(bytes)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+      if(actual!==expected)throw new Error('Snapshot changed');
+      return JSON.parse(raw);
+    }).then(function(data){build(data);replay();}).catch(function(e){
+      var rows=D.getElementById("rows");
+      if(rows.innerHTML.indexOf('href="/s/')<0)rows.innerHTML='<div class="loading">Could not load the index. Refresh to retry.</div>';
+      else D.getElementById("count").textContent='Live filters are unavailable. Browse the saved catalog pages below or refresh to retry.';
+    });
+    return loading;
+  }
+  function intent(ev){
+    if(!ALL.length && ev && ev.target && ev.target.closest){
+      var c=ev.target.closest(".chip,.sortable");
+      if(c) pending=c.classList.contains("sortable")?{sort:c.getAttribute("data-sort")}:{group:c.getAttribute("data-group"),val:c.getAttribute("data-val")};
+    }
+    load();
+  }
+  [".controls",".colhead"].forEach(function(sel){
+    var el=D.querySelector(sel); if(!el) return;
+    el.addEventListener("pointerdown",intent); el.addEventListener("focusin",intent); el.addEventListener("click",intent);
   });
+  D.addEventListener("keydown",function(ev){
+    if(ALL.length) return;
+    if((ev.key==="/"&&!/^(input|textarea)$/i.test((ev.target&&ev.target.tagName)||""))||((ev.metaKey||ev.ctrlKey)&&String(ev.key).toLowerCase()==="k")){
+      var qi=D.getElementById("q"); if(qi){ev.preventDefault();qi.focus();} load();
+    }
+  });
+  try{ if(new URL(location.href).searchParams.get("q")) load(); }catch(e){}
 })();

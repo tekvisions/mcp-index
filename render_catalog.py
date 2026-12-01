@@ -3,6 +3,24 @@ import hashlib,html,json,pathlib,re
 from build_data import assign_slugs
 PAGE_SIZE=120
 SITE='https://mcp.kymatalabs.com'
+def static_chrome(text,data,part,page,total):
+ """Server-render what app.js used to build after downloading the full snapshot."""
+ e=lambda v:html.escape(str(v),quote=True)
+ day=str(data.get('generated_at') or '')[:10]
+ cats=data.get('category_counts') or {}
+ stats=[(data.get('server_count',total),'Servers listed'),(data.get('new_this_week',0),'New this week'),(data.get('active_count',0),'Registry updated &lt;30d'),(len(data.get('categories') or cats),'Categories')]
+ text=text.replace('<div class="meta-row" id="metarow"></div>','<div class="meta-row" id="metarow">'+''.join(f'<div class="m"><b>{int(v):,}</b><span>{label}</span></div>' for v,label in stats)+'</div>')
+ chip=lambda label,group,val,n=None:f'<button class="chip{" active" if group=="cat" and val=="All" else ""}" type="button" data-group="{e(group)}" data-val="{e(val)}">{e(label)}'+(f'<span class="n">{int(n):,}</span>' if n is not None else '')+'</button>'
+ text=text.replace('<div class="filters" id="filters"></div>','<div class="filters" id="filters">'+chip('All','cat','All',data.get('server_count',total))+''.join(chip(c,'cat',c,n) for c,n in sorted(cats.items(),key=lambda x:-x[1]))+'</div>')
+ text=text.replace('<div class="toggles" id="toggles"></div>','<div class="toggles" id="toggles">'+chip('New ⚡','onlyNew','new',data.get('new_this_week',0))+chip('Remote','transport','Remote')+chip('Local','transport','Local')+chip('Recent registry update','health','active')+'</div>')
+ first=(page-1)*PAGE_SIZE
+ text=text.replace('<div class="count" id="count"></div>',f'<div class="count" id="count">Showing <b>{first+1:,}–{first+len(part):,}</b> of <b>{total:,}</b> listed servers</div>')
+ if day:
+  text=re.sub(r'(<span id="liveline">)[^<]*(</span>)',lambda m:m.group(1)+'Official MCP registry snapshot · updated <time datetime="'+e(data['generated_at'])+'">'+e(day)+'</time>'+m.group(2),text)
+  text=re.sub(r'(<span id="footgen">)[^<]*(</span>)',lambda m:m.group(1)+'Last successful snapshot '+e(day)+' · refreshed daily from the official registry'+m.group(2),text)
+ items=[{'@type':'ListItem','position':first+i+1,'url':SITE+'/s/'+x['slug'],'name':x.get('title') or x['name']} for i,x in enumerate(part[:50])]
+ ld=json.dumps({'@context':'https://schema.org','@type':'ItemList','name':'MCP servers in the official registry, most recently updated first','numberOfItems':total,'itemListElement':items},ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
+ return text.replace('</head>','<script type="application/ld+json" id="ld-itemlist">'+ld+'</script>\n</head>',1)
 def render(root,template):
  root=pathlib.Path(root);raw=(root/'data.json').read_bytes();data=json.loads(raw);rows=assign_slugs(data['servers']);digest=hashlib.sha256(raw).hexdigest();pages=max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE)
  slugs=[x['slug'] for x in rows]
@@ -12,7 +30,9 @@ def render(root,template):
   part=rows[(page-1)*PAGE_SIZE:page*PAGE_SIZE];cards=[]
   for x in part:
    esc=lambda k:html.escape(str(x.get(k) or ''),quote=True)
-   cards.append(f'<a class="row" href="/s/{esc("slug")}"><div class="nm"><h3>{esc("title")}</h3><div class="ns">{esc("name")}</div><p>{esc("description")}</p></div><div class="cat">{esc("category")}</div><div class="health">Registry updated {esc("updated_at")}</div><div class="cat tcell">{esc("transport")}</div></a>')
+   when=str(x.get('updated_at') or '')
+   stamp=f'Updated <time datetime="{esc("updated_at")}">{html.escape(when[:10])}</time>' if when else 'Update date not recorded'
+   cards.append(f'<a class="row" href="/s/{esc("slug")}"><div class="nm"><h3>{esc("title")}</h3><div class="ns">{esc("name")}</div><p>{esc("description")}</p></div><div class="cat">{esc("category")}</div><div class="health">{stamp}</div><div class="cat tcell">{esc("transport")}</div></a>')
   visible=sorted({1,pages,*range(max(1,page-2),min(pages,page+2)+1)})
   link=lambda n,label:f'<a class="chip" href="{("/" if n==1 else "/catalog/"+str(n)+"/")}"'+(' aria-current="page"' if n==page else '')+f'>{label}</a>'
   links=([link(page-1,'Previous')] if page>1 else [])
@@ -26,6 +46,8 @@ def render(root,template):
   window=(data.get('publication_filter') or {}).get('updated_within_days')
   listed=f'only registry-active servers updated within the last {window} days are listed' if window else 'registry-deleted records are excluded from search'
   status=f'Latest-version cursor traversal completed; {listed}. Availability and safety are not independently verified.' if data.get('collection_complete') is True else 'Completeness unverified; refresh paused.'
+  text=static_chrome(text,data,part,page,len(rows))
+  start=text.index('  <div class="rows" id="rows">');end=text.index('</section>',start)
   text=text[:start]+f'<p>Snapshot {html.escape(data["generated_at"])} · {len(rows):,} saved records · page {page} of {pages}. {status}</p>\n  <div class="rows" id="rows">'+''.join(cards)+'</div>\n<div class="more" id="more"></div>\n<nav aria-label="Catalog pages" style="position:static;z-index:auto;background:transparent;backdrop-filter:none;border:0;display:flex;flex-wrap:wrap;gap:8px;margin:24px 0;align-items:center">'+nav+'</nav></div>\n'+text[end:]
   text=text.replace('href="style.css"','href="/style.css"').replace('href="favicon.svg"','href="/favicon.svg"')
   if page>1:
