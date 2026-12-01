@@ -102,6 +102,14 @@ def render(root,template):
    longer=desc[:-1]+', with install details.'
    desc=longer if len(longer)<=160 else desc
    text=re.sub(r'<meta name="description" content="[^"]*">',lambda m:'<meta name="description" content="'+html.escape(desc,quote=True)+'">',text,count=1)
+   # each list page describes itself to crawlers and share cards; the FAQ markup stays on the home page only
+   ptitle=f'MCP server list, page {page} of {pages}';url=f'{SITE}/catalog/{page}/'
+   for k,v in (('og:url',url),('og:title',ptitle),('og:description',desc)):text=re.sub(rf'<meta property="{k}" content="[^"]*">',lambda m,k=k,v=v:f'<meta property="{k}" content="'+html.escape(v,quote=True)+'">',text,count=1)
+   for k,v in (('twitter:title',ptitle),('twitter:description',desc)):text=re.sub(rf'<meta name="{k}" content="[^"]*">',lambda m,k=k,v=v:f'<meta name="{k}" content="'+html.escape(v,quote=True)+'">',text,count=1)
+   text=re.sub(r'<script type="application/ld\+json">\s*\{"@context": "https://schema.org", "@type": "FAQPage".*?</script>\n?','',text,count=1,flags=re.S)
+   crumbs=json.dumps({'@context':'https://schema.org','@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':1,'name':'Home','item':SITE+'/'},{'@type':'ListItem','position':2,'name':f'Page {page}','item':url}]},separators=(',',':'))
+   text=text.replace('</head>','<script type="application/ld+json">'+crumbs+'</script>\n</head>',1)
+   text=text.replace('<h2 id="catalog-heading" class="catalog-heading">Every listed server</h2>',f'<h1 id="catalog-heading" class="catalog-heading">MCP server list, page {page} of {pages}</h1>',1)
    text=re.sub(r'<script[^>]+src="app.js[^\"]*"[^>]*></script>','',text)
    a=text.index('  <div class="controls">');b=text.index('  <div class="colhead"',a)
    text=text[:a]+'<p><a href="/#index">Search and filter the complete saved snapshot</a></p>\n'+text[b:]
