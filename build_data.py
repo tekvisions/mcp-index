@@ -465,6 +465,63 @@ def install_snippet(server):
             "Connection details are not available in this saved record. Check the publisher documentation or official registry; a website URL is not assumed to be an MCP endpoint.")
 
 
+_SAFE_COORD = re.compile(r"[A-Za-z0-9@][A-Za-z0-9@._/:-]*")
+_SAFE_ENV = re.compile(r"[A-Z_][A-Z0-9_]{0,63}")
+_SAFE_HEADER = re.compile(r"[A-Za-z0-9-]{1,64}")
+_RUNNERS = {"npm": ("npx", lambda c: ["-y", c]), "pypi": ("uvx", lambda c: [c]),
+            "oci": ("docker", lambda c: ["run", "-i", "--rm", c])}
+
+
+def client_setup(server):
+    """Per-client setup derived only from registry declarations. Returns None when a
+    safe, complete snippet cannot be built (unknown runner, required arguments,
+    templated URL), so the page points to the publisher instead of guessing."""
+    name = server.get("name") or "server"
+    key = re.sub(r"[^a-z0-9-]+", "-", name.split("/")[-1].lower()).strip("-")[:40] or "server"
+    if key in ("mcp", "server", "mcp-server", "api", "site", "app"):
+        ns = name.split("/")[0].split(".")
+        key = re.sub(r"[^a-z0-9-]+", "-", ns[2] if name.startswith("io.github.") and len(ns) > 2 else ns[-1].lower()).strip("-")[:40] or key
+    for remote in server.get("remotes") or []:
+        if not isinstance(remote, dict) or remote.get("type") not in ("streamable-http", "sse"):
+            continue
+        url = remote.get("url")
+        if not isinstance(url, str) or re.search(r"[\s<>{}\"']", url):
+            continue
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+            continue
+        headers = [h for h in (remote.get("headers") or []) if isinstance(h, dict) and isinstance(h.get("name"), str) and _SAFE_HEADER.fullmatch(h["name"])]
+        required = [h["name"] for h in headers if h.get("isRequired")]
+        transport = "http" if remote["type"] == "streamable-http" else "sse"
+        cc = f"claude mcp add --transport {transport} {key} {url}" + "".join(f' --header "{n}: <{n}>"' for n in required)
+        cfg = {"url": url}
+        if required:
+            cfg["headers"] = {n: f"<{n}>" for n in required}
+        return {"kind": "remote", "key": key, "headers": headers, "transport": remote["type"], "blocks": [
+            ("Claude Code", cc), ("Cursor (mcpServers JSON)", json.dumps({"mcpServers": {key: cfg}}, indent=2))]}
+    for pkg in server.get("packages") or []:
+        if not isinstance(pkg, dict) or (pkg.get("transport") or {}).get("type") != "stdio":
+            continue
+        rt, coord = pkg.get("registryType"), pkg.get("identifier")
+        if rt not in _RUNNERS or not isinstance(coord, str) or not _SAFE_COORD.fullmatch(coord):
+            continue
+        if any(isinstance(a, dict) and a.get("isRequired") for a in (pkg.get("packageArguments") or []) + (pkg.get("runtimeArguments") or [])):
+            return {"kind": "local", "key": key, "blocked": "This package declares required command-line arguments; follow the publisher's documentation."}
+        env = [e for e in (pkg.get("environmentVariables") or []) if isinstance(e, dict) and isinstance(e.get("name"), str) and _SAFE_ENV.fullmatch(e["name"])]
+        command, args = _RUNNERS[rt][0], _RUNNERS[rt][1](coord)
+        required = [e["name"] for e in env if e.get("isRequired")]
+        if rt == "oci":
+            args = args[:-1] + [x for n in required for x in ("-e", n)] + args[-1:]
+        cfg = {"command": command, "args": args}
+        if required:
+            cfg["env"] = {n: f"<{n}>" for n in required}
+        cc = "claude mcp add --transport stdio " + "".join(f"--env {n}=<{n}> " for n in required) + key + " -- " + " ".join([command] + args)
+        return {"kind": "local", "key": key, "env": env, "blocks": [
+            ("Claude Code", cc),
+            ("Claude Desktop / Cursor (mcpServers JSON)", json.dumps({"mcpServers": {key: cfg}}, indent=2))]}
+    return None
+
+
 # A small, HONEST recency timeline. The registry exposes a single publish moment
 # (published_at == updated_at), so we render a lifecycle arc: how long the server
 # has existed and how fresh it is — not fabricated commit history.
@@ -789,9 +846,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
                     f'<pre class="code" data-copy="{attr(snippet)}"><code><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
                     f'<p class="run-note">{e(snippet_note)}</p>'
                 )
-            install_block = f'<section class="d-card run"><h2 class="d-h">Install &amp; connect</h2>{install_inner}</section>'
+            install_block = f'<section class="d-card run" id="install"><h2 class="d-h">Install &amp; connect</h2>{install_inner}</section>'
         else:
-            install_block = ('<section class="d-card run"><h2 class="d-h">Install &amp; connect</h2>'
+            install_block = ('<section class="d-card run" id="install"><h2 class="d-h">Install &amp; connect</h2>'
                              f'<p class="run-note">{e(snippet_note)}</p></section>')
 
         # ── recency lifecycle arc (honest: existence span + freshness) ──
@@ -812,6 +869,43 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
             '</section>'
         )
 
+        # ── answer-first summary + per-client setup (registry declarations only) ──
+        setup = client_setup(s)
+        kind_txt = {"Remote": "remote (hosted)", "Local": "local (stdio)"}.get(transport, "")
+        coord = next((v for v in (s.get("pkg_ids") or {}).values() if isinstance(v, str) and v), None)
+        upd = (s.get("updated_at") or "")[:10]
+        pkg_label = next((p.get("registryType") for p in (s.get("packages") or []) if isinstance(p, dict) and p.get("identifier") == coord), None)
+        if transport == "Remote" and coord:
+            summary = f"{title} is an MCP server listed in the official MCP registry as {name}, available as a hosted (remote) endpoint and as the {pkg_label or 'published'} package {coord}."
+        else:
+            summary = f"{title} is a {kind_txt + ' ' if kind_txt else ''}MCP server listed in the official MCP registry as {name}"
+            if coord:
+                summary += f", distributed as the {pkg_label or 'published'} package {coord}"
+            summary += "."
+        if version and version != "—" and upd:
+            summary += f" Version {version} was last updated in the registry on {upd}."
+        decl = (setup or {}).get("env") or (setup or {}).get("headers") or []
+        if decl:
+            secret = sum(1 for x in decl if x.get("isSecret"))
+            what = "environment variable" if (setup or {}).get("env") else "HTTP header"
+            summary += f" It declares {len(decl)} {what}{'s' if len(decl) != 1 else ''}" + (f", {secret} marked secret" if secret else "") + "."
+        summary_html = f'<p class="d-lede" id="summary">{e(summary)}</p>'
+        setup_block = ""
+        if setup and setup.get("blocks"):
+            blocks = "".join(
+                f'<div class="run-head"><span class="run-label">{e(label)}</span></div>'
+                f'<pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">copy</button></pre>'
+                for label, code in setup["blocks"])
+            rows_ = "".join(
+                f'<li><code>{e(x["name"])}</code>' + (" · required" if x.get("isRequired") else " · optional") + (" · secret" if x.get("isSecret") else "")
+                + (f' — {e(str(x.get("description"))[:200])}' if x.get("description") else "") + "</li>"
+                for x in decl[:12])
+            req_html = (f'<h3 class="d-h" style="margin-top:18px">Declared {"environment variables" if setup.get("env") else "headers"}</h3><ul class="decl">{rows_}</ul>') if rows_ else ""
+            setup_block = ('<section class="d-card run" id="setup"><h2 class="d-h">Set up in your MCP client</h2>' + blocks + req_html
+                           + '<p class="run-note">Generated from the publisher\'s registry declaration; replace <code>&lt;…&gt;</code> placeholders with your own values. Not executed or tested here.</p></section>')
+        elif setup and setup.get("blocked"):
+            setup_block = f'<section class="d-card run" id="setup"><h2 class="d-h">Set up in your MCP client</h2><p class="run-note">{e(setup["blocked"])}</p></section>'
+
         # ── facts grid (exactly 6 cells → clean 3×2; "Last updated" lives in the
         #    Freshness card, so it's omitted here to avoid a ragged 7th cell) ──
         if owner:
@@ -823,7 +917,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
         else:
             owner_b = '<span style="color:var(--muted)">—</span>'
         facts = (
-            '<div class="d-grid">'
+            '<div class="d-grid" id="facts">'
             f'<div class="cell"><span>Category</span><b><a class="cell-link" href="{cat_href}">{e(cat)}</a></b></div>'
             f'<div class="cell"><span>Transport</span><b>{e(transport)}</b></div>'
             f'<div class="cell"><span>Registry freshness</span><b><span class="d {e(health)}"></span>{e(health_word)}</b></div>'
@@ -854,7 +948,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
             )
 
         about_block = (
-            '<section class="d-card about">'
+            '<section class="d-card about" id="about">'
             '<h2 class="d-h">About this server</h2>'
             f'<p class="about-p">{e(desc) if desc else e(title) + " is a " + transport.lower() + " Model Context Protocol server."}</p>'
             f'<p class="about-p sub">{e(transport_note)} Indexed under <b>{e(cat)}</b>, alongside {cat_total.get(cat,0)-1} other server{"s" if cat_total.get(cat,0)!=2 else ""}. '
@@ -891,16 +985,16 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None):
             '<a class="back" href="/">← Back to the index</a>'
             '<div class="d-head"><div class="d-title">'
             f'<div class="d-kicker"><span class="d {e(health)}"></span>{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""}</div>'
-            f'<h1>{e(title)}{new_badge} {move_badge}</h1>'
+            f'<h1>{e(title)}{new_badge}</h1>'
             f'<div class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name">{e(name)} <span class="ncopy">copy</span></div></div></div>'
-            f'{desc_html}'
+            f'{summary_html}{desc_html}'
             f'<div class="d-actions">{actions_html}</div>'
             f'{facts}'
             '<div class="d-cols">'
             f'{install_block}'
             f'{recency_block}'
             '</div>'
-            f'{position_block}'
+            f'{setup_block}'
             f'{about_block}'
             f'{embed_block}'
             f'{peers_block}'
