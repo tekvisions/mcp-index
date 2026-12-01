@@ -47,11 +47,13 @@ def page(title, desc, canonical, crumbs, body, extra_ld=()):
             "<link rel=\"icon\" href=\"/favicon.svg\"><link rel=\"stylesheet\" href=\"/style.css\">"
             "<script>(function(){try{var t=localStorage.getItem(\"theme\");if(!t){t=(window.matchMedia&&window.matchMedia(\"(prefers-color-scheme:dark)\").matches)?\"dark\":\"light\";}document.documentElement.dataset.theme=t;}catch(e){}})();</script>"
             "</head><body><nav id=\"nav\"><div class=\"wrap nav-in\"><a class=\"brand\" href=\"/\">The MCP Index <span class=\"by\">// Kymata Labs</span></a>"
-            "<div class=\"nav-links\"><a href=\"/#index\">Search</a><a href=\"/categories/\">Categories</a><a href=\"/servers/\">Products</a><a href=\"/remote/\">Remote</a><a href=\"/stats/\">Stats</a></div></div></nav>"
+            "<div class=\"nav-links\"><a href=\"/#index\">Search</a><a href=\"/categories/\">Categories</a><a href=\"/servers/\">Products</a><a href=\"/remote/\">Remote</a><a href=\"/stats/\">Stats</a><a href=\"/guides/\">Guides</a></div></div></nav>"
             f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{body}</div></main>"
             "<footer><div class=\"wrap\"><p>Data: the <a class=\"inl\" href=\"https://registry.modelcontextprotocol.io/\" rel=\"noopener\">official Model Context Protocol registry</a>, "
             "refreshed daily. Listings are publisher declarations, not safety or availability checks. Published by <a class=\"inl\" href=\"https://kymatalabs.com/\">Kymata Labs</a>.</p>"
             "<div class=\"foot-row\"><a href=\"/\">Search all servers</a><a href=\"/categories/\">All categories</a><a href=\"/llms.txt\">llms.txt</a><a href=\"/privacy.html\">Privacy</a></div></div></footer>"
+            "<script>document.addEventListener('click',function(e){var b=e.target.closest('.copy');if(!b)return;var h=b.closest('[data-copy]');if(!h||!navigator.clipboard)return;"
+            "navigator.clipboard.writeText(h.getAttribute('data-copy')).then(function(){b.textContent='copied ✓';setTimeout(function(){b.textContent='copy'},1400);});});</script>"
             "</body></html>")
 
 

@@ -27,7 +27,7 @@ class Hubs(unittest.TestCase):
             urls = hubs.write(d, data)
             self.assertEqual({u for u, _ in urls}, {'https://mcp.kymatalabs.com/categories/', 'https://mcp.kymatalabs.com/category/databases/'})
             page = (pathlib.Path(d) / 'category/databases/index.html').read_text()
-            self.assertNotIn('<script>', page.split('</head>')[1])
+            self.assertIn('PG &lt;script&gt;', page); self.assertNotIn('PG <script>', page)
             self.assertIn('As of 2026-12-01, the official MCP registry lists 2 active Databases MCP servers', page)
             self.assertIn('1 remote (hosted) and 1 local (stdio)', page)
             self.assertIn('/s/org-example-old-pg', page)

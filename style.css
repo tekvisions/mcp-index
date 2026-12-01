@@ -361,3 +361,14 @@ table.stats td:not(:first-child),table.stats th:not(:first-child){text-align:rig
 .d-stats .stat{font-family:var(--mono);font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink-soft);background:var(--panel)}
 .d-stats .stat b{color:var(--ink);font-weight:700}
 .d-stats .stat.warn{color:var(--rose);border-color:var(--rose)}
+
+/* client setup tabs (panels hidden only when JS is running) */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.tabs .tab{font-family:var(--mono);font-size:12px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink-soft);cursor:pointer;min-height:32px}
+.tabs .tab.on{background:var(--node);border-color:var(--node);color:#fff}
+.tabs .tab:focus-visible{outline:2px solid var(--node);outline-offset:2px}
+.js .tabpanel:not(.on){display:none}
+
+/* guides */
+ol.steps,ul.steps{margin:10px 0 0 20px;display:grid;gap:8px;line-height:1.6}
+.hub .d-desc code,.steps code{font-family:var(--mono);font-size:.9em}

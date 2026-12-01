@@ -497,8 +497,20 @@ def client_setup(server):
         cfg = {"url": url}
         if required:
             cfg["headers"] = {n: f"<{n}>" for n in required}
-        return {"kind": "remote", "key": key, "headers": headers, "transport": remote["type"], "blocks": [
-            ("Claude Code", cc), ("Cursor (mcpServers JSON)", json.dumps({"mcpServers": {key: cfg}}, indent=2))]}
+        blocks = [("Claude Code", cc), ("Cursor (mcpServers JSON)", json.dumps({"mcpServers": {key: cfg}}, indent=2))]
+        # Formats checked 2026-12-01 against each client's official MCP docs.
+        blocks.append(("Gemini CLI", f"gemini mcp add --transport {transport}" + "".join(f' --header "{n}: <{n}>"' for n in required) + f" {key} {url}"))
+        if remote["type"] == "streamable-http":
+            toml = f'[mcp_servers.{key}]\nurl = {json.dumps(url)}'
+            if required:
+                toml += "\nenv_http_headers = { " + ", ".join(f'{json.dumps(n)} = {json.dumps(re.sub(r"[^A-Z0-9]+", "_", n.upper()).strip("_"))}' for n in required) + " }"
+            blocks.append(("Codex (~/.codex/config.toml)", toml))
+            oc = {"type": "remote", "url": url}
+            if required:
+                oc["headers"] = {n: f"<{n}>" for n in required}
+            blocks.append(("OpenCode (opencode.json)", json.dumps({"mcp": {key: oc}}, indent=2)))
+            blocks.append(("ChatGPT", f"Settings → MCP servers → Add server\nName: {key}\nType: Streamable HTTP\nURL: {url}" + (f"\nHeaders: " + ", ".join(required) if required else "") + "\nSave, then Restart (Authenticate if it asks you to sign in)."))
+        return {"kind": "remote", "key": key, "headers": headers, "transport": remote["type"], "blocks": blocks}
     for pkg in server.get("packages") or []:
         if not isinstance(pkg, dict) or (pkg.get("transport") or {}).get("type") != "stdio":
             continue
@@ -516,9 +528,24 @@ def client_setup(server):
         if required:
             cfg["env"] = {n: f"<{n}>" for n in required}
         cc = "claude mcp add --transport stdio " + "".join(f"--env {n}=<{n}> " for n in required) + key + " -- " + " ".join([command] + args)
+        line = " ".join([command] + args)
+        env_flags = "".join(f" --env {n}=<{n}>" for n in required)
+        toml = f'[mcp_servers.{key}]\ncommand = {json.dumps(command)}\nargs = [' + ", ".join(json.dumps(a) for a in args) + "]"
+        if required:
+            toml += f"\n\n[mcp_servers.{key}.env]\n" + "\n".join(f'{n} = "<{n}>"' for n in required)
+        oc = {"type": "local", "command": [command] + args}
+        if required:
+            oc["environment"] = {n: f"<{n}>" for n in required}
+        # Formats checked 2026-12-01 against each client's official MCP docs.
         return {"kind": "local", "key": key, "env": env, "blocks": [
             ("Claude Code", cc),
-            ("Claude Desktop / Cursor (mcpServers JSON)", json.dumps({"mcpServers": {key: cfg}}, indent=2))]}
+            ("Claude Desktop / Cursor (mcpServers JSON)", json.dumps({"mcpServers": {key: cfg}}, indent=2)),
+            ("Codex CLI", f"codex mcp add {key}{env_flags} -- {line}"),
+            ("Codex (~/.codex/config.toml)", toml),
+            ("Gemini CLI", "gemini mcp add " + "".join(f"-e {n}=<{n}> " for n in required) + f"{key} {line}"),
+            ("OpenCode", f"opencode mcp add {key}{env_flags} -- {line}"),
+            ("OpenCode (opencode.json)", json.dumps({"mcp": {key: oc}}, indent=2)),
+            ("ChatGPT", f"Settings → MCP servers → Add server\nName: {key}\nType: STDIO\nCommand: {line}" + (f"\nEnvironment: " + ", ".join(required) if required else "") + "\nSave, then Restart.")]}
     return None
 
 
@@ -679,7 +706,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         '<link rel="stylesheet" href="/style.css">\n'
         '<script>(function(){try{var t=localStorage.getItem("theme");'
         'if(!t){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches)?"dark":"light";}'
-        'document.documentElement.dataset.theme=t;}catch(e){}})();</script>\n'
+        'document.documentElement.dataset.theme=t;}catch(e){}document.documentElement.classList.add(\'js\');})();</script>\n'
     )
     nav = (
         '</head><body><canvas id="mesh" aria-hidden="true"></canvas>\n'
@@ -728,6 +755,12 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         'function copy(t,btn){flash(btn);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).catch(function(){legacy(t);});}else{legacy(t);}}'
         'document.addEventListener("click",function(ev){var host=ev.target.closest("[data-copy]");if(!host)return;'
         'var t=host.getAttribute("data-copy");var btn=ev.target.closest(".copy")||host.querySelector(".copy")||host.querySelector(".ncopy")||host;copy(t,btn);});})();'
+        # setup tabs: click or arrow keys switch panels (all panels stay in the HTML)
+        '(function(){var l=document.querySelector(\'[role=tablist]\');if(!l)return;var t=[].slice.call(l.querySelectorAll(\'[role=tab]\'));'
+        'function go(i){t.forEach(function(b,j){var on=i===j;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1;'
+        'var p=document.getElementById(b.getAttribute("aria-controls"));if(p)p.classList.toggle("on",on);});t[i].focus();}'
+        't.forEach(function(b,i){b.addEventListener("click",function(){go(i);});b.addEventListener("keydown",function(ev){'
+        'if(ev.key==="ArrowRight"){ev.preventDefault();go((i+1)%t.length);}else if(ev.key==="ArrowLeft"){ev.preventDefault();go((i-1+t.length)%t.length);}});});})();'
         # scroll-reveal for detail cards
         '(function(){var els=document.querySelectorAll(".d-card,.d-grid");if(!("IntersectionObserver"in window)||(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches)){els.forEach(function(e){e.classList.add("in");});return;}'
         'var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}});},{rootMargin:"0px 0px -8% 0px"});'
@@ -947,10 +980,23 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         summary_html = f'<p class="d-lede" id="summary">{e(summary)}</p>'
         setup_block = ""
         if setup and setup.get("blocks"):
-            blocks = "".join(
-                f'<div class="run-head"><span class="run-label">{e(label)}</span></div>'
-                f'<pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">copy</button></pre>'
-                for label, code in setup["blocks"])
+            groups = []
+            for label, code in setup["blocks"]:
+                tab = re.sub(r" \(.*\)$", "", label)
+                tab = {"Codex CLI": "Codex", "OpenCode (opencode.json)": "OpenCode"}.get(tab, tab)
+                if not groups or groups[-1][0] != tab:
+                    groups.append((tab, []))
+                groups[-1][1].append((label, code))
+            tabs_html = "".join(
+                f'<button type="button" class="tab{" on" if i == 0 else ""}" role="tab" id="tab-{i}" aria-controls="panel-{i}" aria-selected="{"true" if i == 0 else "false"}" tabindex="{0 if i == 0 else -1}">{e(tab)}</button>'
+                for i, (tab, _) in enumerate(groups))
+            panels = "".join(
+                f'<div class="tabpanel{" on" if i == 0 else ""}" role="tabpanel" id="panel-{i}" aria-labelledby="tab-{i}">'
+                + "".join(f'<div class="run-head"><span class="run-label">{e(label)}</span></div>'
+                          f'<pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">copy</button></pre>'
+                          for label, code in items) + '</div>'
+                for i, (_, items) in enumerate(groups))
+            blocks = f'<div class="tabs" role="tablist" aria-label="MCP client">{tabs_html}</div>{panels}'
             rows_ = "".join(
                 f'<li><code>{e(x["name"])}</code>' + (" · required" if x.get("isRequired") else " · optional") + (" · secret" if x.get("isSecret") else "")
                 + (f' — {e(str(x.get("description"))[:200])}' if x.get("description") else "") + "</li>"
