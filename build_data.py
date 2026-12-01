@@ -941,6 +941,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             secret = sum(1 for x in decl if x.get("isSecret"))
             what = "environment variable" if (setup or {}).get("env") else "HTTP header"
             summary += f" It declares {len(decl)} {what}{'s' if len(decl) != 1 else ''}" + (f", {secret} marked secret" if secret else "") + "."
+        gh = s.get("github") if isinstance(s.get("github"), dict) else None
+        if gh and isinstance(gh.get("stars"), int):
+            summary += f" Its GitHub repository has {gh['stars']:,} stars" + (f" and was last pushed on {gh['pushed_at']}" if gh.get("pushed_at") else "") + "."
         summary_html = f'<p class="d-lede" id="summary">{e(summary)}</p>'
         setup_block = ""
         if setup and setup.get("blocks"):
@@ -957,6 +960,22 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
                            + '<p class="run-note">Generated from the publisher\'s registry declaration; replace <code>&lt;…&gt;</code> placeholders with your own values. Not executed or tested here.</p></section>')
         elif setup and setup.get("blocked"):
             setup_block = f'<section class="d-card run" id="setup"><h2 class="d-h">Set up in your MCP client</h2><p class="run-note">{e(setup["blocked"])}</p></section>'
+
+        # ── popularity signals (GitHub + npm), each with its fetch date ──
+        chips = []
+        if gh and isinstance(gh.get("stars"), int):
+            chips.append(f'<span class="stat"><b>{gh["stars"]:,}</b> GitHub stars</span>')
+            chips.append(f'<span class="stat"><b>{int(gh.get("forks") or 0):,}</b> forks</span>')
+            if gh.get("pushed_at"):
+                chips.append(f'<span class="stat">Last commit <b>{e(gh["pushed_at"])}</b></span>')
+            if gh.get("license"):
+                chips.append(f'<span class="stat">License <b>{e(gh["license"])}</b></span>')
+            if gh.get("archived"):
+                chips.append('<span class="stat warn">Repository archived</span>')
+        if isinstance(s.get("npm_weekly"), int):
+            chips.append(f'<span class="stat"><b>{s["npm_weekly"]:,}</b> npm downloads / week</span>')
+        notes = ([f'GitHub data fetched {e(gh.get("fetched") or "")}'] if gh else []) + ([f'npm: 7 days to {e(s.get("npm_fetched") or "")}'] if isinstance(s.get("npm_weekly"), int) else [])
+        signals_html = (f'<div class="d-stats" id="popularity">{"".join(chips)}</div><p class="run-note">{" · ".join(notes)}.</p>') if chips else ""
 
         # ── facts grid (exactly 6 cells → clean 3×2; "Last updated" lives in the
         #    Freshness card, so it's omitted here to avoid a ragged 7th cell) ──
@@ -1039,7 +1058,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<div class="d-kicker"><span class="d {e(health)}"></span>{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""}</div>'
             f'<h1>{e(display_name(title, name))}{new_badge}</h1>'
             f'<div class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name">{e(name)} <span class="ncopy">copy</span></div></div></div>'
-            f'{summary_html}{desc_html}'
+            f'{summary_html}{desc_html}{signals_html}'
             f'<div class="d-actions">{actions_html}</div>'
             f'{facts}'
             '<div class="d-cols">'

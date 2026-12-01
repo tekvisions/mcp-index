@@ -355,3 +355,9 @@ table.stats{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;f
 table.stats th,table.stats td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
 table.stats th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
 table.stats td:not(:first-child),table.stats th:not(:first-child){text-align:right}
+
+/* popularity stat chips on server pages */
+.d-stats{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 2px}
+.d-stats .stat{font-family:var(--mono);font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink-soft);background:var(--panel)}
+.d-stats .stat b{color:var(--ink);font-weight:700}
+.d-stats .stat.warn{color:var(--rose);border-color:var(--rose)}

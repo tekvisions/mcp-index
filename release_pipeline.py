@@ -194,7 +194,25 @@ def write_llms(static,data):
   lines.append('- ['+clean(x['title']).replace(']',')')+']('+SITE+'/s/'+x['slug']+'): '+clean(x['name'])+' — '+clean(x.get('description'))+' ('+'; '.join(facts)+')')
  (static/'llms-full.txt').write_text('# The MCP Index — every listed MCP server\n\nSnapshot '+data['generated_at']+' from the official MCP registry; '+format(len(lines),',')+' servers, newest registry update first. Format: [title](page): registry name — publisher description (transport; package; version; registry update date). Publisher declarations, not independently tested. Summary: '+SITE+'/llms.txt\n\n'+'\n'.join(lines)+'\n')
 
-def build(capture,out,root=ROOT):
+def load_signals(path):
+ """Optional popularity signals (signals.py). Invalid or missing input means none."""
+ if not path:return None,None
+ try:
+  raw=pathlib.Path(path).read_bytes();body=json.loads(gzip.decompress(raw))
+  if body.get('schema_version')!=1 or not isinstance(body.get('servers'),dict):return None,None
+  return body,sha(raw)
+ except (OSError,ValueError,EOFError):return None,None
+
+def attach_signals(rows,body):
+ per=(body or {}).get('servers') or {}
+ for row in rows:
+  s=per.get(row['name'])
+  if not isinstance(s,dict):continue
+  g=s.get('github')
+  if isinstance(g,dict) and isinstance(g.get('stars'),int):row['github']={k:g.get(k) for k in ('stars','forks','pushed_at','archived','license','fetched')}
+  if isinstance(s.get('npm_weekly'),int):row['npm_weekly']=s['npm_weekly'];row['npm_fetched']=s.get('npm_fetched')
+
+def build(capture,out,root=ROOT,signals=None):
  capture=pathlib.Path(capture);out=pathlib.Path(out)
  if out.exists() or out.is_symlink():raise ReleaseError('Build destination must be new')
  if shutil.disk_usage(out.parent).free<2_000_000_000:raise ReleaseError('Insufficient safe temporary disk headroom')
@@ -203,7 +221,7 @@ def build(capture,out,root=ROOT):
  if not 0<=age<=36*3600:raise ReleaseError('Complete source capture is stale')
  source=json.loads((capture/'records.json').read_text())['servers'];history=identity_manifest(root)
  prior_path=root/'.catalog-state.json.gz';prior=json.loads(gzip.decompress(prior_path.read_bytes())) if prior_path.exists() else {}
- data=normalized(source,receipt,history,prior);current={x['name']:x for x in data['servers']};now=datetime.datetime.fromisoformat(receipt['finished_at']);metas={x['server']['name']:x['_meta'][registry_collect.OFFICIAL] for x in source}
+ data=normalized(source,receipt,history,prior);sig_body,sig_sha=load_signals(signals);attach_signals(data['servers']+data['extended'],sig_body);current={x['name']:x for x in data['servers']};now=datetime.datetime.fromisoformat(receipt['finished_at']);metas={x['server']['name']:x['_meta'][registry_collect.OFFICIAL] for x in source}
  original=set(history['routes'])
  for row in data['servers']+data['extended']:
   history['routes'].setdefault(row['slug'],{'name':row['name'],'title':row['title'],'first_complete_capture':receipt['finished_at']})
@@ -215,7 +233,7 @@ def build(capture,out,root=ROOT):
   import gen_og
   gen_og.render(data,static/'og.png');gen_og.render(data,static/'og-20261030.png')
  # Long history belongs in the detail output/state, not every browser's search download.
- public=dict(data);public.pop('extended',None);public['servers']=[{k:v for k,v in x.items() if k not in ('rank_history','packages','remotes')} for x in data['servers']]
+ public=dict(data);public.pop('extended',None);public['servers']=[dict({k:v for k,v in x.items() if k not in ('rank_history','packages','remotes','github','npm_weekly','npm_fetched')},**({'stars':x['github']['stars']} if x.get('github') else {})) for x in data['servers']]
  writejson(static/'data.json',public)
  # Stream rendered HTML into the bounded compressed package. Do not materialize
  # tens of thousands of temporary pages on the publisher's disk.
@@ -288,6 +306,7 @@ def build(capture,out,root=ROOT):
  if len(files)>MAX_FILES or sum(x['bytes'] for x in files)>MAX_PACKAGE_BYTES:raise ReleaseError('Deployment file/byte budget exceeded')
  if sum(p.stat().st_size for p in func.iterdir())>MAX_FUNCTION_BYTES:raise ReleaseError('Function budget exceeded')
  manifest={'schema_version':1,'created_at':data['generated_at'],'target_host':'mcp.kymatalabs.com','target_project':'prj_SAGAzK3ApYyopzV82TdMlS6vNXqO','target_team':'team_L6hpqgg8pEHznOzrnU66JuoW','source_records_sha256':receipt['records_sha256'],'snapshot':snapshot,'historical_routes_before':len(original),'historical_routes_missing':sorted(original-set(pages)),'routes':len(pages),'files':files,'static_pagination':presentation,'source_binding':source_binding(root),'release_status':'candidate_not_deployed'}
+ manifest['signals']={'sha256':sig_sha,'generated_at':sig_body.get('generated_at'),'servers_with_github':sum(1 for x in data['servers']+data['extended'] if x.get('github')),'servers_with_npm':sum(1 for x in data['servers']+data['extended'] if 'npm_weekly' in x)} if sig_body else None
  manifest['state_files']={name:{'sha256':sha((out/name).read_bytes()),'bytes':(out/name).stat().st_size} for name in ('route-history.json','.catalog-state.json.gz','previous-route-slugs.json')}
  writejson(out/'package-manifest.json',manifest);verify_package(out)
  return manifest
@@ -338,6 +357,6 @@ def verify_package(out):
  return manifest
 
 if __name__=='__main__':
- p=argparse.ArgumentParser();s=p.add_subparsers(dest='cmd',required=True);b=s.add_parser('build');b.add_argument('--capture',required=True);b.add_argument('--out',required=True);v=s.add_parser('verify');v.add_argument('--out',required=True);a=p.parse_args()
- result=build(a.capture,a.out) if a.cmd=='build' else verify_package(a.out)
+ p=argparse.ArgumentParser();s=p.add_subparsers(dest='cmd',required=True);b=s.add_parser('build');b.add_argument('--capture',required=True);b.add_argument('--out',required=True);b.add_argument('--signals');v=s.add_parser('verify');v.add_argument('--out',required=True);a=p.parse_args()
+ result=build(a.capture,a.out,signals=a.signals) if a.cmd=='build' else verify_package(a.out)
  print(json.dumps({k:result[k] for k in ('target_host','routes','historical_routes_before','historical_routes_missing','snapshot')},indent=2))
