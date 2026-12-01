@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "taken_at": "2026-12-01T00:00:00+00:00",
+      "source": "owner brief (Vercel dashboard, 24h 2026-11-30 to 2026-12-01); not reproducible from the CLI for this project",
+      "vercel_requests": {
+        "status": "owner_reported",
+        "window": "24h",
+        "total": 67136,
+        "by_bot_category": {
+          "ai_crawler": 38096,
+          "search_crawler": 12627,
+          "ai_assistant": 6344,
+          "not_a_known_bot": 3650
+        },
+        "human_page_views_estimate": 240
+      }
+    },
+    {
+      "taken_at": "2026-12-01T04:45:01+00:00",
+      "site": {
+        "snapshot": {
+          "captured_at": "2026-11-29T18:20:29.605050+00:00",
+          "search_records": 34894,
+          "source_records": 79735,
+          "route_states": {
+            "current": 34894,
+            "dormant_reference": 41550,
+            "deleted_reference": 458,
+            "deprecated_reference": 1061
+          }
+        },
+        "sitemap": {
+          "urls": 35185,
+          "with_lastmod": 0
+        },
+        "/llms.txt": {
+          "status": 200,
+          "bytes": 1255
+        },
+        "/llms-full.txt": {
+          "status": 404
+        },
+        "/robots.txt": {
+          "status": 200,
+          "bytes": 72
+        }
+      },
+      "vercel_requests": {
+        "status": "unavailable",
+        "reason": "payment_required",
+        "message": "Observability Plus is enabled for team techtalevisions-projects, but this project is excluded from it. Include the project in Observability Plus to query its data. Learn more: https://vercel.com/docs/observability/observability-plus"
+      },
+      "note": "Superseded: Vercel CLI 53.1 is refused for this project; CLI 68.0.0 works (next entry)."
+    },
+    {
+      "taken_at": "2026-12-01T04:48:12+00:00",
+      "site": {
+        "snapshot": {
+          "captured_at": "2026-11-29T18:20:29.605050+00:00",
+          "search_records": 34894,
+          "source_records": 79735,
+          "route_states": {
+            "current": 34894,
+            "dormant_reference": 41550,
+            "deleted_reference": 458,
+            "deprecated_reference": 1061
+          }
+        },
+        "sitemap": {
+          "urls": 35185,
+          "with_lastmod": 0
+        },
+        "/llms.txt": {
+          "status": 200,
+          "bytes": 1255
+        },
+        "/llms-full.txt": {
+          "status": 404
+        },
+        "/robots.txt": {
+          "status": 200,
+          "bytes": 72
+        }
+      },
+      "vercel_requests": {
+        "status": "ok",
+        "window": "24h",
+        "by_botCategory": {
+          "unknown": 39210,
+          "ai_crawler": 36428,
+          "search_engine_crawler": 12073,
+          "ai_assistant": 6071,
+          "(none)": 3686,
+          "search_engine_optimization": 2242,
+          "preview": 83,
+          "advertising": 13,
+          "accessibility": 4
+        },
+        "top_bots": {
+          "(none)": 42897,
+          "meta-webindexer": 27276,
+          "shapbot": 6252,
+          "googleother": 5597,
+          "perplexitybot": 4521,
+          "googlebot": 4439,
+          "amazonbot": 2176,
+          "seranking-backlinks": 1895,
+          "bingbot": 1647,
+          "oai-searchbot": 1510,
+          "gptbot": 622,
+          "exasearchbot": 370,
+          "semrush": 343,
+          "meta-externalagent": 68,
+          "facebookexternalhit": 61,
+          "applebot": 34,
+          "chatgpt-user": 24,
+          "google-adsbot": 13,
+          "chrome-privacy-preserving-prefetch-proxy": 12,
+          "gpt-actions": 12,
+          "petalbot": 11,
+          "skypeuripreview": 10,
+          "duckduckbot": 7,
+          "ahrefsbot": 4,
+          "duckassistbot": 4
+        }
+      },
+      "note": "'unknown' includes ~35,185 requests from this session's own audit crawl (2026-12-01 04:30-05:10 UTC, UA mcp-index-audit/1.0); exclude it when comparing days."
+    }
+  ]
+}
