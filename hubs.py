@@ -7,7 +7,7 @@ by quality; servers are ordered by their recorded registry update, newest first.
 import html, json, pathlib
 from build_data import category_slug
 
-SITE = "https://mcp.kymatalabs.com"
+SITE = "https://getmcpindex.com"
 FONTS = "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap"
 LISTED_CAP = 120
 EXTENDED_CAP = 60

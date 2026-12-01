@@ -25,11 +25,11 @@ def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15,sleeper
  if receipt.exists():raise ReleaseError('Verification receipt must be new')
  m=verify_package(out);u=urllib.parse.urlsplit(base)
  if u.scheme!='https' or u.username or u.password or u.port not in (None,443) or u.path not in ('','/') or u.query or u.fragment:raise ReleaseError('Invalid release origin')
- if u.hostname!='mcp.kymatalabs.com' and not (u.hostname or '').endswith('-techtalevisions-projects.vercel.app'):raise ReleaseError('Unapproved release host')
+ if u.hostname!='getmcpindex.com' and not (u.hostname or '').endswith('-techtalevisions-projects.vercel.app'):raise ReleaseError('Unapproved release host')
  root=out/'.vercel/output';files={x['path']:x for x in m['files']};routes=json.loads((root/'functions/details.func/pages.json').read_text())
  observations=[];result={'schema_version':1,'origin':base,'started_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'package_sha256':hashlib.sha256((out/'package-manifest.json').read_bytes()).hexdigest(),'all_historical':all_historical,'candidate_policy':'Each candidate response must retain provider noindex; this is crawler exclusion, not access authentication.','status':'failed','observations':observations}
  def check(path,expected=None,method='GET',status=200):
-  attempts=SETTLE_ATTEMPTS if u.hostname=='mcp.kymatalabs.com' else 1
+  attempts=SETTLE_ATTEMPTS if u.hostname=='getmcpindex.com' else 1
   for attempt in range(attempts):
    code,h,b=fetcher(base.rstrip('/')+path,method);h={k.lower():v for k,v in h.items()};d=hashlib.sha256(b).hexdigest() if method=='GET' else h.get('x-content-sha256')
    if code==status and (not expected or d==expected):break
@@ -37,8 +37,8 @@ def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15,sleeper
   row={'path':path,'method':method,'status':code,'sha256':d,'bytes':len(b),'content_type':h.get('content-type'),'x_robots_tag':h.get('x-robots-tag')};observations.append(row)
   if code!=status or (expected and d!=expected):raise ReleaseError('Release response mismatch: '+path)
   if code==200 and (h.get('x-content-type-options')!='nosniff' or 'frame-ancestors' not in h.get('content-security-policy','')):raise ReleaseError('Security headers missing: '+path)
-  if u.hostname=='mcp.kymatalabs.com' and code==200 and h.get('x-robots-tag') and 'noindex' in h['x-robots-tag'].lower():raise ReleaseError('Unexpected provider noindex: '+path)
-  if u.hostname!='mcp.kymatalabs.com' and code==200 and 'noindex' not in h.get('x-robots-tag','').lower():raise ReleaseError('Candidate provider noindex missing: '+path)
+  if u.hostname=='getmcpindex.com' and code==200 and h.get('x-robots-tag') and 'noindex' in h['x-robots-tag'].lower():raise ReleaseError('Unexpected provider noindex: '+path)
+  if u.hostname!='getmcpindex.com' and code==200 and 'noindex' not in h.get('x-robots-tag','').lower():raise ReleaseError('Candidate provider noindex missing: '+path)
   if delay:time.sleep(delay)
  try:
   static=['index.html','data.json','snapshot.json','app.js','style.css','privacy.html','robots.txt','llms.txt','ai.txt','og.png','sitemap.xml']+[p[7:] for p in files if p.startswith('static/sitemap-')]

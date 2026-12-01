@@ -7,7 +7,7 @@ and never fails the release. The key file is shipped as a static asset.
 """
 import argparse, datetime, json, pathlib, sys, time, urllib.error, urllib.request
 
-HOST = "mcp.kymatalabs.com"
+HOST = "getmcpindex.com"
 KEY = "061be3a140873a0279322a63c48f10ef"
 ENDPOINT = "https://api.indexnow.org/indexnow"
 WINDOW_HOURS = 48

@@ -13,11 +13,11 @@ function boot(href){
  return {calls,listeners};
 }
 test('a plain page view does not download the search snapshot',()=>{
- const {calls}=boot('https://mcp.kymatalabs.com/');
+ const {calls}=boot('https://getmcpindex.com/');
  assert.equal(calls.length,0);
 });
 test('search or filter intent downloads the snapshot exactly once with revalidation',()=>{
- const {calls,listeners}=boot('https://mcp.kymatalabs.com/');
+ const {calls,listeners}=boot('https://getmcpindex.com/');
  const fire=(id,type)=>listeners.filter(l=>l[0]===id&&l[1]===type).forEach(l=>l[2]({target:{}}));
  fire('.controls','focusin');fire('.controls','pointerdown');fire('.colhead','click');
  assert.equal(calls.length,1);
@@ -25,6 +25,6 @@ test('search or filter intent downloads the snapshot exactly once with revalidat
  assert.equal(calls[0][1].cache,'no-cache');
 });
 test('a deep link with ?q= loads the snapshot immediately',()=>{
- const {calls}=boot('https://mcp.kymatalabs.com/?q=postgres');
+ const {calls}=boot('https://getmcpindex.com/?q=postgres');
  assert.equal(calls.length,1);
 });

@@ -39,7 +39,7 @@ def publish(package,receipts,promote=False,all_historical=False,runner=cli,check
  binding={'projectId':m['target_project'],'orgId':m['target_team'],'projectName':'mcp-index'}
  if link.exists() and json.loads(link.read_text())!=binding:raise ReleaseError('Existing project binding differs')
  link.write_text(json.dumps(binding))
- previous=runner(['inspect','https://mcp.kymatalabs.com','--format','json'],package,receipts,'resume-before' if resume else 'before')
+ previous=runner(['inspect','https://getmcpindex.com','--format','json'],package,receipts,'resume-before' if resume else 'before')
  if previous.get('name')!='mcp-index' or previous.get('target')!='production' or previous.get('readyState')!='READY' or not re.fullmatch('dpl_[A-Za-z0-9]+',previous.get('id','')):raise ReleaseError('Current deployment identity unverified')
  prior_state=state_checker(root,previous['id']) if promote else None
  first_release=promote and (prior_state is None or previous['id']==publication_state.BOOTSTRAP_DEPLOYMENT)
@@ -64,16 +64,16 @@ def publish(package,receipts,promote=False,all_historical=False,runner=cli,check
  if promote:
   state=state_writer(root,package,result)
   result['durable_state_revision']=state['durable_revision']
-  current=runner(['inspect','https://mcp.kymatalabs.com','--format','json'],package,receipts,'before-promote')
+  current=runner(['inspect','https://getmcpindex.com','--format','json'],package,receipts,'before-promote')
   if current.get('id')!=previous['id']:raise ReleaseError('Production changed concurrently; do not overwrite')
   runner(['promote',origin,'--yes','--scope',m['target_team']],package,receipts,'promote')
   result['promoted']=True
   result['status']='promoted_pending_public_verification'
   (receipts/'promotion-checkpoint.json').write_text(json.dumps(result,indent=2))
   try:
-   checker(package,'https://mcp.kymatalabs.com',receipts/'production-verification.json',False)
+   checker(package,'https://getmcpindex.com',receipts/'production-verification.json',False)
   except Exception:
-   current=runner(['inspect','https://mcp.kymatalabs.com','--format','json'],package,receipts,'before-rollback')
+   current=runner(['inspect','https://getmcpindex.com','--format','json'],package,receipts,'before-rollback')
    if current.get('id')==candidate['id']:
     runner(['rollback',previous['url'],'--yes','--scope',m['target_team']],package,receipts,'rollback')
     result.update(status='rolled_back_after_failed_verification')

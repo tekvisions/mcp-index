@@ -42,13 +42,13 @@ class ReviewedRelease(unittest.TestCase):
   import re,zlib,xml.etree.ElementTree as ET
   self.build();root=self.out/'.vercel/output';static=root/'static'
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-  hub_urls={'https://mcp.kymatalabs.com/categories/','https://mcp.kymatalabs.com/servers/','https://mcp.kymatalabs.com/remote/','https://mcp.kymatalabs.com/stats/'}
+  hub_urls={'https://getmcpindex.com/categories/','https://getmcpindex.com/servers/','https://getmcpindex.com/remote/','https://getmcpindex.com/stats/'}
   hub_urls|={u for u in urls if '/guides/' in u}
-  self.assertEqual(set(urls),{'https://mcp.kymatalabs.com/','https://mcp.kymatalabs.com/s/original-current'}|hub_urls)
+  self.assertEqual(set(urls),{'https://getmcpindex.com/','https://getmcpindex.com/s/original-current'}|hub_urls)
   for u in hub_urls:
    page=(static/(u.split('.com/')[1]+'index.html')).read_text();self.assertIn('<link rel="canonical" href="'+u+'">',page);self.assertNotIn('noindex',page)
-  hub=(static/'categories/index.html').read_text();self.assertIn('<link rel="canonical" href="https://mcp.kymatalabs.com/categories/">',hub);self.assertNotIn('noindex',hub)
-  self.assertNotIn('https://mcp.kymatalabs.com/privacy.html',urls)
+  hub=(static/'categories/index.html').read_text();self.assertIn('<link rel="canonical" href="https://getmcpindex.com/categories/">',hub);self.assertNotIn('noindex',hub)
+  self.assertNotIn('https://getmcpindex.com/privacy.html',urls)
   self.assertIn('href="/s/original-current"',(static/'index.html').read_text())
   func=root/'functions/details.func';pages=json.loads((func/'pages.json').read_text());pack=(func/'pages.bin').read_bytes();dictionary=(func/'dictionary.bin').read_bytes()
   for slug,row in pages.items():
@@ -90,7 +90,7 @@ class ReviewedRelease(unittest.TestCase):
   def response(url,method):
    raw=(root/'index.html').read_bytes()
    return 200,{'X-Content-Type-Options':'nosniff','Content-Security-Policy':"frame-ancestors 'none'",'X-Robots-Tag':'noindex'},raw
-  with self.assertRaisesRegex(ReleaseError,'noindex'):verify(self.out,'https://mcp.kymatalabs.com',self.root/'verify.json',fetcher=response,delay=0)
+  with self.assertRaisesRegex(ReleaseError,'noindex'):verify(self.out,'https://getmcpindex.com',self.root/'verify.json',fetcher=response,delay=0)
   self.assertEqual(json.loads((self.root/'verify.json').read_text())['status'],'failed')
  def test_live_verifier_rejects_wrong_target_before_network(self):
   from verify_release import verify
@@ -112,7 +112,7 @@ class ReviewedRelease(unittest.TestCase):
    calls.append(args[0])
    return {'status':'ok','deployment':{'id':'dpl_fixture','url':'https://mcp-index-fixture-techtalevisions-projects.vercel.app'}} if args[0]=='deploy' else {'id':'dpl_fixture','name':'mcp-index','target':'production','readyState':'READY','url':'old.vercel.app'}
   def checker(package,origin,*rest):
-   if origin=='https://mcp.kymatalabs.com':raise ReleaseError('fixture public mismatch')
+   if origin=='https://getmcpindex.com':raise ReleaseError('fixture public mismatch')
    return {'status':'passed'}
   with self.assertRaisesRegex(ReleaseError,'fixture'):publish(self.out,self.root/'receipts',True,runner=runner,checker=checker,root=self.repo,state_checker=lambda *a:None,state_writer=lambda *a:{'durable_revision':'fixture'})
   self.assertEqual(calls,['inspect','deploy','inspect','inspect','promote','inspect','rollback'])
@@ -132,7 +132,7 @@ class ReviewedRelease(unittest.TestCase):
   from publication_state import BOOTSTRAP_DEPLOYMENT
   self.build();calls=[];checks=[]
   def runner(args,*rest):
-   calls.append(args[0]);identity=BOOTSTRAP_DEPLOYMENT if args[1]=='https://mcp.kymatalabs.com' else 'dpl_fixture'
+   calls.append(args[0]);identity=BOOTSTRAP_DEPLOYMENT if args[1]=='https://getmcpindex.com' else 'dpl_fixture'
    return {'deployment':{'id':'dpl_fixture','url':'https://mcp-index-fixture-techtalevisions-projects.vercel.app'}} if args[0]=='deploy' else {'id':identity,'name':'mcp-index','target':'production','readyState':'READY','url':'old.vercel.app'}
   def persist(*a):raise ReleaseError('state push failed')
   for i,prior in enumerate([None,{'status':'candidate_verified_pending_promotion'}]):
@@ -146,7 +146,7 @@ class ReviewedRelease(unittest.TestCase):
   def runner(args,*rest):
    calls.append(args);return {'deployment':{'id':'dpl_fixture','url':'https://mcp-index-fixture-techtalevisions-projects.vercel.app'}} if args[0]=='deploy' else {'id':'dpl_fixture','name':'mcp-index','target':'production','readyState':'READY','url':'old.vercel.app'}
   def checker(package,origin,*a):
-   if origin=='https://mcp.kymatalabs.com':raise ReleaseError('public mismatch')
+   if origin=='https://getmcpindex.com':raise ReleaseError('public mismatch')
   with self.assertRaisesRegex(ReleaseError,'public mismatch'):publish(self.out,self.root/'receipts',True,root=self.repo,runner=runner,checker=checker,state_checker=lambda *a:None,state_writer=lambda *a:{'durable_revision':'fixture'})
   team=json.loads((self.out/'package-manifest.json').read_text())['target_team']
   for verb in ('promote','rollback'):
@@ -158,7 +158,7 @@ class ReviewedRelease(unittest.TestCase):
    calls.append(args[0]);identity='dpl_other' if 'promote' in calls and args[0]=='inspect' else 'dpl_fixture'
    return {'deployment':{'id':'dpl_fixture','url':'https://mcp-index-fixture-techtalevisions-projects.vercel.app'}} if args[0]=='deploy' else {'id':identity,'name':'mcp-index','target':'production','readyState':'READY','url':'old.vercel.app'}
   def checker(package,origin,*a):
-   if origin=='https://mcp.kymatalabs.com':raise ReleaseError('public mismatch')
+   if origin=='https://getmcpindex.com':raise ReleaseError('public mismatch')
   with self.assertRaisesRegex(ReleaseError,'public mismatch'):publish(self.out,self.root/'receipts',True,root=self.repo,runner=runner,checker=checker,state_checker=lambda *a:None,state_writer=lambda *a:{'durable_revision':'fixture'})
   self.assertNotIn('rollback',calls)
   self.assertEqual(json.loads((self.root/'receipts/release.json').read_text())['status'],'production_changed_requires_reconciliation')

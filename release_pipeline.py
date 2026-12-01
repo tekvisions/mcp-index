@@ -12,7 +12,7 @@ import hubs
 import guides
 
 ROOT=pathlib.Path(__file__).resolve().parent
-SITE='https://mcp.kymatalabs.com'
+SITE='https://getmcpindex.com'
 MAX_RECORDS=60000
 # Publication filter (owner decision 2026-11-25): list only servers the registry
 # marks active AND whose latest version was updated within RECENCY_DAYS of the
@@ -306,7 +306,7 @@ def build(capture,out,root=ROOT,signals=None):
   if p.is_file():files.append({'path':str(p.relative_to(output)),'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())})
  if len(files)>MAX_FILES or sum(x['bytes'] for x in files)>MAX_PACKAGE_BYTES:raise ReleaseError('Deployment file/byte budget exceeded')
  if sum(p.stat().st_size for p in func.iterdir())>MAX_FUNCTION_BYTES:raise ReleaseError('Function budget exceeded')
- manifest={'schema_version':1,'created_at':data['generated_at'],'target_host':'mcp.kymatalabs.com','target_project':'prj_SAGAzK3ApYyopzV82TdMlS6vNXqO','target_team':'team_L6hpqgg8pEHznOzrnU66JuoW','source_records_sha256':receipt['records_sha256'],'snapshot':snapshot,'historical_routes_before':len(original),'historical_routes_missing':sorted(original-set(pages)),'routes':len(pages),'files':files,'static_pagination':presentation,'source_binding':source_binding(root),'release_status':'candidate_not_deployed'}
+ manifest={'schema_version':1,'created_at':data['generated_at'],'target_host':'getmcpindex.com','target_project':'prj_SAGAzK3ApYyopzV82TdMlS6vNXqO','target_team':'team_L6hpqgg8pEHznOzrnU66JuoW','source_records_sha256':receipt['records_sha256'],'snapshot':snapshot,'historical_routes_before':len(original),'historical_routes_missing':sorted(original-set(pages)),'routes':len(pages),'files':files,'static_pagination':presentation,'source_binding':source_binding(root),'release_status':'candidate_not_deployed'}
  manifest['signals']={'sha256':sig_sha,'generated_at':sig_body.get('generated_at'),'servers_with_github':sum(1 for x in data['servers']+data['extended'] if x.get('github')),'servers_with_npm':sum(1 for x in data['servers']+data['extended'] if 'npm_weekly' in x)} if sig_body else None
  manifest['state_files']={name:{'sha256':sha((out/name).read_bytes()),'bytes':(out/name).stat().st_size} for name in ('route-history.json','.catalog-state.json.gz','previous-route-slugs.json')}
  writejson(out/'package-manifest.json',manifest);verify_package(out)
@@ -314,7 +314,7 @@ def build(capture,out,root=ROOT,signals=None):
 
 def verify_package(out):
  out=pathlib.Path(out);manifest=json.loads((out/'package-manifest.json').read_text());root=out/'.vercel/output'
- if manifest.get('schema_version')!=1 or manifest.get('target_host')!='mcp.kymatalabs.com' or manifest.get('historical_routes_missing'):raise ReleaseError('Invalid candidate target or missing routes')
+ if manifest.get('schema_version')!=1 or manifest.get('target_host')!='getmcpindex.com' or manifest.get('historical_routes_missing'):raise ReleaseError('Invalid candidate target or missing routes')
  expected={x['path']:x for x in manifest['files']}
  actual={str(p.relative_to(root)) for p in root.rglob('*') if p.is_file()}
  if set(expected)!=actual or len(actual)>MAX_FILES:raise ReleaseError('Package file set differs')

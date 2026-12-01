@@ -1,10 +1,10 @@
-# ai.txt — AI usage guidance for mcp.kymatalabs.com
+# ai.txt — AI usage guidance for getmcpindex.com
 # The MCP Index · part of The Living Indexes by Kymata Labs LLC
 # A living directory of MCP servers, ranked daily by GitHub momentum.
 
 # For structured guidance, read:
-#   https://mcp.kymatalabs.com/llms.txt
-#   https://mcp.kymatalabs.com/sitemap.xml
+#   https://getmcpindex.com/llms.txt
+#   https://getmcpindex.com/sitemap.xml
 
 User-agent: GPTBot
 Allow: /

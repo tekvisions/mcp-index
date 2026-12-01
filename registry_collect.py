@@ -22,7 +22,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def fetch_page(url):
     opener = urllib.request.build_opener(NoRedirect())
-    request = urllib.request.Request(url, headers={'User-Agent': 'Kymata-MCP-Index/2.0 (+https://mcp.kymatalabs.com/)', 'Accept': 'application/json'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'Kymata-MCP-Index/2.0 (+https://getmcpindex.com/)', 'Accept': 'application/json'})
     for attempt in range(4):
         try:
             with opener.open(request, timeout=35) as response:

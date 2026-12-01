@@ -2,7 +2,7 @@
 import hashlib,html,json,pathlib,re
 from build_data import assign_slugs
 PAGE_SIZE=120
-SITE='https://mcp.kymatalabs.com'
+SITE='https://getmcpindex.com'
 def static_chrome(text,data,part,page,total):
  """Server-render what app.js used to build after downloading the full snapshot."""
  e=lambda v:html.escape(str(v),quote=True)

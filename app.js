@@ -171,7 +171,7 @@
     var ld={"@context":"https://schema.org","@type":"ItemList","name":"The MCP Index — featured servers",
       "numberOfItems":top.length,
       "itemListElement":top.map(function(s,i){return {"@type":"ListItem","position":i+1,
-        "url":"https://mcp.kymatalabs.com/s/"+(s.slug||slugify(s.name)),"name":s.title||s.name};})};
+        "url":"https://getmcpindex.com/s/"+(s.slug||slugify(s.name)),"name":s.title||s.name};})};
     var el=D.createElement("script"); el.type="application/ld+json"; el.id="ld-itemlist";
     el.textContent=JSON.stringify(ld); D.head.appendChild(el);
   }

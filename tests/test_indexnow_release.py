@@ -13,7 +13,7 @@ class IndexNowReleaseTest(unittest.TestCase):
 
     def test_only_home_and_recently_updated_servers_on_own_host(self):
         urls = ix.changed_urls(self.data())
-        self.assertEqual(urls, ["https://mcp.kymatalabs.com/", "https://mcp.kymatalabs.com/s/fresh", "https://mcp.kymatalabs.com/s/edge"])
+        self.assertEqual(urls, ["https://getmcpindex.com/", "https://getmcpindex.com/s/fresh", "https://getmcpindex.com/s/edge"])
 
     def test_batch_is_capped(self):
         d = {"generated_at": "2026-12-01T10:00:00+00:00", "servers": [{"slug": f"s{i}", "updated_at": "2026-12-01T09:00:00Z"} for i in range(ix.MAX_URLS + 50)]}
@@ -27,9 +27,9 @@ class IndexNowReleaseTest(unittest.TestCase):
             def __exit__(self, *a): return False
         def opener(req, timeout):
             seen.update(json.loads(req.data)); return Resp()
-        self.assertEqual(ix.submit(["https://mcp.kymatalabs.com/"], opener), 202)
-        self.assertEqual(seen["keyLocation"], f"https://mcp.kymatalabs.com/{ix.KEY}.txt")
-        self.assertEqual(seen["host"], "mcp.kymatalabs.com")
+        self.assertEqual(ix.submit(["https://getmcpindex.com/"], opener), 202)
+        self.assertEqual(seen["keyLocation"], f"https://getmcpindex.com/{ix.KEY}.txt")
+        self.assertEqual(seen["host"], "getmcpindex.com")
         root = pathlib.Path(__file__).resolve().parents[1]
         self.assertEqual((root / f"{ix.KEY}.txt").read_text().strip(), ix.KEY)
 

@@ -1,6 +1,6 @@
-# The MCP Index — mcp.kymatalabs.com
+# The MCP Index — getmcpindex.com
 # Search engines and AI assistants are welcome to crawl, cite and link.
-# Machine-readable summaries: https://mcp.kymatalabs.com/llms.txt and /llms-full.txt
+# Machine-readable summaries: https://getmcpindex.com/llms.txt and /llms-full.txt
 
 User-agent: *
 Allow: /
@@ -22,4 +22,4 @@ User-agent: Applebot-Extended
 User-agent: CCBot
 Allow: /
 
-Sitemap: https://mcp.kymatalabs.com/sitemap.xml
+Sitemap: https://getmcpindex.com/sitemap.xml

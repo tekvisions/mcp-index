@@ -10,7 +10,7 @@ import json, os, re, html, math, shutil, sys, time, urllib.request, urllib.parse
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE = "https://mcp.kymatalabs.com"
+SITE = "https://getmcpindex.com"
 REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers"
 MAX_PAGES = 60  # safety cap (100/page)
 
@@ -322,7 +322,7 @@ def generate_feed(data, badge_slugs=None, out_dir=None) -> None:
         "generated_at": data.get("generated_at"),
         "site": SITE,
         "docs": f"{SITE}/#how",
-        "license": "Data derived from the official Model Context Protocol registry; attribution to The MCP Index (mcp.kymatalabs.com) appreciated.",
+        "license": "Data derived from the official Model Context Protocol registry; attribution to The MCP Index (getmcpindex.com) appreciated.",
         "count": len(servers),
         "items": [_item(s) for s in servers],
         "movers": data.get("movers", []),

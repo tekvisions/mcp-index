@@ -14,7 +14,7 @@ entire site, every third-party server, indexing or citation outcomes.
   installation commands.
 - Exact accepted deployment: `dpl_3ppJeGrUCDibpZi4WUwvtndmCmuL`,
   `mcp-index-ewnx4a3oq-techtalevisions-projects.vercel.app`, promoted to
-  <https://mcp.kymatalabs.com/>.
+  <https://getmcpindex.com/>.
 - Package SHA-256:
   `95eeead4477cbd84c06e5f708325daf0312adaf0ab091578374228c5bcaa9c82`.
 - Candidate: 2,316 HTTP checks passed. Public verification checked exact static

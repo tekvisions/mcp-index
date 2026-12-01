@@ -25,7 +25,7 @@ class Hubs(unittest.TestCase):
             'extended': [srv('org.example/old-pg', 'Old PG', 'Postgres schema explorer for SQL databases', 'Local', '2026-10-01T00:00:00Z')]}
         with tempfile.TemporaryDirectory() as d:
             urls = hubs.write(d, data)
-            self.assertEqual({u for u, _ in urls}, {'https://mcp.kymatalabs.com/categories/', 'https://mcp.kymatalabs.com/category/databases/'})
+            self.assertEqual({u for u, _ in urls}, {'https://getmcpindex.com/categories/', 'https://getmcpindex.com/category/databases/'})
             page = (pathlib.Path(d) / 'category/databases/index.html').read_text()
             self.assertIn('PG &lt;script&gt;', page); self.assertNotIn('PG <script>', page)
             self.assertIn('As of 2026-12-01, the official MCP registry lists 2 active Databases MCP servers', page)
@@ -47,8 +47,8 @@ class Hubs(unittest.TestCase):
         data = {'generated_date': '2026-12-01', 'server_count': 5, 'servers': rows, 'extended': []}
         with tempfile.TemporaryDirectory() as d:
             urls = {u for u, _ in hubs.write_topics(d, data)}
-            self.assertIn('https://mcp.kymatalabs.com/servers/github/', urls)
-            self.assertNotIn('https://mcp.kymatalabs.com/servers/figma/', urls)
+            self.assertIn('https://getmcpindex.com/servers/github/', urls)
+            self.assertNotIn('https://getmcpindex.com/servers/figma/', urls)
             page = (pathlib.Path(d) / 'servers/github/index.html').read_text()
             self.assertIn("Published under the vendor's own registry namespace", page)
             self.assertEqual(page.count('Vendor namespace</span>'), 1)
@@ -65,7 +65,7 @@ class Hubs(unittest.TestCase):
                 'registry_records': 10, 'deleted_count': 3, 'deprecated_count': 1, 'outside_window_count': 4, 'new_this_week': 2,
                 'category_counts': {'Databases': 1, 'Communication': 1}}
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(hubs.write_stats(d, data), [('https://mcp.kymatalabs.com/stats/', '2026-12-01')])
+            self.assertEqual(hubs.write_stats(d, data), [('https://getmcpindex.com/stats/', '2026-12-01')])
             s = json.loads((pathlib.Path(d) / 'stats.json').read_text())
             self.assertEqual((s['registry_records'], s['active_updated_within_30_days'], s['listed_by_transport']), (10, 2, {'remote': 1, 'local': 1, 'unknown': 0}))
             page = (pathlib.Path(d) / 'stats/index.html').read_text()
