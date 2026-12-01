@@ -46,7 +46,7 @@ def page(title, desc, canonical, crumbs, body, extra_ld=()):
             "<link rel=\"icon\" href=\"/favicon.svg\"><link rel=\"stylesheet\" href=\"/style.css\">"
             "<script>(function(){try{var t=localStorage.getItem(\"theme\");if(!t){t=(window.matchMedia&&window.matchMedia(\"(prefers-color-scheme:dark)\").matches)?\"dark\":\"light\";}document.documentElement.dataset.theme=t;}catch(e){}})();</script>"
             "</head><body><nav id=\"nav\"><div class=\"wrap nav-in\"><a class=\"brand\" href=\"/\">The MCP Index <span class=\"by\">// Kymata Labs</span></a>"
-            "<div class=\"nav-links\"><a href=\"/#index\">Search</a><a href=\"/categories/\">Categories</a><a href=\"/servers/\">Products</a><a href=\"/remote/\">Remote</a></div></div></nav>"
+            "<div class=\"nav-links\"><a href=\"/#index\">Search</a><a href=\"/categories/\">Categories</a><a href=\"/servers/\">Products</a><a href=\"/remote/\">Remote</a><a href=\"/stats/\">Stats</a></div></div></nav>"
             f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{body}</div></main>"
             "<footer><div class=\"wrap\"><p>Data: the <a class=\"inl\" href=\"https://registry.modelcontextprotocol.io/\" rel=\"noopener\">official Model Context Protocol registry</a>, "
             "refreshed daily. Listings are publisher declarations, not safety or availability checks. Published by <a class=\"inl\" href=\"https://kymatalabs.com/\">Kymata Labs</a>.</p>"
@@ -223,3 +223,55 @@ def write_topics(static, data):
     dest.write_text(page("MCP Servers by Product | MCP Index", tdesc, SITE + "/servers/", [("Home", SITE + "/"), ("Topics", SITE + "/servers/")], body))
     urls.append((SITE + "/servers/", day))
     return urls
+
+
+def write_stats(static, data):
+    """/stats/ and /stats.json: dated counts from the completed registry traversal."""
+    import collections
+    static = pathlib.Path(static)
+    day, at = data["generated_date"], data["generated_at"]
+    rows, ext = data["servers"], data.get("extended") or []
+    listed = len(rows)
+    remote = sum(1 for x in rows if x.get("transport") == "Remote")
+    local = sum(1 for x in rows if x.get("transport") == "Local")
+    regs = collections.Counter(r for x in rows for r in (x.get("registries") or []) if r != "hosted")
+    ns = collections.Counter("GitHub account (io.github.*)" if (x.get("name") or "").startswith("io.github.") else "Own domain namespace" for x in rows)
+    cats = sorted(((c, n) for c, n in (data.get("category_counts") or {}).items()), key=lambda x: -x[1])
+    by_day = collections.Counter((x.get("published_at") or "")[:10] for x in rows if x.get("published_at"))
+    days = sorted(d for d in by_day if d and d <= day)[-30:]
+    pct = lambda a, b: f"{(100 * a / b):.1f}%" if b else "0%"
+    stats = {"schema_version": 1, "snapshot": at, "source": "https://registry.modelcontextprotocol.io/v0.1/servers (latest versions, cursor traversal completed)",
+             "registry_records": data["registry_records"], "deleted": data["deleted_count"], "deprecated": data["deprecated_count"],
+             "active_updated_within_30_days": listed, "active_not_updated_within_30_days": data["outside_window_count"],
+             "indexable_31_to_120_days_with_source": len(ext), "new_in_last_7_days": data["new_this_week"],
+             "listed_by_transport": {"remote": remote, "local": local, "unknown": listed - remote - local},
+             "listed_by_package_registry": dict(regs.most_common()), "listed_by_namespace_type": dict(ns),
+             "listed_by_category": dict(cats), "listed_first_published_per_day": {d: by_day[d] for d in days},
+             "notes": ["Counts are registry declarations, not usage, quality or availability.", "Categories are keyword-inferred from names and descriptions."]}
+    (static / "stats.json").write_text(json.dumps(stats, indent=2))
+    tr = "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td><td>{pct(v, listed)}</td></tr>" for k, v in [("Remote (hosted)", remote), ("Local (stdio)", local), ("Not declared", listed - remote - local)])
+    rg = "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td></tr>" for k, v in regs.most_common(8))
+    ct = "".join(f'<tr><td><a href="/category/{category_slug(c)}/">{esc(c)}</a></td><td>{n:,}</td><td>{pct(n, listed)}</td></tr>' if c != "Other" else f"<tr><td>{esc(c)}</td><td>{n:,}</td><td>{pct(n, listed)}</td></tr>" for c, n in cats)
+    dd = "".join(f"<tr><td><time datetime=\"{d}\">{d}</time></td><td>{by_day[d]:,}</td></tr>" for d in reversed(days[-14:]))
+    total = data["registry_records"]
+    lede = (f"As of {day}, the official MCP registry holds {total:,} latest-version server records. {listed:,} ({pct(listed, total)}) are active and were updated in the last 30 days; "
+            f"{data['outside_window_count']:,} are active but quieter, {data['deprecated_count']:,} are deprecated and {data['deleted_count']:,} deleted. "
+            f"Of the recently updated servers, {pct(remote, listed)} are remote (hosted) and {data['new_this_week']:,} were first published in the last 7 days.")
+    body = (f'<h1>State of the MCP registry</h1><p class="d-desc" id="summary"><strong>{esc(lede)}</strong></p>'
+            f'<p class="run-note">Snapshot <time datetime="{esc(at)}">{esc(at)}</time>, from a complete cursor traversal of the official registry API. Machine-readable: <a href="/stats.json">/stats.json</a>. Refreshed daily.</p>'
+            '<section class="d-card" id="lifecycle"><h2 class="d-h">Registry records by status</h2><table class="stats"><thead><tr><th>Status</th><th>Records</th><th>Share</th></tr></thead><tbody>'
+            + "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td><td>{pct(v, total)}</td></tr>" for k, v in [("Active, updated in last 30 days", listed), ("Active, not updated in 30 days", data["outside_window_count"]), ("Deprecated", data["deprecated_count"]), ("Deleted", data["deleted_count"])])
+            + '</tbody></table></section>'
+            f'<section class="d-card" id="transport"><h2 class="d-h">How recently updated servers connect</h2><table class="stats"><thead><tr><th>Transport</th><th>Servers</th><th>Share</th></tr></thead><tbody>{tr}</tbody></table></section>'
+            f'<section class="d-card" id="packages"><h2 class="d-h">Package registries declared</h2><table class="stats"><thead><tr><th>Registry</th><th>Servers</th></tr></thead><tbody>{rg}</tbody></table></section>'
+            f'<section class="d-card" id="categories"><h2 class="d-h">Servers by category</h2><table class="stats"><thead><tr><th>Category</th><th>Servers</th><th>Share</th></tr></thead><tbody>{ct}</tbody></table></section>'
+            f'<section class="d-card" id="new"><h2 class="d-h">New servers per day (first published)</h2><table class="stats"><thead><tr><th>Date</th><th>Servers</th></tr></thead><tbody>{dd}</tbody></table></section>')
+    url = SITE + "/stats/"
+    desc = clamp(f"MCP registry statistics as of {day}: {total:,} server records, {listed:,} updated in 30 days, {pct(remote, listed)} remote, new servers per day and counts by category.")
+    dataset = {"@context": "https://schema.org", "@type": "Dataset", "name": "State of the MCP registry", "description": lede, "url": url,
+               "dateModified": at, "creator": {"@type": "Organization", "name": "Kymata Labs", "url": "https://kymatalabs.com/"},
+               "isBasedOn": "https://registry.modelcontextprotocol.io/", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "/stats.json"}]}
+    dest = static / "stats" / "index.html"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(page(f"MCP Registry Statistics ({day}) | MCP Index", desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset]))
+    return [(url, day)]
