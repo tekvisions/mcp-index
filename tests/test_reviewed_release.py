@@ -49,7 +49,7 @@ class ReviewedRelease(unittest.TestCase):
   for slug,row in pages.items():
    dec=zlib.decompressobj(-15,zdict=dictionary);body=dec.decompress(pack[row['offset']:row['offset']+row['length']]).decode()
    canonical=re.search(r'<link rel="canonical" href="([^"]+)"',body).group(1)
-   if row['state']=='current': self.assertIn(canonical,urls)
+   if row['state'] in ('current','extended'): self.assertIn(canonical,urls)
    else: self.assertNotIn(canonical,urls);self.assertIn('noindex,follow',body)
  def test_streamed_renderer_matches_file_renderer_without_temporary_html(self):
   self.build();static=self.out/'.vercel/output/static';data=json.loads((static/'data.json').read_text());disk=self.root/'disk-render';stream=self.root/'stream-render';seen={}

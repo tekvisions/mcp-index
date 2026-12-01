@@ -18,6 +18,14 @@ MAX_RECORDS=60000
 # of their URLs that were already published stay as labelled noindex references.
 RECENCY_DAYS=30
 HEADROOM_WARNING=0.85
+# Indexable-page policy (2026-12-01): active servers last updated within
+# INDEXABLE_DAYS that link a source repository, declare a package or remote and
+# carry a real description get a full, indexable page and a sitemap entry even
+# though only the RECENCY_DAYS window is listed in search. Everything else
+# outside the window stays a labelled noindex reference.
+INDEXABLE_DAYS=120
+MAX_EXTENDED=25000
+MIN_DESCRIPTION=40
 MAX_PACKAGE_BYTES=220_000_000
 MAX_FUNCTION_BYTES=160_000_000
 MAX_FILES=1600
@@ -82,38 +90,56 @@ def exclusion(meta,now):
  except (ValueError,TypeError):raise ReleaseError('Invalid registry timestamp')
  return 'dormant' if days>RECENCY_DAYS else None
 
+def make_row(server,meta,now):
+ name=server['name'];title=server.get('title') or name.split('/')[-1];desc=server.get('description') or ''
+ if not isinstance(title,str) or not isinstance(desc,str) or len(title)>2000 or len(desc)>20000:raise ReleaseError('Unbounded or invalid publisher text')
+ packages=server.get('packages') or [];remotes=server.get('remotes') or []
+ if not isinstance(packages,list) or not isinstance(remotes,list) or not all(isinstance(x,dict) for x in packages+remotes):raise ReleaseError('Invalid connection declarations')
+ updated=meta.get('updatedAt') or meta.get('publishedAt');days=None
+ if updated:
+  try:days=(now-datetime.datetime.fromisoformat(updated.replace('Z','+00:00'))).total_seconds()/86400
+  except (ValueError,TypeError):raise ReleaseError('Invalid registry timestamp')
+  if days < -1/288:raise ReleaseError('Future registry timestamp')
+ published=meta.get('publishedAt');pd=None
+ if published:
+  try:pd=(now-datetime.datetime.fromisoformat(published.replace('Z','+00:00'))).total_seconds()/86400
+  except (ValueError,TypeError):raise ReleaseError('Invalid publication timestamp')
+ row={'name':name,'title':title,'description':desc,'version':server.get('version'),'registry_status':meta['status'],'status_message':meta.get('statusMessage'),
+      'transport':legacy.transport_of(server),'registries':legacy.registries(server),
+      'pkg_ids':{x['registryType']:x['identifier'] for x in packages if isinstance(x.get('registryType'),str) and isinstance(x.get('identifier'),str)},
+      'packages':packages,'remotes':remotes,'repository':legacy.safe_url((server.get('repository') or {}).get('url')) if isinstance(server.get('repository'),dict) else None,
+      'website':legacy.safe_url(server.get('websiteUrl')),'published_at':published,'updated_at':updated,'is_latest':True,'updated_days':round(max(0,days),1) if days is not None else None,
+      'health':'unknown' if days is None else 'active' if days<=30 else 'maintained' if days<=120 else 'stale','is_new':pd is not None and 0<=pd<=7,
+      'category':legacy.categorize(title+' '+desc+' '+name)}
+ return row
+
+def indexable_extra(server,meta,now):
+ """True for an active, outside-window record that still earns an indexable page."""
+ if meta.get('status')!='active':return False
+ updated=meta.get('updatedAt') or meta.get('publishedAt')
+ if not updated:return False
+ try:days=(now-datetime.datetime.fromisoformat(updated.replace('Z','+00:00'))).total_seconds()/86400
+ except (ValueError,TypeError):return False
+ if not RECENCY_DAYS<days<=INDEXABLE_DAYS:return False
+ repo=server.get('repository');desc=server.get('description')
+ return bool(isinstance(repo,dict) and legacy.safe_url(repo.get('url')) and (server.get('packages') or server.get('remotes')) and isinstance(desc,str) and len(desc.strip())>=MIN_DESCRIPTION)
+
 def normalized(source,receipt,history,prior):
- rows=[];now=datetime.datetime.fromisoformat(receipt['finished_at']);today=now.date().isoformat();excluded=collections.Counter()
+ rows=[];extended=[];now=datetime.datetime.fromisoformat(receipt['finished_at']);today=now.date().isoformat();excluded=collections.Counter()
  prior_rows={x['name']:x for x in prior.get('servers',[])} if prior.get('collection_scope')=='official-v0.1-latest-including-deleted' else {}
  for item in source:
   server=item['server'];meta=item['_meta'][registry_collect.OFFICIAL]
   reason=exclusion(meta,now)
-  if reason:excluded[reason]+=1;continue
-  name=server['name'];title=server.get('title') or name.split('/')[-1];desc=server.get('description') or ''
-  if not isinstance(title,str) or not isinstance(desc,str) or len(title)>2000 or len(desc)>20000:raise ReleaseError('Unbounded or invalid publisher text')
-  packages=server.get('packages') or [];remotes=server.get('remotes') or []
-  if not isinstance(packages,list) or not isinstance(remotes,list) or not all(isinstance(x,dict) for x in packages+remotes):raise ReleaseError('Invalid connection declarations')
-  updated=meta.get('updatedAt') or meta.get('publishedAt');days=None
-  if updated:
-   try:days=(now-datetime.datetime.fromisoformat(updated.replace('Z','+00:00'))).total_seconds()/86400
-   except (ValueError,TypeError):raise ReleaseError('Invalid registry timestamp')
-   if days < -1/288:raise ReleaseError('Future registry timestamp')
-  published=meta.get('publishedAt');pd=None
-  if published:
-   try:pd=(now-datetime.datetime.fromisoformat(published.replace('Z','+00:00'))).total_seconds()/86400
-   except (ValueError,TypeError):raise ReleaseError('Invalid publication timestamp')
-  row={'name':name,'title':title,'description':desc,'version':server.get('version'),'registry_status':meta['status'],'status_message':meta.get('statusMessage'),
-       'transport':legacy.transport_of(server),'registries':legacy.registries(server),
-       'pkg_ids':{x['registryType']:x['identifier'] for x in packages if isinstance(x.get('registryType'),str) and isinstance(x.get('identifier'),str)},
-       'packages':packages,'remotes':remotes,'repository':legacy.safe_url((server.get('repository') or {}).get('url')) if isinstance(server.get('repository'),dict) else None,
-       'website':legacy.safe_url(server.get('websiteUrl')),'published_at':published,'updated_at':updated,'is_latest':True,'updated_days':round(max(0,days),1) if days is not None else None,
-       'health':'unknown' if days is None else 'active' if days<=30 else 'maintained' if days<=120 else 'stale','is_new':pd is not None and 0<=pd<=7,
-       'category':legacy.categorize(title+' '+desc+' '+name)}
-  rows.append(row)
+  if reason:
+   excluded[reason]+=1
+   if reason=='dormant' and indexable_extra(server,meta,now):extended.append(make_row(server,meta,now))
+   continue
+  rows.append(make_row(server,meta,now))
  if not rows:raise ReleaseError('Empty catalog after the publication filter; keeping the previous release')
  if len(rows)>MAX_RECORDS:raise ReleaseError('Record budget exceeded by the publication filter: '+str(len(rows))+' > '+str(MAX_RECORDS))
  if len(rows)>HEADROOM_WARNING*MAX_RECORDS:print('::warning::Listed records '+str(len(rows))+' exceed '+str(int(HEADROOM_WARNING*100))+'% of the record budget '+str(MAX_RECORDS),flush=True)
- stable_slugs(rows,history);rows.sort(key=lambda x:(x['updated_at'] or '',x['name']),reverse=True)
+ extended.sort(key=lambda x:(x['updated_at'] or '',x['name']),reverse=True);extended=extended[:MAX_EXTENDED]
+ stable_slugs(rows+extended,history);rows.sort(key=lambda x:(x['updated_at'] or '',x['name']),reverse=True)
  for rank,row in enumerate(rows,1):
   rh=[p for p in prior_rows.get(row['name'],{}).get('rank_history',[]) if isinstance(p,dict) and type(p.get('rank')) is int and p.get('date','')<today][-89:]
   row.update(rank=rank,rank_prev=rh[-1]['rank'] if rh else None,rank_delta=rh[-1]['rank']-rank if rh else None,peak_rank=min([rank]+[p['rank'] for p in rh]),tracked_days=len(rh)+1,rank_history=rh+[{'date':today,'rank':rank}])
@@ -123,7 +149,7 @@ def normalized(source,receipt,history,prior):
          'publication_filter':{'registry_status':'active','updated_within_days':RECENCY_DAYS},
          'new_this_week':sum(x['is_new'] for x in rows),'active_count':sum(x['health']=='active' for x in rows),'categories':sorted(cats),'category_counts':dict(cats),
          'new_names':[x['name'] for x in rows if x['is_new']][:12],'movers':[{'name':x['name'],'title':x['title'],'slug':x['slug'],'category':x['category'],'rank':x['rank'],'rank_delta':x['rank_delta'],'is_new':x['is_new']} for x in sorted(rows,key=lambda x:x['rank_delta'] or 0,reverse=True) if (x['rank_delta'] or 0)>0][:5],
-         'servers':rows}
+         'servers':rows,'extended':extended}
 
 def retained_page(slug,row,reason,date):
  e=lambda x:html.escape(str(x),quote=True)
@@ -178,7 +204,7 @@ def build(capture,out,root=ROOT):
  prior_path=root/'.catalog-state.json.gz';prior=json.loads(gzip.decompress(prior_path.read_bytes())) if prior_path.exists() else {}
  data=normalized(source,receipt,history,prior);current={x['name']:x for x in data['servers']};now=datetime.datetime.fromisoformat(receipt['finished_at']);metas={x['server']['name']:x['_meta'][registry_collect.OFFICIAL] for x in source}
  original=set(history['routes'])
- for row in data['servers']:
+ for row in data['servers']+data['extended']:
   history['routes'].setdefault(row['slug'],{'name':row['name'],'title':row['title'],'first_complete_capture':receipt['finished_at']})
  out.mkdir(mode=0o700,parents=True);output=out/'.vercel/output';static=output/'static';static.mkdir(parents=True);func=output/'functions/details.func';func.mkdir(parents=True)
  for name in ASSETS:
@@ -188,7 +214,7 @@ def build(capture,out,root=ROOT):
   import gen_og
   gen_og.render(data,static/'og.png');gen_og.render(data,static/'og-20261030.png')
  # Long history belongs in the detail output/state, not every browser's search download.
- public=dict(data);public['servers']=[{k:v for k,v in x.items() if k not in ('rank_history','packages','remotes')} for x in data['servers']]
+ public=dict(data);public.pop('extended',None);public['servers']=[{k:v for k,v in x.items() if k not in ('rank_history','packages','remotes')} for x in data['servers']]
  writejson(static/'data.json',public)
  # Stream rendered HTML into the bounded compressed package. Do not materialize
  # tens of thousands of temporary pages on the publisher's disk.
@@ -208,6 +234,8 @@ def build(capture,out,root=ROOT):
    packed.write(zipped);pages[slug]={'offset':offset,'length':len(zipped),'bytes':len(body),'sha256':sha(body),'identity':row['name'],'state':state};route_status[slug]=state;offset+=len(zipped)
    if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
   legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'))
+  ext_by_slug={x['slug']:x for x in data['extended']}
+  if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'))
   for slug,row in sorted(history['routes'].items()):
    if slug in pages:continue
    active=current.get(row['name'])
@@ -233,7 +261,7 @@ def build(capture,out,root=ROOT):
   if not (static/'badge'/p.name).exists():
    (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical MCP Index badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
  day=data['generated_date']
- urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]
+ urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended']]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]
  chunks=[urls[i:i+25000] for i in range(0,len(urls),25000)]
  sitemap_names=[]
  for i,chunk in enumerate(chunks,1):
@@ -242,13 +270,13 @@ def build(capture,out,root=ROOT):
  if len(chunks)>1:(static/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<sitemap><loc>'+SITE+'/'+n+'</loc><lastmod>'+day+'</lastmod></sitemap>' for n in sitemap_names)+'</sitemapindex>')
  write_llms(static,data)
  (static/'ai.txt').write_text('The MCP Index is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')
- snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
+ snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['source repository URL','declared package or remote','description of at least '+str(MIN_DESCRIPTION)+' characters']},'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)
  security=json.loads((root/'vercel.json').read_text())['headers'][0]['headers']
  config={'version':3,'routes':[{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'handle':'filesystem'}]}
  writejson(output/'config.json',config)
  writejson(out/'previous-route-slugs.json',sorted(original));writejson(out/'route-history.json',history)
- state=dict(data);state['servers']=[{k:v for k,v in x.items() if k in ('name','rank','rank_history','first_seen','last_seen','slug')} for x in data['servers']]
+ state=dict(data);state.pop('extended',None);state['servers']=[{k:v for k,v in x.items() if k in ('name','rank','rank_history','first_seen','last_seen','slug')} for x in data['servers']]
  (out/'.catalog-state.json.gz').write_bytes(gzip.compress(encoded(state),mtime=0))
  files=[]
  for p in sorted(output.rglob('*')):
