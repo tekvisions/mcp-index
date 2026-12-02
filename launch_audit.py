@@ -6,7 +6,7 @@ python launch_audit.py http://127.0.0.1:8811 --local      # local build (sitemap
 Exit 0 only when every check passes. Prints one line per failure and a summary.
 Stdlib only, so it runs anywhere the release runs.
 """
-import argparse, collections, html.parser, json, random, re, sys, urllib.error, urllib.request, xml.etree.ElementTree as ET
+import argparse, collections, concurrent.futures, time, html.parser, json, random, re, sys, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
 HOST = "https://getmcpindex.com"
 UA = "getmcpindex-launch-audit/1"
@@ -22,13 +22,39 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPEN = urllib.request.build_opener(NoRedirect)
 
 
-def get(url):
+CACHE = {}
+
+
+def prefetch(urls, workers=16):
+    """Fetch many URLs in parallel into CACHE; get() then answers from it."""
+    def one(u):
+        try:
+            CACHE[u] = get(u)
+        except (urllib.error.URLError, OSError) as e:
+            CACHE[u] = e
+    with concurrent.futures.ThreadPoolExecutor(workers) as ex:
+        list(ex.map(one, [u for u in urls if u not in CACHE]))
+
+
+def cached(url):
+    r = CACHE.get(url) or get(url)
+    if isinstance(r, Exception):
+        raise r
+    return r
+
+
+def get(url, tries=4):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
-        with OPEN.open(req, timeout=30) as r:
-            return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+    for n in range(tries):
+        try:
+            with OPEN.open(req, timeout=30) as r:
+                return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+        except (urllib.error.URLError, OSError):  # network hiccup, not a site answer
+            if n == tries - 1:
+                raise
+            time.sleep(2 ** n)
 
 
 class Page(html.parser.HTMLParser):
@@ -158,8 +184,11 @@ def main():
         s, h, _ = get(HOST.replace("https://", "https://www.") + "/stats/")
         if s not in (301, 308) or h.get("Location", h.get("location", "")).rstrip("/") != HOST + "/stats":
             F(f"www -> {s} {h.get('Location')}, want 308 to apex with path")
-        s, h, _ = get(HOST.replace("https", "http") + "/")
-        if s not in (301, 308): F(f"http -> {s}, want redirect to https")
+        try:
+            s, h, _ = get(HOST.replace("https", "http") + "/", tries=1)
+            if s not in (301, 308): F(f"http -> {s}, want redirect to https")
+        except (urllib.error.URLError, OSError) as e:  # some sandboxes only allow port 443
+            warns.append(f"http -> https not checkable from here ({e})")
 
     # ---- pages ----
     servers = [u for u in urls if "/s/" in u]
@@ -168,9 +197,13 @@ def main():
     pick = servers if a.sample == 0 else random.sample(servers, min(a.sample, len(servers)))
     titles, descs, seen_links = collections.Counter(), collections.Counter(), set()
     counts = collections.Counter()
+    prefetch([base + (urllib.parse.urlsplit(u).path or "/") for u in rest + pick])
     for u in rest + pick:
-        path = u[len(HOST):] or "/"
-        s, h, body = get(base + path)
+        path = urllib.parse.urlsplit(u).path or "/"
+        try:
+            s, h, body = cached(base + path)
+        except (urllib.error.URLError, OSError) as e:
+            F(f"{path}: fetch failed ({e})"); continue
         k = kind(path); counts[k] += 1
         w = f"{path}"
         if s != 200: F(f"{w}: status {s}"); continue
@@ -214,11 +247,15 @@ def main():
         if n > 1: F(f"duplicate title x{n}: {t}")
     for d, n in descs.items():
         if n > 1: F(f"duplicate description x{n}: {d[:80]}")
-    checked = {u[len(HOST):] or "/" for u in rest + pick}
+    checked = {urllib.parse.urlsplit(u).path or "/" for u in rest + pick}
+    prefetch([base + l for l in seen_links - checked])
     for link in sorted(seen_links - checked):
         if link.endswith((".txt", ".xml", ".json", ".svg", ".png", ".html")) and link != "/privacy.html":
             continue
-        s, h, _ = get(base + link)
+        try:
+            s, h, _ = cached(base + link)
+        except (urllib.error.URLError, OSError) as e:
+            F(f"internal link {link}: fetch failed ({e})"); continue
         if s >= 400 or (300 <= s < 400 and link.startswith("/s/")):
             F(f"internal link {link} -> {s}")
 

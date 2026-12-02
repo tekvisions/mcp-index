@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .release/
 .venv/
+.signals-cache.json.gz
