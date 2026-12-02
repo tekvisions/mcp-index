@@ -55,6 +55,8 @@ class ReviewedRelease(unittest.TestCase):
   self.assertIn('getmcpindex.com',(static/'.well-known/security.txt').read_text())
   routes=json.loads((self.out/'.vercel/output/config.json').read_text())['routes']
   self.assertIn({'src':'/ai/?','dest':'/ai/index.html'},routes)
+  for h in ('mcp.kymatalabs.com','mcp-index-steel.vercel.app'):self.assertIn({'src':'/(.*)','has':[{'type':'host','value':h}],'status':308,'headers':{'Location':'https://getmcpindex.com/$1'}},routes[:2])
+  self.assertFalse(any('techtalevisions' in json.dumps(r) for r in routes))
  def test_current_discovery_targets_match_canonicals_and_exclude_noindex(self):
   import re,zlib,xml.etree.ElementTree as ET
   self.build();root=self.out/'.vercel/output';static=root/'static'
