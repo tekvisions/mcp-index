@@ -5,7 +5,7 @@ changes in the same pull request. CORRECTIONS lists only real, dated fixes to pu
 """
 import html
 
-import hubs, shell
+import build_data, hubs, shell
 
 SITE = hubs.SITE
 TEAM = "Kymata Labs editorial team"
@@ -108,10 +108,12 @@ def build(data, recency_days, indexable_days, min_description):
             f"An active server updated in the last {indexable_days} days also gets its own page when it links a source repository, "
             f"declares a package or a remote endpoint, and has a description of at least {min_description} characters.")),
          ("indexing", "Which pages search engines index", _p(
-             "A server page asks search engines to index it when it shows that the server can actually be used: it links a source "
-             f"repository, declares a package or remote endpoint, and has a description of at least {min_description} characters, "
-             "or it has npm downloads or a GitHub repository with recorded stars. Other server pages stay published and linked "
-             "for people, but ask search engines not to index them.")),
+             "Search engines are offered only server pages that show real use: at least "
+             f"{build_data.INDEX_NPM} npm downloads in the latest week, or a source repository with at least "
+             f"{build_data.INDEX_STARS} GitHub stars. Stars belong to a repository, so when several servers share one, only the "
+             "server with the most downloads is credited. The page also needs a description of at least "
+             f"{build_data.INDEX_DESCRIPTION} characters and a repository that is not archived. Every other server page stays "
+             "published and linked for people, but asks search engines not to index it.")),
          ("sources", "Where facts come from", _ul(
              "Names, descriptions, versions, transports, packages and endpoints: the publisher's registry record, unedited.",
              "Stars, forks, last commit and license: the GitHub API, with the date read.",

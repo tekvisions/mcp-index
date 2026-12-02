@@ -643,15 +643,42 @@ def unique_titles(servers):
     return out
 
 
+INDEX_NPM = 100      # npm downloads in the latest week, credited to this server
+INDEX_STARS = 10     # GitHub stars, credited once per repository
+INDEX_DESCRIPTION = 40
+
+
+def _repo_key(server):
+    r = server.get("repository")
+    r = (r.get("url") if isinstance(r, dict) else r) or ""
+    return r.lower().rstrip("/").removesuffix(".git")
+
+
+def mark_index_tier(rows):
+    """Decide which server pages search engines are offered: the high-value tier only.
+
+    A page qualifies with a real description, a repository that is not archived, and real use:
+    at least INDEX_NPM weekly npm downloads of its own, or a repository with INDEX_STARS stars.
+    Stars belong to a repository, not to each server in it, so when several servers share one
+    repository only the one with the most downloads (then the newest) earns them. Everything
+    else stays published and linked, marked noindex."""
+    holder = {}
+    for x in rows:
+        g, k = x.get("github") or {}, _repo_key(x)
+        if k and (g.get("stars") or 0) >= INDEX_STARS:
+            rank = (x.get("npm_weekly") or 0, x.get("updated_at") or "", x["name"])
+            if k not in holder or rank > holder[k][0]:
+                holder[k] = (rank, x["name"])
+    for x in rows:
+        g, k = x.get("github") or {}, _repo_key(x)
+        described = len(" ".join((x.get("description") or "").split())) >= INDEX_DESCRIPTION
+        used = (x.get("npm_weekly") or 0) >= INDEX_NPM or (k in holder and holder[k][1] == x["name"])
+        x["index_tier"] = bool(described and used and not g.get("archived"))
+    return sum(x["index_tier"] for x in rows)
+
+
 def indexable(server):
-    """Search gets a server page only when it carries value beyond the bare registry
-    record: popularity signals, or a source repository plus a real description.
-    Thin records stay published (people can reach them) but are noindex."""
-    if isinstance(server.get("npm_weekly"), int) or (server.get("github") or {}).get("stars") is not None:
-        return True
-    connects = bool(server.get("packages") or server.get("remotes") or server.get("pkg_ids"))
-    # same bar as the publication filter for older servers (release_pipeline.MIN_DESCRIPTION)
-    return bool(server.get("repository")) and connects and len(" ".join((server.get("description") or "").split())) >= 40
+    return bool(server.get("index_tier"))
 
 
 def seo_description(server, ident=False):
