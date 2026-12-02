@@ -40,7 +40,33 @@ CATEGORY_RULES = [
     ("Productivity", ["calendar", "todo", "to-do", "task", "tasks", "reminder", "reminders", "scheduling", "google workspace", "microsoft 365", "time tracking", "meeting", "meetings"]),
     ("Developer Tools", ["openapi", "swagger", "graphql", "debug", "debugger", "debugging", "terminal", "shell", "cli", "sdk", "ide", "vscode", "npm", "pypi", "testing", "test automation", "developer", "developers", "coding"]),
 ]
-_CATEGORY_RX = [(n, re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(k) for k in kws) + r")(?![a-z0-9])")) for n, kws in CATEGORY_RULES]
+# Second pass, only for servers the rules above leave in "Other" (added 2026-12-02 when Other held
+# 48% of servers). It never moves a server the first pass already placed. Specific vocabularies
+# come first; broad words ("api", "data", "build") are last so they only catch what nothing else does.
+FALLBACK_RULES = [
+    ("Design", ["photoshop", "indesign", "illustrator", "lightroom", "after effects", "premiere pro", "adobe", "keynote", "autocad", "dwg", "cad", "blender", "sketchup", "page layout"]),
+    ("Maps & Travel", ["reservation", "reservations", "opentable", "booking", "bookings", "restaurant", "restaurants", "tourism", "trip", "trips", "airport", "airports", "train", "trains", "parking", "address", "addresses", "postcode", "zip code"]),
+    ("Business Operations", ["erp", "sap", "s/4hana", "odoo", "netsuite", "logistics", "freight", "carrier", "carriers", "shipping", "shipment", "shipments", "proof of delivery", "supply chain", "inventory", "warehouse", "purchase orders", "helpdesk", "help desk", "support tickets", "ticket", "tickets", "customer support", "zendesk", "freshdesk", "freescout", "intercom", "human resources", "recruiting", "recruitment", "hiring", "job board", "jobs", "candidates", "employees", "field service", "fleet", "digital product passport", "epcis"]),
+    ("Education & Reference", ["education", "learning", "course", "courses", "tutor", "tutoring", "student", "students", "school", "schools", "gradebook", "homework", "teacher", "flashcards", "spaced repetition", "quiz", "quizzes", "language learning", "vocabulary", "dictionary", "thesaurus", "encyclopedia", "wikipedia", "books", "library", "open library", "bible", "quran", "trivia", "recipes", "recipe", "cooking", "academic", "publications", "papers", "citations", "openalex", "semantic scholar"]),
+    ("Sports & Games", ["sports", "sport", "football", "soccer", "basketball", "nba", "nfl", "mlb", "nhl", "tennis", "golf", "cricket", "formula 1", "f1", "odds", "betting", "sportsbook", "fantasy", "chess", "game", "games", "gaming", "minecraft", "roblox", "steam", "poker", "casino", "casinos", "slots", "rtp", "tamagotchi"]),
+    ("Legal & Government", ["parliament", "congress", "senate", "legislation", "bills", "votes", "elections", "public records", "census", "tenders", "permits", "sec filings", "edgar"]),
+    ("AI & Models", ["memory", "memories", "persistent memory", "agent memory", "engram", "chatgpt", "ollama", "llama.cpp", "prompt", "prompts", "context engineering", "context window", "token usage", "token waste", "reasoning", "ai humanizer", "humanizer", "model routing", "agent identity", "agent-to-agent", "message bus", "multi-agent", "agent sessions"]),
+    ("Security", ["secrets", "vault", "credentials", "api keys", "access control", "encrypted", "encryption", "guardrails", "prompt injection", "policy enforcement", "egress", "tamper-evident", "audit log", "audit logs", "approvals", "typosquats", "approval gate", "audit trail", "authorize", "authorization"]),
+    ("Monitoring & Observability", ["error tracking", "alerts", "alerting", "status page", "traces", "tracing"]),
+    ("Communication", ["chat", "chats", "imessage", "apple messages", "apple mail", "mail", "mailbox", "notifications", "push notifications", "phone calls", "voice calls", "contact form", "enquiry", "enquiries", "rsvp", "rsvps"]),
+    ("Docs & Knowledge", ["markdown", "markdown vault", "knowledge graph", "second brain", "bookmarks", "architecture decision records", "adr", "adrs", "docs for every version", "documentation"]),
+    ("Media & Content", ["blog", "blogging", "wordpress", "cms", "content", "publishing", "news", "articles", "video generation", "3d", "meshes", "stl", "animation", "gif", "memes", "captions", "caption", "screen recording", "demos"]),
+    ("Commerce & Marketing", ["marketplace", "marketplaces", "seller", "sellers", "listing", "listings", "storefront", "retail", "retailers", "amazon", "etsy", "ebay", "wildberries", "ozon", "aeo", "ai visibility", "brand", "affiliate", "coupons", "real estate", "property listings", "sign-ups", "signups"]),
+    ("Finance & Payments", ["price", "prices", "pricing", "price history", "budget", "budgets", "expense", "expenses", "payroll", "insurance", "mortgage", "loan", "loans", "currency", "exchange rates", "forex", "fundamentals", "accruals", "accessorial charges", "micropayments", "transactions", "spending", "paystub", "credit score", "net worth"]),
+    ("Health & Science", ["patients", "patient", "doctor", "pharmacy", "wellness", "mental health", "sleep", "astronomy", "physics", "mathematics", "climate", "homeopathic", "materia medica", "transcriptomics", "genomic", "hospital", "hospitals", "icd-10", "epidemiology"]),
+    ("Productivity", ["planner", "planning", "habit", "habits", "journal", "journaling", "time-tracking", "timesheet", "timesheets", "worklogs", "workflow", "workflows", "automation", "automations", "zapier", "n8n", "forms", "survey", "surveys", "smart home", "home assistant", "iot"]),
+    ("Cloud & Infrastructure", ["sandbox", "sandboxes", "microvm", "microvms", "firecracker", "cloud sandbox", "virtual machine", "virtual machines", "vm", "vms", "server management", "embedded", "firmware", "usb", "can bus", "lin bus", "hardware"]),
+    ("Developer Tools", ["lint", "linting", "scaffold", "scaffolding", "boilerplate", "starter", "plugins", "plugin", "extensions", "components", "ui components", "react", "nextjs", "next.js", "laravel", "django", "rails", "flutter", "swift", "xcode", "android", "ios", "simulator", "simulators", "emulator", "emulators", "test", "tests", "qa", "e2e", "end-to-end", "locators", "codegen", "code generation", "accessibility", "wcag", "regex", "json schema", "benchmark", "benchmarks", "profiling", "node.js", "node_modules", "python", "typescript", "rust", "golang", "java", "unity", "godot", "unreal", "mcp servers", "mcp registry", "mcp proxy", "mcp gateway", "tool calls", "api", "apis", "rest api", "webhook", "webhooks", "sdk", "build", "builds"]),
+    ("Data & Analytics", ["data", "metrics", "reports", "reporting", "charts", "chart", "records", "formats", "parquet", "json", "xml", "convert"]),
+]
+_rx = lambda rules: [(n, re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(k) for k in kws) + r")(?![a-z0-9])")) for n, kws in rules]
+_CATEGORY_RX = _rx(CATEGORY_RULES)
+_FALLBACK_RX = _rx(FALLBACK_RULES)
 
 
 def fetch(url):
@@ -80,7 +106,7 @@ def categorize(text):
     description and the registry name *without* its namespace, so "io.github.x"
     no longer files every GitHub-namespaced server under one category."""
     t = (text or "").lower()
-    for name, rx in _CATEGORY_RX:
+    for name, rx in _CATEGORY_RX + _FALLBACK_RX:
         if rx.search(t):
             return name
     return "Other"
