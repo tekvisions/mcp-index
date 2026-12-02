@@ -58,14 +58,21 @@ class Ranking(unittest.TestCase):
 
 
 class IndexTiers(unittest.TestCase):
-    def test_only_servers_with_value_are_indexable(self):
-        ok = {"repository": "https://github.com/a/b", "packages": [{"registryType": "npm"}], "description": "Query PostgreSQL databases with read-only SQL"}
-        self.assertTrue(build_data.indexable(ok))
-        self.assertFalse(build_data.indexable(dict(ok, repository=None)))
-        self.assertFalse(build_data.indexable(dict(ok, packages=[])))
-        self.assertFalse(build_data.indexable(dict(ok, description="Short")))
-        self.assertTrue(build_data.indexable({"npm_weekly": 3}))
-        self.assertTrue(build_data.indexable({"github": {"stars": 0}}))
+    def test_only_the_high_value_tier_is_indexable(self):
+        desc = "Query PostgreSQL databases with read-only SQL"
+        def row(name, repo="https://github.com/a/b", **kw):
+            return dict({"name": name, "repository": repo, "description": desc}, **kw)
+        rows = [row("npm-only", repo=None, npm_weekly=100),
+                row("npm-low", repo=None, npm_weekly=99),
+                row("mono-a", repo="https://github.com/a/mono", github={"stars": 500}, npm_weekly=40),
+                row("mono-b", repo="https://github.com/a/mono.git/", github={"stars": 500}),
+                row("few-stars", repo="https://github.com/a/few", github={"stars": 9}),
+                row("archived", repo="https://github.com/a/old", github={"stars": 900, "archived": True}),
+                row("short", repo="https://github.com/a/short", github={"stars": 900}, description="Short"),
+                row("bare", repo=None)]
+        self.assertEqual(build_data.mark_index_tier(rows), 2)
+        self.assertEqual([x["name"] for x in rows if build_data.indexable(x)], ["npm-only", "mono-a"])
+        self.assertFalse(build_data.indexable({"name": "unmarked", "npm_weekly": 10_000}))
 
 
 class Descriptions(unittest.TestCase):

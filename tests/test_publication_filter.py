@@ -83,7 +83,7 @@ class PublicationFilter(unittest.TestCase):
         self.assertIn('updated within the last ' + str(RECENCY_DAYS) + ' days', (static / 'llms.txt').read_text())
         self.assertIn('updated within the last ' + str(RECENCY_DAYS) + ' days', (static / 'index.html').read_text())
 
-    def test_outside_window_servers_with_source_and_connection_get_indexable_pages(self):
+    def test_outside_window_servers_with_source_and_connection_get_pages_but_no_signals_means_noindex(self):
         def rich(name, days, repo=True, desc='Query PostgreSQL databases with read-only SQL from any MCP client.'):
             r = record(name, updated_days=days)
             r['server']['description'] = desc
@@ -106,10 +106,11 @@ class PublicationFilter(unittest.TestCase):
         self.assertNotIn('org.example/norepo', states); self.assertNotIn('org.example/thin', states)
         kept = next(k for k, v in pages.items() if v['identity'] == 'org.example/kept')
         text = body(kept)
-        self.assertNotIn('noindex', text); self.assertIn('npx -y @example/kept', text)
+        # published with a full page, but without npm or GitHub signals it is outside the high-value index tier
+        self.assertIn('<meta name="robots" content="noindex,follow">', text); self.assertIn('npx -y @example/kept', text)
         self.assertIn('rel="canonical" href="https://getmcpindex.com/s/' + kept + '"', text)
         urls = re.findall(r'<loc>([^<]+)</loc>', (static / 'sitemap.xml').read_text())
-        self.assertIn('https://getmcpindex.com/s/' + kept, urls)
+        self.assertNotIn('https://getmcpindex.com/s/' + kept, urls)
         self.assertNotIn('https://getmcpindex.com/s/tooold', urls)
         snapshot = json.loads((static / 'snapshot.json').read_text())
         self.assertEqual(snapshot['indexable_outside_window_records'], 1)
