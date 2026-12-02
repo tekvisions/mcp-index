@@ -110,7 +110,16 @@ def refresh(rows, cache, post, get, now=None, github_cap=GITHUB_CAP, scoped_cap=
     for repo, facts in fetch_github(due, post).items():
         gh[repo] = dict(facts, fetched=stamp)
     pkgs = sorted({(x.get("pkg_ids") or {}).get("npm") for x in rows} - {None})
-    due_pkgs = [p for p in pkgs if p not in npm or _stale(npm[p], today)]
+    # Scoped packages cost one request each and are capped per run, so fetch the
+    # ones whose repositories have the most stars first; alphabetical order starved
+    # late names such as @playwright/mcp.
+    stars = {}
+    for x in rows:
+        p = (x.get("pkg_ids") or {}).get("npm")
+        s = (gh.get(github_repo(x.get("repository")) or "") or {}).get("stars") or 0
+        if p:
+            stars[p] = max(stars.get(p, 0), s)
+    due_pkgs = sorted((p for p in pkgs if p not in npm or _stale(npm[p], today)), key=lambda p: (-stars.get(p, 0), p))
     for p, weekly in fetch_npm(due_pkgs, get, scoped_cap).items():
         npm[p] = dict(npm.get(p) or {}, weekly=weekly, fetched=stamp)
     # Two servers claiming one package: the package's own mcpName (the field the

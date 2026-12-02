@@ -299,7 +299,7 @@ def build(capture,out,root=ROOT,signals=None):
   if not (static/'badge'/p.name).exists():
    (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical getmcpindex badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
  day=data['generated_date']
- urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended']]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]+hub_urls
+ urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended'] if legacy.indexable(x)]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]+hub_urls
  chunks=[urls[i:i+25000] for i in range(0,len(urls),25000)]
  sitemap_names=[]
  for i,chunk in enumerate(chunks,1):

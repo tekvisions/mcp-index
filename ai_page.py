@@ -7,7 +7,7 @@ tests/test_ai_page.py checks that every listed path exists in the package.
 import datetime, html, json, pathlib, re
 
 import hubs, shell
-from build_data import category_slug
+from build_data import category_slug, indexable
 
 SITE = hubs.SITE
 esc = hubs.esc
@@ -59,7 +59,7 @@ def _counts(data):
     return {
         "listed": len(rows),
         "records": data.get("registry_records"),
-        "indexable": len(rows) + len(data.get("extended") or []),
+        "indexable": sum(1 for x in rows + (data.get("extended") or []) if indexable(x)),
         "remote": sum(1 for x in rows if x.get("transport") == "Remote"),
         "local": sum(1 for x in rows if x.get("transport") == "Local"),
         "categories": len([c for c in cats if c != "Other"]),
@@ -259,7 +259,7 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
         + sec(2, "How the index is built", ul([
             f'Source: a complete cursor traversal of <a href="https://registry.modelcontextprotocol.io/">registry.modelcontextprotocol.io</a> every day; this snapshot finished <time datetime="{esc(data["generated_at"])}">{esc(data["generated_at"][:10])} {esc(data["generated_at"][11:16])} UTC</time>.',
             f"Listed: servers the registry marks active whose latest version was updated within the last {recency_days} days ({c['listed']:,}).",
-            f"Indexable server pages also cover active servers updated within {indexable_days} days that declare a source repository, a package or endpoint, and a description of at least {min_description} characters ({c['indexable']:,} pages in total).",
+            f"Search engines are offered a server page only when it adds value beyond the registry record: npm or GitHub signals, or a source repository plus a declared package or endpoint plus a description of at least {min_description} characters. That covers active servers updated within {indexable_days} days ({c['indexable']:,} pages); the rest stay published for people but ask search engines not to index them.",
             "Categories are inferred from keywords in each server's name and description.",
             "GitHub facts (stars, forks, last push, license) come from the GitHub GraphQL API and carry the date they were read; they refresh weekly.",
             "npm downloads are the last 7 days from api.npmjs.org. When two registry entries declare the same npm package, the downloads go only to the server the package's own mcpName field names (the field the registry verifies when a server is published).",

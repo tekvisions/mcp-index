@@ -643,6 +643,17 @@ def unique_titles(servers):
     return out
 
 
+def indexable(server):
+    """Search gets a server page only when it carries value beyond the bare registry
+    record: popularity signals, or a source repository plus a real description.
+    Thin records stay published (people can reach them) but are noindex."""
+    if isinstance(server.get("npm_weekly"), int) or (server.get("github") or {}).get("stars") is not None:
+        return True
+    connects = bool(server.get("packages") or server.get("remotes") or server.get("pkg_ids"))
+    # same bar as the publication filter for older servers (release_pipeline.MIN_DESCRIPTION)
+    return bool(server.get("repository")) and connects and len(" ".join((server.get("description") or "").split())) >= 40
+
+
 def seo_description(server, ident=False):
     """120-160 chars: the publisher description, then dated registry facts in
     priority order, each added only while the whole stays within 160.
@@ -783,7 +794,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f"<title>{e(page_title)}</title>\n"
             f'<meta name="description" content="{attr(meta_desc)}">\n'
             f'<link rel="canonical" href="{attr(canon)}">\n'
-            f'<meta property="og:title" content="{attr(title + " — MCP server")}">\n'
+            + ('' if indexable(s) else '<meta name="robots" content="noindex,follow">\n')
+            + f'<meta property="og:title" content="{attr(title + " — MCP server")}">\n'
             f'<meta property="og:description" content="{attr(meta_desc)}">\n'
             f'<meta property="og:type" content="website">\n'
             f'<meta property="og:url" content="{attr(canon)}">\n'

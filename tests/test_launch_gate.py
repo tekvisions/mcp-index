@@ -57,6 +57,17 @@ class Ranking(unittest.TestCase):
         self.assertIn("npm / week", home)
 
 
+class IndexTiers(unittest.TestCase):
+    def test_only_servers_with_value_are_indexable(self):
+        ok = {"repository": "https://github.com/a/b", "packages": [{"registryType": "npm"}], "description": "Query PostgreSQL databases with read-only SQL"}
+        self.assertTrue(build_data.indexable(ok))
+        self.assertFalse(build_data.indexable(dict(ok, repository=None)))
+        self.assertFalse(build_data.indexable(dict(ok, packages=[])))
+        self.assertFalse(build_data.indexable(dict(ok, description="Short")))
+        self.assertTrue(build_data.indexable({"npm_weekly": 3}))
+        self.assertTrue(build_data.indexable({"github": {"stars": 0}}))
+
+
 class Descriptions(unittest.TestCase):
     def test_reused_publisher_descriptions_get_distinct_snippets(self):
         same = "Real local JSON analysis of visitor rules window in the Newborns lane with twenty five tools for agents"

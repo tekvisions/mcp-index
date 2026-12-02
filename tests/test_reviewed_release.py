@@ -61,7 +61,8 @@ class ReviewedRelease(unittest.TestCase):
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
   hub_urls={'https://getmcpindex.com/categories/','https://getmcpindex.com/servers/','https://getmcpindex.com/remote/','https://getmcpindex.com/stats/','https://getmcpindex.com/ai/'}
   hub_urls|={u for u in urls if '/guides/' in u}
-  self.assertEqual(set(urls),{'https://getmcpindex.com/','https://getmcpindex.com/s/original-current'}|hub_urls)
+  # the fixture's current server is a bare record (no repo, no package): published but noindex, so not in the sitemap
+  self.assertEqual(set(urls),{'https://getmcpindex.com/'}|hub_urls)
   for u in hub_urls:
    page=(static/(u.split('.com/')[1]+'index.html')).read_text();self.assertIn('<link rel="canonical" href="'+u+'">',page);self.assertNotIn('noindex',page)
   hub=(static/'categories/index.html').read_text();self.assertIn('<link rel="canonical" href="https://getmcpindex.com/categories/">',hub);self.assertNotIn('noindex',hub)
@@ -71,8 +72,9 @@ class ReviewedRelease(unittest.TestCase):
   for slug,row in pages.items():
    dec=zlib.decompressobj(-15,zdict=dictionary);body=dec.decompress(pack[row['offset']:row['offset']+row['length']]).decode()
    canonical=re.search(r'<link rel="canonical" href="([^"]+)"',body).group(1)
-   if row['state'] in ('current','extended'): self.assertIn(canonical,urls)
+   if row['state'] in ('current','extended') and 'noindex' not in body: self.assertIn(canonical,urls)
    else: self.assertNotIn(canonical,urls);self.assertIn('noindex,follow',body)
+  self.assertIn('original-current',pages)
  def test_streamed_renderer_matches_file_renderer_without_temporary_html(self):
   self.build();static=self.out/'.vercel/output/static';data=json.loads((static/'data.json').read_text());disk=self.root/'disk-render';stream=self.root/'stream-render';seen={}
   with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
