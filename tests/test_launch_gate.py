@@ -111,5 +111,27 @@ class TrustPages(unittest.TestCase):
         self.assertEqual((len(titles), len(descs)), (6, 6))
 
 
+class CategoryFallback(unittest.TestCase):
+    def cat(self, desc, name="io.github.x/y"):
+        return build_data.categorize(build_data.category_text("", desc, name))
+
+    def test_fallback_only_catches_what_the_first_pass_leaves_in_other(self):
+        self.assertEqual(self.cat("Query PostgreSQL databases with read-only SQL"), "Databases")
+        # "build" is a fallback word, but a first-pass match always wins
+        self.assertEqual(self.cat("Build and deploy apps to Vercel"), "Cloud & Infrastructure")
+        self.assertEqual(self.cat("Matches every delivered shipment to its proof of delivery"), "Business Operations")
+        self.assertEqual(self.cat("Create and study spaced-repetition flashcards"), "Education & Reference")
+        self.assertEqual(self.cat("Fantasy Premier League projected points and captains"), "Sports & Games")
+        self.assertEqual(self.cat("OpenTable reservation management: find slots, book, cancel"), "Maps & Travel")
+        self.assertEqual(self.cat("Photoshop for AI agents"), "Design")
+        self.assertEqual(self.cat("Persistent memory for AI assistants"), "AI & Models")
+        self.assertEqual(self.cat("A rest stop: whisper, listen, reply"), "Other")
+
+    def test_fallback_never_reorders_first_pass_categories(self):
+        first = [n for n, _ in build_data.CATEGORY_RULES]
+        self.assertEqual([n for n, _ in build_data._CATEGORY_RX[:len(first)]], first)
+        self.assertEqual(len(build_data._CATEGORY_RX), len(first))
+
+
 if __name__ == "__main__":
     unittest.main()
