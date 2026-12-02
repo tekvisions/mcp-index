@@ -236,7 +236,8 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
     title = lambda s: s.replace("-", " ").capitalize()
     directory = (
         '<div class="ai-dir">'
-        f'<div><h3>Core</h3>{ul([link("/", "Home and search"), link("/categories/", "Categories"), link("/servers/", "Servers by product"), link("/remote/", "Remote servers"), link("/stats/", "Registry stats"), link("/guides/", "Setup guides"), link("/ai/", "AI & developer access (this page)"), link("/privacy.html", "Privacy")])}</div>'
+        f'<div><h3>Core</h3>{ul([link("/", "Home and search"), link("/categories/", "Categories"), link("/servers/", "Servers by product"), link("/remote/", "Remote servers"), link("/stats/", "Registry stats"), link("/guides/", "Setup guides"), link("/ai/", "AI & developer access (this page)")])}</div>'
+        f'<div><h3>Trust</h3>{ul([link("/about/", "About"), link("/editorial-policy/", "Editorial and listing policy"), link("/corrections/", "Corrections log"), link("/advertising/", "Advertising disclosure"), link("/terms/", "Terms of use"), link("/contact/", "Contact"), link("/privacy.html", "Privacy")])}</div>'
         f'<div><h3>Categories ({len(cats)})</h3>{ul([link(f"/category/{category_slug(k)}/", f"{k} ({n:,})") for k, n in cats])}</div>'
         f'<div><h3>Guides ({len(guides)})</h3>{ul([link(f"/guides/{g}/", title(g)) for g in guides])}</div>'
         f'<div><h3>Servers by product ({len(products)})</h3>{ul([link(f"/servers/{p}/", title(p)) for p in products])}</div>'

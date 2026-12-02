@@ -64,6 +64,8 @@ h1{font-weight:800;font-size:clamp(46px,7.2vw,104px);line-height:.9;letter-spaci
 h1 em{font-style:normal;color:var(--accent)}
 h2{font-weight:700;letter-spacing:-.035em}
 .lede{margin-top:20px;font-size:clamp(17px,1.6vw,20px);max-width:60ch;color:var(--ink-soft);line-height:1.55}
+.byline{margin-top:10px;font:13px/1.4 var(--mono);color:var(--muted);letter-spacing:.02em}
+.d-card p a,.d-card li a,.hub .lede a{color:inherit;text-decoration:underline;text-decoration-color:var(--accent-text);text-decoration-thickness:1px;text-underline-offset:3px}.d-card p a:hover,.d-card li a:hover{color:var(--accent-text)}
 
 /* ── home hero ── */
 .hero .strip-in{min-height:660px}
