@@ -163,6 +163,125 @@ TOPICS = [
     ("sentry", "Sentry", r"sentry", ("io.github.getsentry/",)),
     ("google-drive", "Google Drive", r"google drive", ()),
     ("browser", "Browser automation", r"browser|playwright|puppeteer|selenium", ()),
+    # Added 2026-12-02 from the DataForSEO "{product} mcp server" keyword set, kept only where the registry
+    # has at least MIN_TOPIC matching servers. Ambiguous names carry a narrower pattern.
+    ("git", "Git", r"git", ()),
+    ("blender", "Blender", r"blender", ()),
+    ("linear", "Linear", r"linear\.app|linear (?:app|issues?|tickets?|projects?|workspace|cli)|linear-mcp|linear-cli", ()),
+    ("obsidian", "Obsidian", r"obsidian", ()),
+    ("salesforce", "Salesforce", r"salesforce", ()),
+    ("chrome-devtools", "Chrome DevTools", r"chrome devtools|chrome dev tools|chrome-devtools|devtools protocol", ()),
+    ("unity", "Unity", r"unity", ()),
+    ("linkedin", "LinkedIn", r"linkedin", ()),
+    ("snowflake", "Snowflake", r"snowflake", ()),
+    ("gitlab", "GitLab", r"gitlab", ()),
+    ("cloudflare", "Cloudflare", r"cloudflare", ()),
+    ("robinhood", "Robinhood", r"robinhood", ()),
+    ("n8n", "n8n", r"n8n", ()),
+    ("godot", "Godot", r"godot", ()),
+    ("azure", "Azure", r"azure", ()),
+    ("azure-devops", "Azure DevOps", r"azure devops|azure-devops|ado", ()),
+    ("home-assistant", "Home Assistant", r"home assistant|home-assistant|homeassistant", ()),
+    ("tradingview", "TradingView", r"tradingview", ()),
+    ("google-workspace", "Google Workspace", r"google workspace|gsuite|g suite", ()),
+    ("google-ads", "Google Ads", r"google ads|adwords", ()),
+    ("meta-ads", "Meta Ads", r"meta ads|facebook ads|instagram ads", ()),
+    ("hubspot", "HubSpot", r"hubspot", ()),
+    ("servicenow", "ServiceNow", r"servicenow", ()),
+    ("wordpress", "WordPress", r"wordpress", ()),
+    ("zoho", "Zoho", r"zoho", ()),
+    ("posthog", "PostHog", r"posthog", ()),
+    ("quickbooks", "QuickBooks", r"quickbooks", ()),
+    ("power-bi", "Power BI", r"power bi|powerbi", ()),
+    ("google-analytics", "Google Analytics", r"google analytics|ga4", ()),
+    ("google-docs", "Google Docs", r"google docs", ()),
+    ("google-sheets", "Google Sheets", r"google sheets?", ()),
+    ("google-calendar", "Google Calendar", r"google calendar", ()),
+    ("google-search-console", "Google Search Console", r"search console", ()),
+    ("perplexity", "Perplexity", r"perplexity", ()),
+    ("shadcn", "shadcn/ui", r"shadcn", ()),
+    ("outlook", "Outlook", r"outlook", ()),
+    ("vscode", "VS Code", r"vs code|vscode|visual studio code", ()),
+    ("zoom", "Zoom", r"zoom meetings?|zoom\\.us|zoom (?:api|app|calls?|recordings?|webinars?|transcripts?)|zoom-mcp", ()),
+    ("clickup", "ClickUp", r"clickup", ()),
+    ("reddit", "Reddit", r"reddit", ()),
+    ("sharepoint", "SharePoint", r"sharepoint", ()),
+    ("xcode", "Xcode", r"xcode", ()),
+    ("roblox", "Roblox", r"roblox", ()),
+    ("discord", "Discord", r"discord", ()),
+    ("unreal-engine", "Unreal Engine", r"unreal engine|unreal", ()),
+    ("railway", "Railway", r"railway\.app|railway (?:app|deploy|deployments?|projects?|services?)|railway-mcp", ()),
+    ("workday", "Workday", r"workday", ()),
+    ("zotero", "Zotero", r"zotero", ()),
+    ("draw-io", "draw.io", r"draw\.io|drawio|diagrams\.net", ()),
+    ("mongodb", "MongoDB", r"mongodb|mongo", ()),
+    ("terraform", "Terraform", r"terraform", ()),
+    ("dbt", "dbt", r"dbt", ()),
+    ("kicad", "KiCad", r"kicad", ()),
+    ("mysql", "MySQL", r"mysql|mariadb", ()),
+    ("excel", "Excel", r"excel|xlsx", ()),
+    ("proxmox", "Proxmox", r"proxmox", ()),
+    ("sap", "SAP", r"sap|s/4hana", ()),
+    ("spotify", "Spotify", r"spotify", ()),
+    ("whatsapp", "WhatsApp", r"whatsapp", ()),
+    ("ollama", "Ollama", r"ollama", ()),
+    ("angular", "Angular", r"angular", ()),
+    ("microsoft-365", "Microsoft 365", r"microsoft 365|office 365|m365", ()),
+    ("microsoft-teams", "Microsoft Teams", r"microsoft teams|ms teams", ()),
+    ("ssh", "SSH", r"ssh", ()),
+    ("elasticsearch", "Elasticsearch", r"elasticsearch|elastic", ()),
+    ("comfyui", "ComfyUI", r"comfyui", ()),
+    ("revit", "Revit", r"revit", ()),
+    ("zillow", "Zillow", r"zillow", ()),
+    ("arxiv", "arXiv", r"arxiv", ()),
+    ("adobe", "Adobe", r"adobe|photoshop|illustrator|indesign|premiere pro|after effects|lightroom", ()),
+    ("solidworks", "SolidWorks", r"solidworks", ()),
+    ("anki", "Anki", r"anki", ()),
+    ("google-cloud", "Google Cloud", r"google cloud|gcp", ()),
+    ("sql-server", "SQL Server", r"sql server|mssql", ()),
+    ("oracle", "Oracle", r"oracle database|oracle db|oracle cloud|oracle fusion|oracle erp|netsuite|oci", ()),
+    ("youtube", "YouTube", r"youtube", ()),
+    ("vercel", "Vercel", r"vercel", ()),
+    ("bigquery", "BigQuery", r"bigquery", ()),
+    ("redis", "Redis", r"redis", ()),
+    ("sqlite", "SQLite", r"sqlite", ()),
+    ("neo4j", "Neo4j", r"neo4j", ()),
+    ("telegram", "Telegram", r"telegram", ()),
+    ("twitter", "X (Twitter)", r"twitter|x\.com", ()),
+    ("instagram", "Instagram", r"instagram", ()),
+    ("tiktok", "TikTok", r"tiktok", ()),
+    ("airtable", "Airtable", r"airtable", ()),
+    ("asana", "Asana", r"asana", ()),
+    ("trello", "Trello", r"trello", ()),
+    ("datadog", "Datadog", r"datadog", ()),
+    ("grafana", "Grafana", r"grafana", ()),
+    ("puppeteer", "Puppeteer", r"puppeteer", ()),
+    ("selenium", "Selenium", r"selenium", ()),
+    ("firecrawl", "Firecrawl", r"firecrawl", ()),
+    ("apify", "Apify", r"apify", ()),
+    ("openai", "OpenAI", r"openai", ()),
+    ("hugging-face", "Hugging Face", r"hugging face|huggingface", ()),
+    ("pinecone", "Pinecone", r"pinecone", ()),
+    ("qdrant", "Qdrant", r"qdrant", ()),
+    ("dropbox", "Dropbox", r"dropbox", ()),
+    ("onedrive", "OneDrive", r"onedrive", ()),
+    ("s3", "Amazon S3", r"s3|amazon s3", ()),
+    ("paypal", "PayPal", r"paypal", ()),
+    ("twilio", "Twilio", r"twilio", ()),
+    ("canva", "Canva", r"canva", ()),
+    ("woocommerce", "WooCommerce", r"woocommerce", ()),
+    ("amazon-seller", "Amazon Seller", r"amazon seller|seller central|amazon sp-api|sp-api", ()),
+    ("ethereum", "Ethereum", r"ethereum|evm", ()),
+    ("solana", "Solana", r"solana", ()),
+    ("bitcoin", "Bitcoin", r"bitcoin|btc", ()),
+    ("weather", "Weather", r"weather", ()),
+    ("google-maps", "Google Maps", r"google maps", ()),
+    ("pdf", "PDF", r"pdf|pdfs", ()),
+    ("kafka", "Kafka", r"kafka", ()),
+    ("jenkins", "Jenkins", r"jenkins", ()),
+    ("github-actions", "GitHub Actions", r"github actions", ()),
+    ("prometheus", "Prometheus", r"prometheus", ()),
+    ("pagerduty", "PagerDuty", r"pagerduty", ()),
 ]
 MIN_TOPIC = 5
 
@@ -171,6 +290,109 @@ def topic_matches(rows, pattern):
     import re
     rx = re.compile(r"(?<![a-z0-9])(" + pattern + r")(?![a-z0-9])")
     return [x for x in rows if rx.search(" ".join([x.get("title") or "", x.get("description") or "", (x.get("name") or "").split("/", 1)[-1]]).lower())]
+
+
+DOMAIN_TLDS = ("com", "io", "ai", "dev", "app", "so", "co", "net", "org", "sh", "tech", "cloud")
+
+
+def vendor_verified(rows, slug):
+    """(server, how) for servers whose registry namespace belongs to the product itself. The registry grants
+    com.example(.*) only to whoever proves control of example.com (DNS or HTTP), and io.github.<org> only to an
+    owner of that GitHub organization, so both are ownership facts we can state."""
+    key = slug.replace("-", "")
+    out = []
+    for x in rows:
+        ns = (x.get("name") or "").split("/", 1)[0].lower().split(".")
+        if ns[:2] == ["io", "github"] and len(ns) == 3 and ns[2].replace("-", "") == key:
+            out.append((x, "github"))
+        elif ns[:2] != ["io", "github"] and len(ns) >= 2 and ns[0] in DOMAIN_TLDS and ns[1].replace("-", "") == key:
+            out.append((x, "domain"))
+    return out
+
+
+def _repo(x):
+    r = x.get("repository")
+    r = (r.get("url") if isinstance(r, dict) else r) or ""
+    return r.lower().rstrip("/").removesuffix(".git")
+
+
+def most_downloaded(rows, n=5):
+    return sorted((x for x in rows if (x.get("npm_weekly") or 0) > 0), key=lambda x: (x["npm_weekly"], x["name"]), reverse=True)[:n]
+
+
+def most_starred(rows, n=5):
+    """One entry per source repository: (server, stars, servers sharing the repo). Stars belong to the
+    repository, so a monorepo appears once, represented by its most-downloaded (then newest) server."""
+    groups = {}
+    for x in rows:
+        stars, key = (x.get("github") or {}).get("stars"), _repo(x)
+        if isinstance(stars, int) and stars > 0 and key:
+            groups.setdefault(key, []).append(x)
+    best = []
+    for key, xs in groups.items():
+        rep = max(xs, key=lambda x: (x.get("npm_weekly") or 0, x.get("updated_at") or "", x["name"]))
+        best.append((rep, rep["github"]["stars"], len(xs)))
+    return sorted(best, key=lambda t: (t[1], t[0]["name"]), reverse=True)[:n]
+
+
+def used_section(label, rows):
+    dl, st = most_downloaded(rows), most_starred(rows)
+    if not dl and not st:
+        return ""
+    li = lambda x, note: (f'<li><a href="/s/{esc(x["slug"])}">{esc(x.get("title") or x["name"])}</a> '
+                          f'<span class="ns">{esc(x["name"])}</span> <span class="used-n">{esc(note)}</span></li>')
+    out = f'<section class="d-card" id="most-used"><h2 class="d-h">Most used {esc(label)} MCP servers</h2>'
+    if dl:
+        out += ('<h3 class="used-h">Most downloaded on npm</h3><ol class="used">'
+                + "".join(li(x, f'{x["npm_weekly"]:,} downloads in the week to {x.get("npm_fetched") or "the snapshot"}') for x in dl) + "</ol>")
+    if st:
+        out += ('<h3 class="used-h">Most-starred source repositories</h3><ol class="used">'
+                + "".join(li(x, f'{stars:,} GitHub stars on {(x.get("github") or {}).get("fetched") or "the snapshot"}'
+                             + (f" · repository shared by {k} servers here" if k > 1 else "")) for x, stars, k in st) + "</ol>")
+    return out + '<p class="run-note">Downloads are credited to the server that owns the npm package. Stars belong to a repository, so a repository shared by several servers is listed once. Popularity is not a quality or safety review.</p></section>'
+
+
+def topic_faq(label, slug, day, listed, ext, remote, verified, rows):
+    """(question, answer html, answer text). Every answer is a count or a fact from this snapshot."""
+    n = len(listed) + len(ext)
+    link = lambda x: f'<a href="/s/{esc(x["slug"])}">{esc(x["name"])}</a>'
+    out = [(f"How many {label} MCP servers are there?",
+            f"{n:,} servers in the official MCP registry mention {esc(label)} as of {esc(day)}: {len(listed):,} updated in the last 30 days and {len(ext):,} in the 31–120 days before that.",
+            f"{n:,} servers in the official MCP registry mention {label} as of {day}: {len(listed):,} updated in the last 30 days and {len(ext):,} in the 31–120 days before that.")]
+    if verified:
+        how = {"domain": "a registry namespace tied to the vendor's domain, which the registry grants only after the publisher proves control of that domain",
+               "github": "the vendor's GitHub organization namespace, which the registry grants only to an owner of that organization"}
+        kinds = sorted({k for _, k in verified})
+        names = ", ".join(x["name"] for x, _ in verified[:3])
+        lead = f"{len(verified)} matching server{'s are' if len(verified) > 1 else ' is'} published under " + " or ".join(how[k] for k in kinds)
+        out.append((f"Is there an official {label} MCP server?",
+                    esc(lead) + ": " + ", ".join(link(x) for x, _ in verified[:3]) + ". Confirm on the vendor's own documentation before connecting.",
+                    f"{lead}: {names}."))
+    else:
+        out.append((f"Is there an official {label} MCP server?",
+                    f"None of the {n:,} matching servers is published under a registry namespace tied to a {esc(label)} domain or GitHub organization as of {esc(day)}. "
+                    "A vendor may publish its server outside the registry, so check its documentation; the servers here come from other publishers.",
+                    f"None of the {n:,} matching servers is published under a registry namespace tied to a {label} domain or GitHub organization as of {day}. A vendor may publish its server outside the registry."))
+    dl, st = most_downloaded(rows, 1), most_starred(rows, 1)
+    if dl or st:
+        parts_h, parts_t = [], []
+        if dl:
+            x = dl[0]; w = f'{x["npm_weekly"]:,} npm downloads in the week to {x.get("npm_fetched") or day}'
+            parts_h.append(f"By npm downloads, {link(x)} ({esc(w)})"); parts_t.append(f"By npm downloads, {x['name']} ({w})")
+        if st:
+            x, stars, _ = st[0]; w = f"{stars:,} GitHub stars"
+            parts_h.append(f"by GitHub stars, {link(x)} ({esc(w)})"); parts_t.append(f"by GitHub stars, {x['name']} ({w})")
+        out.append((f"Which {label} MCP server is most used?",
+                    "; ".join(parts_h) + ". Popularity is a signal, not a quality or safety review.",
+                    "; ".join(parts_t) + ". Popularity is a signal, not a quality or safety review."))
+    out.append((f"Are {label} MCP servers local or remote?",
+                f"{remote:,} of the {n:,} are remote (hosted by the publisher and reached over HTTP); the rest run locally over stdio. See <a href=\"/guides/local-vs-remote-mcp-servers/\">local vs remote MCP servers</a>.",
+                f"{remote:,} of the {n:,} are remote (hosted by the publisher and reached over HTTP); the rest run locally over stdio."))
+    out.append((f"How do I add a {label} MCP server to Claude, Cursor or Codex?",
+                "Open the server's page: it shows the exact command or JSON for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode and ChatGPT, generated from the publisher's registry entry. "
+                "The <a href=\"/guides/\">setup guides</a> explain each app.",
+                "Open the server's page on getmcpindex: it shows the exact command or JSON for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode and ChatGPT, generated from the publisher's registry entry."))
+    return out
 
 
 def vendor_row(x, prefixes):
@@ -189,6 +411,10 @@ def write_topics(static, data):
         if n < MIN_TOPIC:
             continue
         own = [x for x in listed + ext if any((x.get("name") or "").lower().startswith(p) for p in vendors)]
+        verified = vendor_verified(listed + ext, slug)
+        seen = {x["name"] for x, _ in verified}
+        # curated vendor prefixes (e.g. io.github.microsoft/playwright) count too, labelled by namespace type
+        verified += [(x, "github" if x["name"].lower().startswith("io.github.") else "domain") for x in own if x["name"] not in seen]
         remote = sum(1 for x in listed + ext if x.get("transport") == "Remote")
         url = f"{SITE}/servers/{slug}/"
         title = next(t for t in (f"{label} MCP Server: URL, Setup & {n:,} Options" + shell.SUFFIX, f"{label} MCP Servers ({n:,})" + shell.SUFFIX, f"{label} MCP Servers" + shell.SUFFIX, f"{label} MCP Servers") if len(t) <= 60)
@@ -197,18 +423,26 @@ def write_topics(static, data):
         intro = (f'<p class="d-desc"><strong>As of {esc(day)}, {n:,} servers in the official MCP registry mention {esc(label)}</strong>: '
                  f'{len(listed):,} updated in the last 30 days and {len(ext):,} updated 31–120 days ago; {remote:,} are remote (hosted).{own_txt} '
                  'Entries are publisher declarations, listed newest registry update first; check each publisher before connecting.</p>')
-        body = (f'<h1>{esc(label)} MCP servers</h1>{intro}'
+        used_html = used_section(label, listed + ext)
+        used = [x for x in most_downloaded(listed + ext)] + [x for x, _, _ in most_starred(listed + ext)]
+        faq = topic_faq(label, slug, day, listed, ext, remote, verified, listed + ext)
+        faq_html = ('<section class="d-card" id="faq"><h2 class="d-h">Questions</h2>'
+                    + "".join(f'<h3 class="faq-q">{esc(q)}</h3><p class="faq-a">{a_html}</p>' for q, a_html, _ in faq) + "</section>")
+        body = (f'<h1>{esc(label)} MCP servers</h1>{intro}{used_html}'
                 f'<section class="d-card" id="recent"><h2 class="d-h">Updated in the last 30 days <span class="d-h-n">{len(listed):,}</span></h2>'
                 f'<div class="rows">{"".join(vendor_row(x, vendors) for x in sorted(listed, key=lambda x: (not any((x.get("name") or "").lower().startswith(p) for p in vendors)))[:LISTED_CAP])}</div></section>'
                 + (f'<section class="d-card" id="maintained"><h2 class="d-h">Updated 31–120 days ago <span class="d-h-n">{len(ext):,}</span></h2>'
-                   f'<div class="rows">{"".join(vendor_row(x, vendors) for x in ext[:EXTENDED_CAP])}</div></section>' if ext else ''))
+                   f'<div class="rows">{"".join(vendor_row(x, vendors) for x in ext[:EXTENDED_CAP])}</div></section>' if ext else '')
+                + faq_html)
         items = {"@context": "https://schema.org", "@type": "ItemList", "name": f"{label} MCP servers", "numberOfItems": n,
-                 "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/s/{x['slug']}", "name": x.get("title") or x["name"]} for i, x in enumerate((listed + ext)[:100])]}
+                 "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/s/{x['slug']}", "name": x.get("title") or x["name"]} for i, x in enumerate(list({x["name"]: x for x in used + listed + ext}.values())[:100])]}
+        faq_ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": t}} for q, _, t in faq]}
         crumbs = [("Home", SITE + "/"), ("Topics", SITE + "/servers/"), (label, url)]
         made.append((slug, label, n))
         dest = static / "servers" / slug / "index.html"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(page(title, desc, url, crumbs, body, [items]))
+        dest.write_text(page(title, desc, url, crumbs, body, [items, faq_ld]))
         urls.append((url, day))
     # Remote hub
     rem = [x for x in listed_all if x.get("transport") == "Remote"]
@@ -226,7 +460,7 @@ def write_topics(static, data):
     dest.write_text(page(f"Remote MCP Servers: {len(rem):,} Hosted URLs ({day[:4]})" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("Remote servers", url)], body, [items]))
     urls.append((url, day))
     # Topics index
-    links = "".join(f'<a class="chip" href="/servers/{s}/">{esc(l)}<span class="n">{n:,}</span></a>' for s, l, n in made)
+    links = "".join(f'<a class="chip" href="/servers/{s}/">{esc(l)}<span class="n">{n:,}</span></a>' for s, l, n in sorted(made, key=lambda m: (-m[2], m[1].lower())))
     body = (f'<h1>MCP servers by product</h1><p class="d-desc"><strong>As of {esc(day)}, {len(made)} products each have at least {MIN_TOPIC} servers in the official MCP registry.</strong> '
             'Each page lists every server that names the product, newest first, and marks entries published under the vendor\'s own namespace.</p>'
             f'<section class="d-card"><div class="filters">{links}<a class="chip" href="/remote/">Remote servers</a><a class="chip" href="/categories/">All categories</a></div></section>')

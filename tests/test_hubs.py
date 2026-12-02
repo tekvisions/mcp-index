@@ -52,7 +52,10 @@ class Hubs(unittest.TestCase):
             page = (pathlib.Path(d) / 'servers/github/index.html').read_text()
             self.assertIn("Published under the vendor's own registry namespace", page)
             self.assertEqual(page.count('Vendor namespace</span>'), 1)
-            body = page.lower().replace('official mcp registry', '').replace('official model context protocol registry', '')
+            # the FAQ may ask the searched question; answers state namespace facts and never call a server official
+            self.assertIn('Is there an official GitHub MCP server?', page)
+            self.assertIn("GitHub organization namespace, which the registry grants only to an owner of that organization", page)
+            body = page.lower().replace('official mcp registry', '').replace('official model context protocol registry', '').replace('is there an official github mcp server?', '')
             self.assertNotRegex(body, r'\bbest\b|\btop \d|\bofficial\b')
             remote = (pathlib.Path(d) / 'remote/index.html').read_text()
             self.assertIn('As of 2026-12-01, 4 of the 5 listed servers', remote)
@@ -75,3 +78,17 @@ class Hubs(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ProductHubSignals(unittest.TestCase):
+    def test_owner_namespaces_and_shared_repo_stars(self):
+        rows = [{"name": "io.github.github/github-mcp-server"}, {"name": "io.github.someone/github-tool"},
+                {"name": "com.notion/mcp"}, {"name": "com.atlassian.mcp/rovo"}]
+        self.assertEqual([(x["name"], k) for x, k in hubs.vendor_verified(rows, "github")], [("io.github.github/github-mcp-server", "github")])
+        self.assertEqual([k for _, k in hubs.vendor_verified(rows, "atlassian")], ["domain"])
+        mono = "https://github.com/modelcontextprotocol/servers"
+        rows = [{"name": "a/git", "slug": "a", "repository": mono, "github": {"stars": 92000}, "npm_weekly": 10},
+                {"name": "a/memory", "slug": "b", "repository": mono + ".git", "github": {"stars": 92000}},
+                {"name": "c/solo", "slug": "c", "repository": "https://github.com/c/solo", "github": {"stars": 5}}]
+        self.assertEqual([(x["name"], st, k) for x, st, k in hubs.most_starred(rows)], [("a/git", 92000, 2), ("c/solo", 5, 1)])
+        self.assertEqual([x["name"] for x in hubs.most_downloaded(rows)], ["a/git"])
