@@ -6,7 +6,7 @@ python launch_audit.py http://127.0.0.1:8811 --local      # local build (sitemap
 Exit 0 only when every check passes. Prints one line per failure and a summary.
 Stdlib only, so it runs anywhere the release runs.
 """
-import argparse, collections, html.parser, json, random, re, sys, urllib.error, urllib.request, xml.etree.ElementTree as ET
+import argparse, collections, time, html.parser, json, random, re, sys, urllib.error, urllib.request, xml.etree.ElementTree as ET
 
 HOST = "https://getmcpindex.com"
 UA = "getmcpindex-launch-audit/1"
@@ -22,13 +22,18 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPEN = urllib.request.build_opener(NoRedirect)
 
 
-def get(url):
+def get(url, tries=4):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
-        with OPEN.open(req, timeout=30) as r:
-            return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+    for n in range(tries):
+        try:
+            with OPEN.open(req, timeout=30) as r:
+                return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+        except (urllib.error.URLError, OSError):  # network hiccup, not a site answer
+            if n == tries - 1:
+                raise
+            time.sleep(2 ** n)
 
 
 class Page(html.parser.HTMLParser):
@@ -158,8 +163,11 @@ def main():
         s, h, _ = get(HOST.replace("https://", "https://www.") + "/stats/")
         if s not in (301, 308) or h.get("Location", h.get("location", "")).rstrip("/") != HOST + "/stats":
             F(f"www -> {s} {h.get('Location')}, want 308 to apex with path")
-        s, h, _ = get(HOST.replace("https", "http") + "/")
-        if s not in (301, 308): F(f"http -> {s}, want redirect to https")
+        try:
+            s, h, _ = get(HOST.replace("https", "http") + "/", tries=1)
+            if s not in (301, 308): F(f"http -> {s}, want redirect to https")
+        except (urllib.error.URLError, OSError) as e:  # some sandboxes only allow port 443
+            warns.append(f"http -> https not checkable from here ({e})")
 
     # ---- pages ----
     servers = [u for u in urls if "/s/" in u]
@@ -170,7 +178,10 @@ def main():
     counts = collections.Counter()
     for u in rest + pick:
         path = u[len(HOST):] or "/"
-        s, h, body = get(base + path)
+        try:
+            s, h, body = get(base + path)
+        except (urllib.error.URLError, OSError) as e:
+            F(f"{path}: fetch failed ({e})"); continue
         k = kind(path); counts[k] += 1
         w = f"{path}"
         if s != 200: F(f"{w}: status {s}"); continue
