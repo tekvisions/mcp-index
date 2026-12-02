@@ -83,5 +83,26 @@ class Descriptions(unittest.TestCase):
         self.assertEqual(out["io.github.y/solo"], build_data.seo_description(rows[-1]))
 
 
+class TrustPages(unittest.TestCase):
+    def test_trust_pages_meet_the_page_contract_and_are_linked(self):
+        import shell, trust_pages
+        pages = trust_pages.build({"generated_date": "2026-12-02"}, 30, 120, 40)
+        self.assertEqual([s for s, _, _ in pages], ["about", "contact", "editorial-policy", "terms", "advertising", "corrections"])
+        titles, descs = set(), set()
+        for slug, url, text in pages:
+            self.assertEqual(url, f"https://getmcpindex.com/{slug}/")
+            title = re.search(r"<title>(.*?)</title>", text).group(1)
+            desc = re.search(r'<meta name="description" content="(.*?)">', text).group(1)
+            self.assertLessEqual(len(title), 60, title); self.assertIn("getmcpindex", title)
+            self.assertTrue(120 <= len(desc.replace("&amp;", "&")) <= 160, (slug, len(desc)))
+            titles.add(title); descs.add(desc)
+            self.assertEqual(len(re.findall(r"<h1\b", text)), 1)
+            self.assertIn("By the Kymata Labs editorial team", text)
+            self.assertIn(f'<link rel="canonical" href="{url}">', text)
+            self.assertNotIn("noindex", text)
+            self.assertIn(f'href="/{slug}/"', shell.footer())
+        self.assertEqual((len(titles), len(descs)), (6, 6))
+
+
 if __name__ == "__main__":
     unittest.main()

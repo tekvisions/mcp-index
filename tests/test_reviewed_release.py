@@ -59,7 +59,7 @@ class ReviewedRelease(unittest.TestCase):
   import re,zlib,xml.etree.ElementTree as ET
   self.build();root=self.out/'.vercel/output';static=root/'static'
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-  hub_urls={'https://getmcpindex.com/categories/','https://getmcpindex.com/servers/','https://getmcpindex.com/remote/','https://getmcpindex.com/stats/','https://getmcpindex.com/ai/'}
+  hub_urls={'https://getmcpindex.com/'+p+'/' for p in ('categories','servers','remote','stats','ai','about','contact','editorial-policy','terms','advertising','corrections')}
   hub_urls|={u for u in urls if '/guides/' in u}
   # the fixture's current server is a bare record (no repo, no package): published but noindex, so not in the sitemap
   self.assertEqual(set(urls),{'https://getmcpindex.com/'}|hub_urls)

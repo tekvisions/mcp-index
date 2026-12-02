@@ -61,8 +61,8 @@ FOOT_NAV = (
                ("Registry stats", "/stats/"))),
     ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
               ("JSON feed", "/feed.json"), ("RSS", "/rss.xml"), ("Sitemap", "/sitemap.xml"))),
-    ("Company", (("How the index is built", "/ai/#method"), ("Privacy", "/privacy.html"),
-                 ("Contact", "mailto:" + CONTACT), ("Kymata Labs", "https://www.kymatalabs.com"))),
+    ("Company", (("About", "/about/"), ("Editorial policy", "/editorial-policy/"), ("Corrections", "/corrections/"),
+                 ("Advertising", "/advertising/"), ("Terms", "/terms/"), ("Privacy", "/privacy.html"), ("Contact", "/contact/"))),
 )
 
 
