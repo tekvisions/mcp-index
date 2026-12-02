@@ -6,7 +6,7 @@ python launch_audit.py http://127.0.0.1:8811 --local      # local build (sitemap
 Exit 0 only when every check passes. Prints one line per failure and a summary.
 Stdlib only, so it runs anywhere the release runs.
 """
-import argparse, collections, time, html.parser, json, random, re, sys, urllib.error, urllib.request, xml.etree.ElementTree as ET
+import argparse, collections, concurrent.futures, time, html.parser, json, random, re, sys, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
 HOST = "https://getmcpindex.com"
 UA = "getmcpindex-launch-audit/1"
@@ -20,6 +20,27 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 OPEN = urllib.request.build_opener(NoRedirect)
+
+
+CACHE = {}
+
+
+def prefetch(urls, workers=16):
+    """Fetch many URLs in parallel into CACHE; get() then answers from it."""
+    def one(u):
+        try:
+            CACHE[u] = get(u)
+        except (urllib.error.URLError, OSError) as e:
+            CACHE[u] = e
+    with concurrent.futures.ThreadPoolExecutor(workers) as ex:
+        list(ex.map(one, [u for u in urls if u not in CACHE]))
+
+
+def cached(url):
+    r = CACHE.get(url) or get(url)
+    if isinstance(r, Exception):
+        raise r
+    return r
 
 
 def get(url, tries=4):
@@ -176,10 +197,11 @@ def main():
     pick = servers if a.sample == 0 else random.sample(servers, min(a.sample, len(servers)))
     titles, descs, seen_links = collections.Counter(), collections.Counter(), set()
     counts = collections.Counter()
+    prefetch([base + (urllib.parse.urlsplit(u).path or "/") for u in rest + pick])
     for u in rest + pick:
-        path = u[len(HOST):] or "/"
+        path = urllib.parse.urlsplit(u).path or "/"
         try:
-            s, h, body = get(base + path)
+            s, h, body = cached(base + path)
         except (urllib.error.URLError, OSError) as e:
             F(f"{path}: fetch failed ({e})"); continue
         k = kind(path); counts[k] += 1
@@ -225,11 +247,15 @@ def main():
         if n > 1: F(f"duplicate title x{n}: {t}")
     for d, n in descs.items():
         if n > 1: F(f"duplicate description x{n}: {d[:80]}")
-    checked = {u[len(HOST):] or "/" for u in rest + pick}
+    checked = {urllib.parse.urlsplit(u).path or "/" for u in rest + pick}
+    prefetch([base + l for l in seen_links - checked])
     for link in sorted(seen_links - checked):
         if link.endswith((".txt", ".xml", ".json", ".svg", ".png", ".html")) and link != "/privacy.html":
             continue
-        s, h, _ = get(base + link)
+        try:
+            s, h, _ = cached(base + link)
+        except (urllib.error.URLError, OSError) as e:
+            F(f"internal link {link}: fetch failed ({e})"); continue
         if s >= 400 or (300 <= s < 400 and link.startswith("/s/")):
             F(f"internal link {link} -> {s}")
 
