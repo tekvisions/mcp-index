@@ -672,6 +672,8 @@ def unique_titles(servers):
 INDEX_NPM = 100      # npm downloads in the latest week, credited to this server
 INDEX_STARS = 10     # GitHub stars, credited once per repository
 INDEX_DESCRIPTION = 40
+STRONG_NPM = 1000     # weekly downloads that waive the description floor
+STRONG_STARS = 100    # credited stars that waive it
 
 
 def _repo_key(server):
@@ -683,7 +685,8 @@ def _repo_key(server):
 def mark_index_tier(rows):
     """Decide which server pages search engines are offered: the high-value tier only.
 
-    A page qualifies with a real description, a repository that is not archived, and real use:
+    A page qualifies with a real description (or any description plus strong use: STRONG_NPM weekly
+    downloads or STRONG_STARS credited stars), a repository that is not archived, and real use:
     at least INDEX_NPM weekly npm downloads of its own, or a repository with INDEX_STARS stars.
     Stars belong to a repository, not to each server in it, so when several servers share one
     repository only the one with the most downloads (then the newest) earns them. Everything
@@ -697,8 +700,13 @@ def mark_index_tier(rows):
                 holder[k] = (rank, x["name"])
     for x in rows:
         g, k = x.get("github") or {}, _repo_key(x)
-        described = len(" ".join((x.get("description") or "").split())) >= INDEX_DESCRIPTION
-        used = (x.get("npm_weekly") or 0) >= INDEX_NPM or (k in holder and holder[k][1] == x["name"])
+        words = len(" ".join((x.get("description") or "").split()))
+        credited = k in holder and holder[k][1] == x["name"]
+        used = (x.get("npm_weekly") or 0) >= INDEX_NPM or credited
+        # Strong use outweighs a terse description ("Playwright Tools for MCP"): the page's value
+        # is then its own data (trend, signals, alternatives), not the publisher's sentence.
+        strong = (x.get("npm_weekly") or 0) >= STRONG_NPM or (credited and (g.get("stars") or 0) >= STRONG_STARS)
+        described = words >= INDEX_DESCRIPTION or (words > 0 and strong)
         x["index_tier"] = bool(described and used and not g.get("archived"))
     return sum(x["index_tier"] for x in rows)
 
@@ -748,7 +756,34 @@ def unique_descriptions(servers):
     return {s.get("name"): seo_description(s, True) if seen[base[s.get("name")]] > 1 else base[s.get("name")] for s in servers}
 
 
-def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None, descriptions=None):
+def _answer_summary(s, title, name, transport, version, setup=None):
+    """The answer-first sentence used as the page lede and the FAQ's first answer."""
+    setup = setup if setup is not None else client_setup(s)
+    kind_txt = {"Remote": "remote (hosted)", "Local": "local (stdio)"}.get(transport, "")
+    coord = next((v for v in (s.get("pkg_ids") or {}).values() if isinstance(v, str) and v), None)
+    upd = (s.get("updated_at") or "")[:10]
+    pkg_label = next((p.get("registryType") for p in (s.get("packages") or []) if isinstance(p, dict) and p.get("identifier") == coord), None)
+    if transport == "Remote" and coord:
+        summary = f"{display_name(title, name)} is an MCP server listed in the official MCP registry as {name}, available as a hosted (remote) endpoint and as the {pkg_label or 'published'} package {coord}."
+    else:
+        summary = f"{display_name(title, name)} is a {kind_txt + ' ' if kind_txt else ''}MCP server listed in the official MCP registry as {name}"
+        if coord:
+            summary += f", distributed as the {pkg_label or 'published'} package {coord}"
+        summary += "."
+    if version and version != "—" and upd:
+        summary += f" Version {version} was last updated in the registry on {upd}."
+    decl = (setup or {}).get("env") or (setup or {}).get("headers") or []
+    if decl:
+        secret = sum(1 for x in decl if x.get("isSecret"))
+        what = "environment variable" if (setup or {}).get("env") else "HTTP header"
+        summary += f" It declares {len(decl)} {what}{'s' if len(decl) != 1 else ''}" + (f", {secret} marked secret" if secret else "") + "."
+    gh = s.get("github") if isinstance(s.get("github"), dict) else None
+    if gh and isinstance(gh.get("stars"), int):
+        summary += f" Its GitHub repository has {gh['stars']:,} stars" + (f" and was last pushed on {gh['pushed_at']}" if gh.get("pushed_at") else "") + "."
+    return summary
+
+
+def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None, descriptions=None, pool=None, day=None):
     """Static-generate /s/<slug>/index.html for every server — the SEO surface.
     Reuses the hub's exact header/nav/footer/theme (style.css). Shared head/footer
     built once for speed; only the per-server body is templated in the loop.
@@ -764,6 +799,12 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
     for s in servers:
         by_cat.setdefault(s.get("category") or "Other", []).append(s)
     cat_total = {c: len(v) for c, v in by_cat.items()}
+    # alternatives come from every indexable server (current + extended), most used first
+    import server_value
+    day = day or data.get("generated_date") or ""
+    alt_pool = {}
+    for x in sorted((x for x in (pool if pool is not None else servers) if indexable(x)), key=lambda x: (server_value._usage(x), x.get("name") or ""), reverse=True):
+        alt_pool.setdefault(x.get("category") or "Other", []).append(x)
     final_titles = titles if titles is not None else unique_titles(servers)
     final_descs = descriptions if descriptions is not None else unique_descriptions(servers)
     title_counts = {}
@@ -841,7 +882,17 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
                 {"@type": "ListItem", "position": 3, "name": title, "item": canon},
             ],
         }
-        ld = json.dumps([crumbs, sw], separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+        value = indexable(s)
+        if value:
+            setup_v = client_setup(s)
+            alts = server_value.alternatives(s, alt_pool.get(cat, []))
+            qa = server_value.faq(s, display_name(title, name), _answer_summary(s, title, name, transport, version, setup_v), setup_v, alts)
+            value_html = server_value.trend_block(s, display_name(title, name)) + server_value.maintenance_block(s, day)
+            alts_html = server_value.alternatives_block(s, alts, cat_href)
+            faq_html = server_value.faq_block(qa)
+        else:
+            qa, value_html, alts_html, faq_html = [], "", "", ""
+        ld = json.dumps([crumbs, sw] + ([server_value.faq_ld(qa)] if qa else []), separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
         head_dyn = (
             f"<title>{e(page_title)}</title>\n"
@@ -976,27 +1027,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
 
         # ── answer-first summary + per-client setup (registry declarations only) ──
         setup = client_setup(s)
-        kind_txt = {"Remote": "remote (hosted)", "Local": "local (stdio)"}.get(transport, "")
-        coord = next((v for v in (s.get("pkg_ids") or {}).values() if isinstance(v, str) and v), None)
-        upd = (s.get("updated_at") or "")[:10]
-        pkg_label = next((p.get("registryType") for p in (s.get("packages") or []) if isinstance(p, dict) and p.get("identifier") == coord), None)
-        if transport == "Remote" and coord:
-            summary = f"{display_name(title, name)} is an MCP server listed in the official MCP registry as {name}, available as a hosted (remote) endpoint and as the {pkg_label or 'published'} package {coord}."
-        else:
-            summary = f"{display_name(title, name)} is a {kind_txt + ' ' if kind_txt else ''}MCP server listed in the official MCP registry as {name}"
-            if coord:
-                summary += f", distributed as the {pkg_label or 'published'} package {coord}"
-            summary += "."
-        if version and version != "—" and upd:
-            summary += f" Version {version} was last updated in the registry on {upd}."
+        summary = _answer_summary(s, title, name, transport, version, setup)
         decl = (setup or {}).get("env") or (setup or {}).get("headers") or []
-        if decl:
-            secret = sum(1 for x in decl if x.get("isSecret"))
-            what = "environment variable" if (setup or {}).get("env") else "HTTP header"
-            summary += f" It declares {len(decl)} {what}{'s' if len(decl) != 1 else ''}" + (f", {secret} marked secret" if secret else "") + "."
         gh = s.get("github") if isinstance(s.get("github"), dict) else None
-        if gh and isinstance(gh.get("stars"), int):
-            summary += f" Its GitHub repository has {gh['stars']:,} stars" + (f" and was last pushed on {gh['pushed_at']}" if gh.get("pushed_at") else "") + "."
         summary_html = f'<p class="d-lede" id="summary">{e(summary)}</p>'
         setup_block = ""
         if setup and setup.get("blocks"):
@@ -1136,9 +1169,11 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'{facts}'
             f'{install_block if setup_block else ""}'
             f'{recency_block}'
+            f'{value_html}'
             f'{about_block}'
+            f'{alts_html or peers_block}'
+            f'{faq_html}'
             f'{embed_block}'
-            f'{peers_block}'
             '<div class="d-meta">'
             f'<div>Published · <b>{e(_fmt_date(s.get("published_at")))}</b></div>'
             f'<div>Updated · <b>{e(_fmt_date(s.get("updated_at")))}</b></div>'

@@ -37,16 +37,28 @@ class GitHubBatch(unittest.TestCase):
 
 
 class Npm(unittest.TestCase):
-    def test_bulk_unscoped_and_single_scoped(self):
+    def daily(self, n, end="2026-12-01"):
+        import datetime
+        e = datetime.date.fromisoformat(end)
+        return [{"day": (e - datetime.timedelta(days=83 - i)).isoformat(), "downloads": n} for i in range(84)]
+
+    def test_bulk_unscoped_and_single_scoped_return_twelve_weeks(self):
         calls = []
         def get(url):
             calls.append(url)
             if '@' in url:
-                return {'downloads': 9076986, 'package': '@playwright/mcp'}
-            return {p: ({'downloads': 5, 'package': p} if p != 'gone' else None) for p in url.rsplit('/', 1)[1].split(',')}
-        out = signals.fetch_npm(['a', 'b', 'gone', '@playwright/mcp', 'bad name'], get, scoped_cap=10)
-        self.assertEqual(out, {'a': 5, 'b': 5, '@playwright/mcp': 9076986})
+                return {'downloads': self.daily(10), 'package': '@playwright/mcp'}
+            return {p: ({'downloads': self.daily(1), 'package': p} if p != 'gone' else None) for p in url.rsplit('/', 1)[1].split(',')}
+        out = signals.fetch_npm(['a', 'b', 'gone', '@playwright/mcp', 'bad name'], get, scoped_cap=10, end="2026-12-01")
+        self.assertEqual(sorted(out), ['@playwright/mcp', 'a', 'b'])
+        self.assertEqual(out['a'], {'weekly': 7, 'weeks': [7] * 12, 'through': '2026-12-01'})
+        self.assertEqual(out['@playwright/mcp']['weekly'], 70)
         self.assertEqual(len(calls), 2)
+        self.assertIn('/downloads/range/2026-09-09:2026-12-01/', calls[0])
+
+    def test_weeks_sum_daily_rows_and_missing_days_count_zero(self):
+        rows = self.daily(1)[7:]  # first week missing (package younger than 12 weeks)
+        self.assertEqual(signals.weeks_from_daily(rows, "2026-12-01"), [0] + [7] * 11)
 
 
 class Refresh(unittest.TestCase):
@@ -59,14 +71,16 @@ class Refresh(unittest.TestCase):
         def post(q):
             asked.append(q); return {'data': {'r0': {'stargazerCount': 9, 'forkCount': 2, 'pushedAt': '2026-11-30T00:00:00Z', 'isArchived': False, 'licenseInfo': None}}}
         def get(url):
-            return {'downloads': 3} if '@' in url else {'one': {'downloads': 4}}
+            day = lambda n: [{'day': '2026-11-30', 'downloads': n}]
+            return {'downloads': day(3)} if '@' in url else {'one': {'downloads': day(4)}}
         new = signals.refresh(rows, cache, post, get, now=NOW, github_cap=10, scoped_cap=10)
         self.assertEqual(len(asked), 1); self.assertIn('o', asked[0]); self.assertIn('"two"', asked[0]); self.assertNotIn('"one"', asked[0])
         self.assertEqual(new['github']['o/one']['stars'], 7)  # fresh cache kept
         self.assertEqual(new['github']['o/two']['stars'], 9)
         self.assertEqual(new['npm']['@s/two']['weekly'], 3)
         per = signals.per_server(rows, new)
-        self.assertEqual(per['x/two'], {'github': {'stars': 9, 'forks': 2, 'pushed_at': '2026-11-30', 'archived': False, 'license': None, 'fetched': '2026-12-01'}, 'npm_weekly': 3, 'npm_fetched': '2026-12-01'})
+        self.assertEqual(per['x/two'], {'github': {'stars': 9, 'forks': 2, 'pushed_at': '2026-11-30', 'archived': False, 'license': None, 'fetched': '2026-12-01'},
+                                        'npm_weekly': 3, 'npm_fetched': '2026-12-01', 'npm_weeks': [0] * 11 + [3], 'npm_through': '2026-11-30'})
         self.assertNotIn('x/three', per)
 
     def test_contested_package_goes_only_to_the_server_its_mcpname_names(self):
@@ -79,7 +93,7 @@ class Refresh(unittest.TestCase):
         def get(url):
             if url.startswith('https://registry.npmjs.org/'):
                 return manifests[url.split('/')[3]]
-            return {p: {'downloads': 100} for p in ('e2e', 'shared', 'solo')}
+            return {p: {'downloads': [{'day': '2026-11-30', 'downloads': 100}]} for p in ('e2e', 'shared', 'solo')}
         cache = signals.refresh(rows, {'github': {}, 'npm': {}}, lambda q: {}, get, now=NOW)
         per = signals.per_server(rows, cache)
         self.assertEqual(per['io.github.e2e-inc/e2e']['npm_weekly'], 100)
@@ -94,7 +108,7 @@ class Refresh(unittest.TestCase):
         gh = {'o/aaa': {'stars': 1, 'fetched': '2026-12-01'}, 'o/bbb': {'stars': 5, 'fetched': '2026-12-01'}, 'o/zzz': {'stars': 900, 'fetched': '2026-12-01'}}
         asked = []
         def get(url):
-            asked.append(url); return {'downloads': 7}
+            asked.append(url); return {'downloads': [{'day': '2026-11-30', 'downloads': 7}]}
         new = signals.refresh(rows, {'github': gh, 'npm': {}}, lambda q: {}, get, now=NOW, scoped_cap=1)
         self.assertEqual(list(new['npm']), ['@zzz/mcp'])
 

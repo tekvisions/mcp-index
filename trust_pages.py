@@ -5,7 +5,7 @@ changes in the same pull request. CORRECTIONS lists only real, dated fixes to pu
 """
 import html
 
-import build_data, hubs, shell
+import build_data, hubs, server_value, shell
 
 SITE = hubs.SITE
 TEAM = "Kymata Labs editorial team"
@@ -112,7 +112,8 @@ def build(data, recency_days, indexable_days, min_description):
              f"{build_data.INDEX_NPM} npm downloads in the latest week, or a source repository with at least "
              f"{build_data.INDEX_STARS} GitHub stars. Stars belong to a repository, so when several servers share one, only the "
              "server with the most downloads is credited. The page also needs a description of at least "
-             f"{build_data.INDEX_DESCRIPTION} characters and a repository that is not archived. Every other server page stays "
+             f"{build_data.INDEX_DESCRIPTION} characters (any description is enough when the server has {build_data.STRONG_NPM:,} weekly downloads "
+             f"or {build_data.STRONG_STARS} credited stars) and a repository that is not archived. Every other server page stays "
              "published and linked for people, but asks search engines not to index it.")),
          ("sources", "Where facts come from", _ul(
              "Names, descriptions, versions, transports, packages and endpoints: the publisher's registry record, unedited.",
@@ -120,6 +121,14 @@ def build(data, recency_days, indexable_days, min_description):
              "Weekly downloads: the npm downloads API. A package that several entries declare is credited only to the server named in the package's mcpName.",
              "Categories: inferred from the registry name and description by keyword rules applied in the build.",
              "Setup steps: written by the editorial team from each AI app's own documentation.")),
+         ("signals", "Maintenance signals on server pages", _ul(
+             "Registry entry updated: the date the publisher last updated the registry record. Marked as a concern after 120 days.",
+             "Last commit pushed: from the GitHub API, with the date it was read. Marked as a concern after 180 days without a push. An archived repository is always marked.",
+             "License: the license GitHub detects in the repository, or none.",
+             "Declared way to run: whether the registry entry declares a package (npm, PyPI, OCI and others) or a hosted endpoint.",
+             f"npm downloads over 12 weeks: the mean of the last four weeks against the first four. A change of {server_value.TREND_PCT}% or more is rising or falling; "
+             "anything smaller is steady; no downloads in the first four weeks is new.",
+             "These are published facts. getmcpindex does not run, test or audit servers, so the signals say nothing about whether a server works or is safe.")),
          ("ranking", "How rankings work", _p(
              "The home page ranking orders listed servers by npm downloads in the most recent week. Each npm package appears once. "
              "Servers without an npm package are not in that ranking. Nothing else changes the order.")),
