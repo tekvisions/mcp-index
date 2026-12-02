@@ -1,9 +1,10 @@
 """Submit changed MCP Index URLs to IndexNow after a verified promotion.
 
 Runs only as a best-effort step after publish_release.py promotes and verifies
-production. Reads the promoted package (not the legacy sitemap), submits the home
-page plus servers whose registry update falls within WINDOW_HOURS of the snapshot,
-and never fails the release. The key file is shipped as a static asset.
+production. Reads the promoted package's own sitemap, which lists only indexable pages,
+and submits the URLs whose lastmod falls within WINDOW_HOURS of the snapshot (noindex
+pages are never announced). --all submits the whole sitemap once, at launch. Never
+fails the release. The key file is shipped as a static asset.
 """
 import argparse, datetime, json, pathlib, sys, time, urllib.error, urllib.request
 
@@ -17,16 +18,29 @@ MAX_URLS = 10000
 HOLD = pathlib.Path(__file__).resolve().parent / "LAUNCH_HOLD"
 
 
-def changed_urls(data):
-    now = datetime.datetime.fromisoformat(data["generated_at"])
-    urls = [f"https://{HOST}/"]
-    for x in data.get("servers", []):
-        stamp = x.get("updated_at")
-        if not stamp or not isinstance(x.get("slug"), str):
+def sitemap_entries(static):
+    """(url, lastmod) for every <url> in the package's sitemap files (index or single)."""
+    import xml.etree.ElementTree as ET
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    out = []
+    for f in sorted(static.glob("sitemap*.xml")):
+        for u in ET.parse(f).iter(ns + "url"):
+            out.append((u.findtext(ns + "loc"), u.findtext(ns + "lastmod") or ""))
+    return out
+
+
+def changed_urls(entries, generated_at, everything=False):
+    day = datetime.datetime.fromisoformat(generated_at).date()
+    urls = []
+    for loc, mod in entries:
+        if not loc or not loc.startswith(f"https://{HOST}/"):
             continue
-        age = (now - datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))).total_seconds() / 3600
-        if 0 <= age <= WINDOW_HOURS:
-            urls.append(f"https://{HOST}/s/{x['slug']}")
+        try:
+            age = (day - datetime.date.fromisoformat(mod[:10])).days
+        except ValueError:
+            continue
+        if everything or 0 <= age * 24 <= WINDOW_HOURS:
+            urls.append(loc)
     return urls[:MAX_URLS]
 
 
@@ -51,12 +65,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--package", required=True)
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--all", action="store_true", help="submit every sitemap URL (launch)")
     a = p.parse_args()
     static = pathlib.Path(a.package) / ".vercel/output/static"
     data = json.loads((static / "data.json").read_text())
     if (static / f"{KEY}.txt").read_text().strip() != KEY:
         raise SystemExit("indexnow: key file missing from package")
-    urls = changed_urls(data)
+    urls = changed_urls(sitemap_entries(static), data["generated_at"], a.all)
     if HOLD.exists():
         print(f"indexnow: held ({len(urls)} urls) until LAUNCH_HOLD is removed")
         return
