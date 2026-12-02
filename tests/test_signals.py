@@ -89,6 +89,15 @@ class Refresh(unittest.TestCase):
         self.assertEqual(per['io.github.c/solo']['npm_weekly'], 100)  # uncontested: registry already verified it
         self.assertNotIn('owner', cache['npm']['solo'])
 
+    def test_scoped_cap_fetches_most_starred_first(self):
+        rows = [{'name': f'x/{n}', 'repository': f'https://github.com/o/{n}', 'pkg_ids': {'npm': f'@{n}/mcp'}} for n in ('aaa', 'bbb', 'zzz')]
+        gh = {'o/aaa': {'stars': 1, 'fetched': '2026-12-01'}, 'o/bbb': {'stars': 5, 'fetched': '2026-12-01'}, 'o/zzz': {'stars': 900, 'fetched': '2026-12-01'}}
+        asked = []
+        def get(url):
+            asked.append(url); return {'downloads': 7}
+        new = signals.refresh(rows, {'github': gh, 'npm': {}}, lambda q: {}, get, now=NOW, scoped_cap=1)
+        self.assertEqual(list(new['npm']), ['@zzz/mcp'])
+
     def test_main_never_raises_and_writes_valid_file(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d) / 'signals.json.gz'
