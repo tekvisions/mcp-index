@@ -15,6 +15,8 @@ class CatalogPages(unittest.TestCase):
         self.assertIn('<meta property="og:url" content="https://getmcpindex.com/catalog/2/">', page2)
         self.assertNotIn('"FAQPage"', page2)
         self.assertIn('"BreadcrumbList"', page2)
+        levels = [int(n) for n in re.findall(r"<h([1-6])\b", page2)]
+        self.assertTrue(all(b - a <= 1 for a, b in zip(levels, levels[1:])), levels)
         self.assertIn('"FAQPage"', home)
         self.assertIn('<meta property="og:url" content="https://getmcpindex.com/">', home)
 

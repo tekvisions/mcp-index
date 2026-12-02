@@ -130,8 +130,8 @@ canvas.terrain.on~.peak-pin{opacity:1}
 .colhead .sortable[aria-pressed=true] .arr::after{content:"▼"}
 .row{display:grid;grid-template-columns:1fr 150px 150px 110px;gap:22px;align-items:center;padding:18px 0;border-top:1px solid var(--line);transition:background-color .25s var(--ease)}
 .row:hover{background:var(--raise);color:inherit}
-.row:hover h3{color:var(--accent)}
-.nm h3{font-weight:700;font-size:21px;letter-spacing:-.025em;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.row:hover h3,.row:hover h2{color:var(--accent)}
+.nm h3,.nm h2{font-weight:700;font-size:21px;letter-spacing:-.025em;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .nm .new{font-family:var(--mono);font-size:11px;color:var(--on-accent);background:var(--accent);padding:1px 6px;font-weight:400}
 .nm .ns{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:4px;word-break:break-all}
 .nm p{color:var(--ink-soft);font-size:14.5px;margin-top:4px;max-width:70ch}
