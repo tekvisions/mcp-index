@@ -10,7 +10,7 @@
       b.setAttribute("aria-label", dark ? "Theme dark, switch to light" : "Theme light, switch to dark");
       var n = b.querySelector(".theme-name"); if (n) n.textContent = dark ? "dark" : "light";
     });
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", dark ? "#0F445C" : "#F4EEE6");
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", dark ? "#0B3548" : "#EFE8DE");
   }
   document.addEventListener("click", function (e) {
     if (!e.target.closest("[data-theme-toggle]")) return;

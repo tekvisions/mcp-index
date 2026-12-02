@@ -5,3 +5,4 @@ __pycache__/
 .release/
 .venv/
 .signals-cache.json.gz
+.review/

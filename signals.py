@@ -112,8 +112,31 @@ def refresh(rows, cache, post, get, now=None, github_cap=GITHUB_CAP, scoped_cap=
     pkgs = sorted({(x.get("pkg_ids") or {}).get("npm") for x in rows} - {None})
     due_pkgs = [p for p in pkgs if p not in npm or _stale(npm[p], today)]
     for p, weekly in fetch_npm(due_pkgs, get, scoped_cap).items():
-        npm[p] = {"weekly": weekly, "fetched": stamp}
+        npm[p] = dict(npm.get(p) or {}, weekly=weekly, fetched=stamp)
+    # Two servers claiming one package: the package's own mcpName (the field the
+    # registry verifies at publish) decides which one its downloads belong to.
+    for p in contested(rows):
+        if p in npm and ("owner" not in npm[p] or _stale(npm[p], today)):
+            npm[p]["owner"] = npm_owner(p, get)
     return {"github": gh, "npm": npm}
+
+
+def contested(rows):
+    claims = {}
+    for x in rows:
+        p = (x.get("pkg_ids") or {}).get("npm")
+        if p:
+            claims.setdefault(p, set()).add(x.get("name"))
+    return sorted(p for p, names in claims.items() if len(names) > 1)
+
+
+def npm_owner(package, get):
+    """mcpName from the package's latest manifest, or "" when it has none."""
+    try:
+        body = get("https://registry.npmjs.org/" + urllib.parse.quote(package, safe="@/") + "/latest") or {}
+    except Exception:
+        return None
+    return body.get("mcpName") if isinstance(body.get("mcpName"), str) else ""
 
 
 def per_server(rows, cache):
@@ -124,7 +147,9 @@ def per_server(rows, cache):
         if repo and repo in cache["github"]:
             entry["github"] = dict(cache["github"][repo])
         p = (x.get("pkg_ids") or {}).get("npm")
-        if p and p in cache["npm"]:
+        npm = cache["npm"].get(p) if p else None
+        # contested packages carry "owner"; unknown (None) or another name means no attribution
+        if npm and ("owner" not in npm or npm["owner"] == x.get("name")):
             entry["npm_weekly"] = cache["npm"][p]["weekly"]
             entry["npm_fetched"] = cache["npm"][p]["fetched"]
         if entry:

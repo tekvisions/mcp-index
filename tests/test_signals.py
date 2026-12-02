@@ -69,6 +69,26 @@ class Refresh(unittest.TestCase):
         self.assertEqual(per['x/two'], {'github': {'stars': 9, 'forks': 2, 'pushed_at': '2026-11-30', 'archived': False, 'license': None, 'fetched': '2026-12-01'}, 'npm_weekly': 3, 'npm_fetched': '2026-12-01'})
         self.assertNotIn('x/three', per)
 
+    def test_contested_package_goes_only_to_the_server_its_mcpname_names(self):
+        rows = [{'name': 'io.github.e2e-inc/e2e', 'pkg_ids': {'npm': 'e2e'}},
+                {'name': 'io.github.tester-army/e2e', 'pkg_ids': {'npm': 'e2e'}},
+                {'name': 'io.github.a/x', 'pkg_ids': {'npm': 'shared'}},
+                {'name': 'io.github.b/x', 'pkg_ids': {'npm': 'shared'}},
+                {'name': 'io.github.c/solo', 'pkg_ids': {'npm': 'solo'}}]
+        manifests = {'e2e': {'mcpName': 'io.github.e2e-inc/e2e'}, 'shared': {}}
+        def get(url):
+            if url.startswith('https://registry.npmjs.org/'):
+                return manifests[url.split('/')[3]]
+            return {p: {'downloads': 100} for p in ('e2e', 'shared', 'solo')}
+        cache = signals.refresh(rows, {'github': {}, 'npm': {}}, lambda q: {}, get, now=NOW)
+        per = signals.per_server(rows, cache)
+        self.assertEqual(per['io.github.e2e-inc/e2e']['npm_weekly'], 100)
+        self.assertNotIn('io.github.tester-army/e2e', per)
+        self.assertNotIn('io.github.a/x', per)  # no mcpName: nobody gets the shared count
+        self.assertNotIn('io.github.b/x', per)
+        self.assertEqual(per['io.github.c/solo']['npm_weekly'], 100)  # uncontested: registry already verified it
+        self.assertNotIn('owner', cache['npm']['solo'])
+
     def test_main_never_raises_and_writes_valid_file(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d) / 'signals.json.gz'

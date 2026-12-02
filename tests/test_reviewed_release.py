@@ -38,11 +38,28 @@ class ReviewedRelease(unittest.TestCase):
    manifest['state_files'][name]={'sha256':hashlib.sha256(body).hexdigest(),'bytes':len(body)};(self.out/'package-manifest.json').write_text(json.dumps(manifest))
    with self.assertRaisesRegex(ReleaseError,'identities differ|duplicates'):verify_package(self.out)
    p.write_bytes(original);manifest['state_files'][name]=old;(self.out/'package-manifest.json').write_text(json.dumps(manifest))
+ def test_ai_page_lists_only_files_the_package_ships(self):
+  import ai_page,re
+  self.build();static=self.out/'.vercel/output/static'
+  page=(static/'ai/index.html').read_text()
+  for path,_ in ai_page.files('2026-12-01'):
+   if '{' in path:continue
+   self.assertTrue((static/path.lstrip('/')).is_file(),path)
+   self.assertIn('>'+path+'<',page)
+  ai=json.loads((static/'.well-known/ai.json').read_text())
+  self.assertEqual({f['path'] for f in ai['files']},{p for p,_ in ai_page.files('x')})
+  robots=(static/'robots.txt').read_text()
+  self.assertNotIn('Disallow',robots);self.assertIn('Sitemap: https://getmcpindex.com/sitemap.xml',robots)
+  for bot in ('GPTBot','ClaudeBot','PerplexityBot','Google-Extended'):self.assertIn('User-agent: '+bot,robots)
+  self.assertTrue((static/'llms-full/index.txt').read_text().count('/llms-full/')>=1)
+  self.assertIn('getmcpindex.com',(static/'.well-known/security.txt').read_text())
+  routes=json.loads((self.out/'.vercel/output/config.json').read_text())['routes']
+  self.assertIn({'src':'/ai/?','dest':'/ai/index.html'},routes)
  def test_current_discovery_targets_match_canonicals_and_exclude_noindex(self):
   import re,zlib,xml.etree.ElementTree as ET
   self.build();root=self.out/'.vercel/output';static=root/'static'
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-  hub_urls={'https://getmcpindex.com/categories/','https://getmcpindex.com/servers/','https://getmcpindex.com/remote/','https://getmcpindex.com/stats/'}
+  hub_urls={'https://getmcpindex.com/categories/','https://getmcpindex.com/servers/','https://getmcpindex.com/remote/','https://getmcpindex.com/stats/','https://getmcpindex.com/ai/'}
   hub_urls|={u for u in urls if '/guides/' in u}
   self.assertEqual(set(urls),{'https://getmcpindex.com/','https://getmcpindex.com/s/original-current'}|hub_urls)
   for u in hub_urls:
