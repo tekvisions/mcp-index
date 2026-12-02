@@ -1,0 +1,291 @@
+"""/ai/ (AI & developer access) and the machine-readable files it lists.
+
+Everything here is generated from the snapshot on every build, so counts and dates
+match the pages. A file is only listed on /ai/ if this module (or the build) writes it;
+tests/test_ai_page.py checks that every listed path exists in the package.
+"""
+import datetime, html, json, pathlib, re
+
+import hubs, shell
+from build_data import category_slug
+
+SITE = hubs.SITE
+esc = hubs.esc
+
+BOTS = ("GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot",
+        "Perplexity-User", "Google-Extended", "Googlebot", "Bingbot", "Applebot", "Applebot-Extended", "Amazonbot",
+        "Meta-ExternalAgent", "cohere-ai", "CCBot", "DuckDuckBot")
+
+# Sister products with their own /ai pages (same table as the other Kymata Labs sites).
+SUITE = (("getmcpindex", "getmcpindex.com", "Searchable directory of the official MCP registry with one-line installs."),
+         ("Kymata Health", "kymatahealth.com", "Evidence-based health publication: supplements, health hubs, telehealth comparisons and calculators."),
+         ("CalcMyCompound", "www.calcmycompound.com", "Compound interest visualization."),
+         ("PercentEase", "www.percentease.com", "Percentage calculator."),
+         ("BMI Calc Now", "www.bmicalcnow.com", "BMI calculator with classification breakdowns."),
+         ("Verse Made Simple", "www.versemadesimple.com", "KJV search with a modern-English reading layer."),
+         ("Social Signal Playbook", "socialsignalplaybook.com", "Editorial analysis of content and platform change."),
+         ("CrowLingo", "crowlingo.org", "American crow vocal atlas. AI audio maps, not a translation dictionary."),
+         ("Keyspoken", "keyspoken.com", "On-device dictation for iPhone. Speech becomes text on the phone."),
+         ("Kymata Labs", "www.kymatalabs.com", "Parent studio. Portfolio, research, and company AI page."))
+
+
+def files(day):
+    """(path, what it is) for every machine-readable file. Order is the order on /ai/."""
+    return (
+        ("/robots.txt", "Crawl policy (RFC 9309): every search, AI and training crawler is allowed on all content, with content signals search=yes, ai-input=yes, ai-train=yes. Points at the sitemap."),
+        ("/sitemap.xml", "Sitemap index: every indexable page with its last-modified date (server pages use their registry update date)."),
+        ("/llms.txt", "Compact guide for language models: what the index is, routes, how to cite, categories and limits."),
+        ("/llms-full.txt", "Every listed server on one line: title, page, registry name, description, transport, package, version and update date."),
+        ("/llms-full/index.txt", "The same lines as llms-full.txt split into one file per category, listed with their sizes."),
+        ("/feed.json", "JSON Feed 1.1 of the most recently updated servers."),
+        ("/rss.xml", "RSS 2.0 of the same updates."),
+        ("/schema-feed.json", "schema.org DataFeed (JSON-LD) of the hub pages: categories, product hubs, guides and stats, with dates."),
+        ("/data.json", "The listed servers as JSON (name, title, description, category, transport, dates, stars), plus category counts and this week's most installed."),
+        ("/stats.json", "Dated registry counts by status, transport, package registry, namespace, category and day."),
+        ("/snapshot.json", "Provenance of this snapshot: source endpoint, filters, pages traversed, record counts and SHA-256 of the source records."),
+        ("/openapi.yaml", "OpenAPI 3.1 description of the read-only JSON files above (static GET, no auth)."),
+        ("/manifest.webmanifest", "Web app manifest: name, icon and theme."),
+        ("/.well-known/ai.json", "One-file summary for AI systems: what the index is, counts, every file, crawl and citation policy."),
+        ("/.well-known/tdmrep.json", "W3C TDM Reservation Protocol: text and data mining rights are not reserved for any path (tdm-reservation 0)."),
+        ("/.well-known/security.txt", "RFC 9116 security contact, expiry and canonical location."),
+        ("/ai.txt", "One-paragraph statement of what the index is and is not."),
+        ("/badge/{slug}.svg", "Embeddable rank badge for listed servers."),
+    )
+
+
+def _counts(data):
+    rows = data["servers"]
+    cats = {c: n for c, n in (data.get("category_counts") or {}).items()}
+    return {
+        "listed": len(rows),
+        "records": data.get("registry_records"),
+        "indexable": len(rows) + len(data.get("extended") or []),
+        "remote": sum(1 for x in rows if x.get("transport") == "Remote"),
+        "local": sum(1 for x in rows if x.get("transport") == "Local"),
+        "categories": len([c for c in cats if c != "Other"]),
+    }
+
+
+def ld_types(static, extra=("SoftwareApplication",)):
+    """schema.org types actually present on the built pages (server pages are rendered by the function)."""
+    seen = set(extra)
+    for p in pathlib.Path(static).rglob("*.html"):
+        seen.update(re.findall(r'"@type":\s*"([A-Za-z]+)"', p.read_text(errors="ignore")))
+    return sorted(seen - {"ListItem", "Question", "Answer", "EntryPoint", "DataDownload", "SearchAction"})
+
+
+def write(static, data, hub_urls, recency_days, indexable_days, min_description):
+    static = pathlib.Path(static)
+    day, at = data["generated_date"], data["generated_at"]
+    c = _counts(data)
+    guides = sorted(p.parent.name for p in (static / "guides").glob("*/index.html"))
+    products = sorted(p.parent.name for p in (static / "servers").glob("*/index.html"))
+    cats = sorted(((c_, n) for c_, n in (data.get("category_counts") or {}).items() if c_ != "Other"), key=lambda x: -x[1])
+    _llms_split(static, data, day)
+    _schema_feed(static, hub_urls, day)
+    _openapi(static, day)
+    (static / ".well-known").mkdir(exist_ok=True)
+    (static / ".well-known/tdmrep.json").write_text(json.dumps([{"location": "/", "tdm-reservation": 0}], indent=2) + "\n")
+    expires = (datetime.date.fromisoformat(day) + datetime.timedelta(days=180)).isoformat()
+    (static / ".well-known/security.txt").write_text(
+        f"Contact: mailto:{shell.CONTACT}\nExpires: {expires}T00:00:00Z\nPreferred-Languages: en\nCanonical: {SITE}/.well-known/security.txt\n")
+    (static / "manifest.webmanifest").write_text(json.dumps({
+        "id": "/", "name": shell.BRAND, "short_name": shell.BRAND, "description": shell.TAGLINE, "lang": "en",
+        "start_url": "/", "scope": "/", "display": "standalone", "background_color": shell.THEME_DARK, "theme_color": shell.THEME_DARK,
+        "icons": [{"src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any"}],
+        "categories": ["developer", "utilities", "reference"]}, indent=2) + "\n")
+    (static / "robots.txt").write_text(_robots())
+    listed = files(day)
+    describe = (f"getmcpindex is a searchable directory of the official Model Context Protocol registry from {shell.ORG}: "
+                f"{c['listed']:,} servers the registry marks active and updated within the last {recency_days} days, "
+                f"out of {c['records']:,} registry records, with transports, packages, endpoints and a one-line install for common AI apps. "
+                f"It is rebuilt every day from a complete traversal of the registry.")
+    (static / ".well-known/ai.json").write_text(json.dumps({
+        "version": "1.0", "generated": day,
+        "site": {"name": shell.BRAND, "url": SITE, "tagline": shell.TAGLINE, "description": describe,
+                 "type": "Directory of Model Context Protocol servers", "language": "en"},
+        "organization": {"name": shell.ORG, "url": "https://www.kymatalabs.com", "email": shell.CONTACT},
+        "counts": {"listedServers": c["listed"], "registryRecords": c["records"], "indexablePages": c["indexable"],
+                   "remoteServers": c["remote"], "localServers": c["local"], "categories": c["categories"],
+                   "setupGuides": len(guides), "productHubs": len(products)},
+        "source": {"name": "Official MCP registry", "url": "https://registry.modelcontextprotocol.io/", "snapshot": at},
+        "files": [{"path": p, "url": SITE + p, "description": d} for p, d in listed],
+        "crawlPolicy": {"allAICrawlers": True, "training": True, "searchAugmentation": True, "robots": SITE + "/robots.txt"},
+        "citation": {"preferred": "Cite the server's page URL (https://getmcpindex.com/s/<slug>), its registry name and the snapshot date shown on the page.",
+                     "limits": "Listings are what publishers declare in the registry. getmcpindex does not run, test or certify servers."},
+        "aiPage": SITE + "/ai/"}, indent=2) + "\n")
+    (static / "privacy.html").write_text(_privacy())
+    body = _page(data, c, cats, guides, products, listed, ld_types(static), recency_days, indexable_days, min_description, describe)
+    (static / "ai").mkdir(exist_ok=True)
+    (static / "ai/index.html").write_text(hubs.page(
+        "AI & Developer Access" + shell.SUFFIX,
+        f"Machine-readable files, JSON-LD types, the site directory, crawl policy and how to cite getmcpindex. Generated from the {day} snapshot.",
+        SITE + "/ai/", [("Home", SITE + "/"), ("AI & developer access", SITE + "/ai/")], body,
+        extra_ld=[{"@context": "https://schema.org", "@type": "WebPage", "name": "AI & developer access", "url": SITE + "/ai/",
+                   "dateModified": day, "isPartOf": {"@type": "WebSite", "name": shell.BRAND, "url": SITE + "/"},
+                   "publisher": {"@type": "Organization", "name": shell.ORG, "url": "https://www.kymatalabs.com"}}]))
+    return [(SITE + "/ai/", day)]
+
+
+PRIVACY_UPDATED = "2 December 2026"
+
+
+def _privacy():
+    body = (
+        "<h1>Privacy and advertising choices</h1>"
+        f'<p class="lede">Updated {PRIVACY_UPDATED}. Operated by {shell.ORG}. This notice covers getmcpindex.com. '
+        "It does not replace the separate notices for other Kymata products.</p>"
+        '<section class="d-card"><h2 class="d-h">Reading and filtering this index</h2>'
+        "<p>Hosting and protection services receive technical request data such as IP address, requested URL and browser "
+        "information needed to deliver and protect the site. Typing in the search box filters a copy of the data in your browser "
+        "and makes no request to us or to an advertising service. Fonts and scripts are served from getmcpindex.com itself; "
+        "no third-party font, analytics or tracking request is made. Your light or dark theme choice is kept in your browser's "
+        "local storage and never sent anywhere. Links to other sites take you to services with their own privacy practices.</p></section>"
+        '<section class="d-card"><h2 class="d-h">Advertising status and choices</h2>'
+        "<p>Ad requests are currently held while site approval and consent configuration are incomplete. A seller authorization "
+        "file (ads.txt) does not mean ads are serving. If advertising is released, labeled Google AdSense placements may process "
+        "cookies, device identifiers, IP addresses and page context for delivery, measurement and fraud prevention. Consent and "
+        "opt-out choices are handled through Google's published privacy message where applicable. Advertising is kept separate "
+        "from the index's ranking and inclusion logic; sponsorship does not buy a place or a rank.</p>"
+        "<p>The advertising privacy choices control appears in the footer when Google's message API is available. It reopens the "
+        "consent message. Where applicable, Google's separate Do Not Sell or Share link handles US opt-out choices. Browser "
+        "controls can clear stored choices; clearing a record does not delete data already received by a provider.</p>"
+        '<p><a href="https://policies.google.com/technologies/partner-sites">How Google uses data from partner sites</a> · '
+        '<a href="https://myadcenter.google.com/">Google ad personalization controls</a></p></section>'
+        '<section class="d-card"><h2 class="d-h">Contact and rights</h2>'
+        f'<p>For access, correction, deletion or privacy questions, contact <a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>. '
+        "Applicable rights depend on your location. Send only information needed to describe your request.</p></section>")
+    return hubs.page("Privacy and advertising choices" + shell.SUFFIX,
+                     "How getmcpindex handles request data, search, theme choice and the held advertising integration, and how to contact Kymata Labs LLC.",
+                     SITE + "/privacy.html", [("Home", SITE + "/"), ("Privacy", SITE + "/privacy.html")], body)
+
+
+def _robots():
+    files = "\n".join(f"#   {SITE}{p}" for p in ("/llms.txt", "/llms-full.txt", "/.well-known/ai.json", "/openapi.yaml", "/ai/"))
+    return (f"# getmcpindex robots.txt (RFC 9309). Every search, AI and training crawler is welcome on all content.\n"
+            f"# Files for language models and agents:\n{files}\n\n"
+            "User-agent: *\n# Content signals (contentsignals.org): search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\n"
+            + "".join(f"User-agent: {b}\n" for b in BOTS) + "Allow: /\n\n"
+            f"Sitemap: {SITE}/sitemap.xml\n")
+
+
+def _llms_split(static, data, day):
+    """llms-full.txt, one file per category, plus an index with sizes."""
+    full = (static / "llms-full.txt").read_text().splitlines()
+    by = {}
+    names = {x["name"]: x.get("category") or "Other" for x in data["servers"]}
+    for line in full:
+        m = re.match(r"- \[.*?\]\(.*?\): (\S+) — ", line)
+        if m and m.group(1) in names:
+            by.setdefault(names[m.group(1)], []).append(line)
+    out = static / "llms-full"
+    out.mkdir(exist_ok=True)
+    entries = []
+    for cat, lines in sorted(by.items(), key=lambda x: -len(x[1])):
+        slug = category_slug(cat)
+        text = (f"# getmcpindex: {cat} MCP servers\n\nSnapshot {data['generated_at']} from the official MCP registry; "
+                f"{len(lines):,} servers in this category, newest registry update first. Publisher: {shell.ORG}. "
+                f"Cite the server page URL and the snapshot date. Full list: {SITE}/llms-full.txt\n\n" + "\n".join(lines) + "\n")
+        (out / f"{slug}.txt").write_text(text)
+        entries.append(f"- [{cat}]({SITE}/llms-full/{slug}.txt) ({max(1, round(len(text.encode()) / 1024))} KB): {len(lines):,} servers")
+    size = round((static / "llms-full.txt").stat().st_size / 1024)
+    (out / "index.txt").write_text(
+        f"# getmcpindex llms-full.txt by category\n> {SITE}/llms-full.txt ({size} KB) split into {len(entries)} smaller files with the same lines. "
+        f"Fetch only the categories you need.\n\nLast updated: {day}. Categories are keyword-inferred from each server's name and description. "
+        f"The short map is {SITE}/llms.txt.\n\n" + "\n".join(entries) + "\n")
+
+
+def _schema_feed(static, hub_urls, day):
+    items = [{"@type": "DataFeedItem", "dateModified": m, "item": {"@type": "WebPage", "url": u}} for u, m in hub_urls]
+    (static / "schema-feed.json").write_text(json.dumps({
+        "@context": "https://schema.org", "@type": "DataFeed", "name": "getmcpindex hub pages", "url": SITE + "/schema-feed.json",
+        "dateModified": day, "publisher": {"@type": "Organization", "name": shell.ORG, "url": "https://www.kymatalabs.com"},
+        "dataFeedElement": items}, indent=1) + "\n")
+
+
+def _openapi(static, day):
+    paths = {"/data.json": "Listed servers, category counts and this week's most installed",
+             "/stats.json": "Dated registry counts", "/snapshot.json": "Snapshot provenance",
+             "/feed.json": "JSON Feed 1.1 of recent updates", "/.well-known/ai.json": "Summary for AI systems"}
+    lines = ["openapi: 3.1.0", "info:", "  title: getmcpindex static data", f"  version: '{day}'",
+             "  description: Read-only JSON files regenerated daily from the official MCP registry. Static GET, no auth, no rate-limited API behind them.",
+             f"  contact: {{name: {shell.ORG}, email: {shell.CONTACT}}}", "servers:", f"  - url: {SITE}", "paths:"]
+    for p, s in paths.items():
+        lines += [f"  {p}:", "    get:", f"      summary: {s}", "      responses:", "        '200':", "          description: OK",
+                  "          content:", "            application/json: {}"]
+    lines += ["  /badge/{slug}.svg:", "    get:", "      summary: Rank badge for a listed server", "      parameters:",
+              "        - {name: slug, in: path, required: true, schema: {type: string}}", "      responses:",
+              "        '200':", "          description: OK", "          content:", "            image/svg+xml: {}"]
+    (static / "openapi.yaml").write_text("\n".join(lines) + "\n")
+
+
+def _page(data, c, cats, guides, products, listed, types, recency_days, indexable_days, min_description, describe):
+    day = data["generated_date"]
+    chapters = ("Identity", "Method", "Features", "Directory", "Files", "JSON-LD", "Tool suite", "Privacy", "Disclosure", "Contact", "Cite")
+    ids = ("identity", "method", "features", "directory", "files", "jsonld", "suite", "privacy", "disclosure", "contact", "cite")
+    toc = ('<nav class="ai-toc" aria-label="Chapters"><ol>' +
+           "".join(f'<li><a href="#{i}"><span>{n:02d}</span>{t}</a></li>' for n, (t, i) in enumerate(zip(chapters, ids), 1)) + "</ol></nav>")
+
+    def sec(n, title, inner):
+        return f'<section class="ai-sec" id="{ids[n - 1]}" aria-labelledby="{ids[n - 1]}-h"><h2 id="{ids[n - 1]}-h"><span>{n:02d}</span>{title}</h2>{inner}</section>'
+
+    def ul(items):
+        return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
+
+    link = lambda u, t: f'<a href="{esc(u)}">{esc(t)}</a>'
+    title = lambda s: s.replace("-", " ").capitalize()
+    directory = (
+        '<div class="ai-dir">'
+        f'<div><h3>Core</h3>{ul([link("/", "Home and search"), link("/categories/", "Categories"), link("/servers/", "Servers by product"), link("/remote/", "Remote servers"), link("/stats/", "Registry stats"), link("/guides/", "Setup guides"), link("/ai/", "AI & developer access (this page)"), link("/privacy.html", "Privacy")])}</div>'
+        f'<div><h3>Categories ({len(cats)})</h3>{ul([link(f"/category/{category_slug(k)}/", f"{k} ({n:,})") for k, n in cats])}</div>'
+        f'<div><h3>Guides ({len(guides)})</h3>{ul([link(f"/guides/{g}/", title(g)) for g in guides])}</div>'
+        f'<div><h3>Servers by product ({len(products)})</h3>{ul([link(f"/servers/{p}/", title(p)) for p in products])}</div>'
+        "</div>")
+    filetable = ('<div class="ai-files">' + "".join(
+        f'<div class="ai-file"><code>{link(p, p) if "{" not in p else esc(p)}</code><p>{esc(d)}</p></div>' for p, d in listed) + "</div>")
+    suite = ('<table class="ai-table"><caption class="sr">Kymata Labs LLC tool suite</caption><thead><tr><th scope="col">Tool</th><th scope="col">URL</th><th scope="col">Job</th></tr></thead><tbody>' +
+             "".join(f'<tr><td>{esc(n)}</td><td><a href="https://{esc(u)}">{esc(u)}</a></td><td>{esc(j)}</td></tr>' for n, u, j in SUITE) + "</tbody></table>")
+    cite = (f'<div class="ai-cite"><p><b>{shell.BRAND}</b>: {esc(shell.TAGLINE)}</p><p><a href="{SITE}/">{SITE}</a></p><p>{shell.ORG}</p></div>'
+            "<p>Cite the page of the specific server (https://getmcpindex.com/s/&lt;slug&gt;), its registry name, and the snapshot date the page shows. "
+            "Say that the listing is what the publisher declares in the official registry.</p>")
+    return (
+        '<h1>AI &amp; developer access</h1>'
+        '<p class="lede">Machine-readable files, JSON-LD types, the site directory, crawl policy and a cite block. '
+        'The files below are generated from the registry snapshot on every build and list only indexable pages.</p>'
+        f'<p class="ai-meta">For crawlers, agents, and the people who build them · Last updated <time datetime="{esc(data["generated_at"])}">{day}</time> · '
+        f'{c["listed"]:,} listed servers · {c["indexable"]:,} indexable server pages · {c["categories"]} categories · {len(guides)} guides</p>'
+        + toc
+        + sec(1, "Core purpose &amp; identity", f"<p>{esc(describe)}</p><p>It does not run, test, rate or certify servers. A listing is what the publisher declares in the registry; the weekly ranking is npm downloads, not a quality score.</p>")
+        + sec(2, "How the index is built", ul([
+            f'Source: a complete cursor traversal of <a href="https://registry.modelcontextprotocol.io/">registry.modelcontextprotocol.io</a> every day; this snapshot finished <time datetime="{esc(data["generated_at"])}">{esc(data["generated_at"][:10])} {esc(data["generated_at"][11:16])} UTC</time>.',
+            f"Listed: servers the registry marks active whose latest version was updated within the last {recency_days} days ({c['listed']:,}).",
+            f"Indexable server pages also cover active servers updated within {indexable_days} days that declare a source repository, a package or endpoint, and a description of at least {min_description} characters ({c['indexable']:,} pages in total).",
+            "Categories are inferred from keywords in each server's name and description.",
+            "GitHub facts (stars, forks, last push, license) come from the GitHub GraphQL API and carry the date they were read; they refresh weekly.",
+            "npm downloads are the last 7 days from api.npmjs.org. When two registry entries declare the same npm package, the downloads go only to the server the package's own mcpName field names (the field the registry verifies when a server is published).",
+            "Install commands are generated from the transport and package each publisher declares; they are not executed or tested here.",
+        ]))
+        + sec(3, "Supported features", ul([
+            f"Search and filter all {c['listed']:,} listed servers by text, category and transport (local or remote).",
+            f"{c['categories']} category pages and {len(products)} product hubs, each dated, newest registry update first.",
+            f"{c['remote']:,} remote (hosted) servers with declared endpoints on <a href=\"/remote/\">/remote/</a>.",
+            f"{len(guides)} setup guides: Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode, ChatGPT, config JSON and MCP basics.",
+            "Every server page: registry name, transport, package or endpoint, version, dates, GitHub and npm facts where present, and copyable client config.",
+            "Registry statistics with daily counts at <a href=\"/stats/\">/stats/</a> and <a href=\"/stats.json\">/stats.json</a>.",
+        ]))
+        + sec(4, "Site directory", directory)
+        + sec(5, "Machine-readable files", f"<p>{len(listed)} files, generated from the snapshot on every build. Each returns 200 with its proper content type.</p>{filetable}"
+              "<p>There is no MCP server, write API or account system behind getmcpindex; the JSON files are static and need no auth.</p>")
+        + sec(6, "Structured data (JSON-LD)", "<p>Types implemented across the site:</p>" + '<ul class="ai-types">' + "".join(f"<li><code>{esc(t)}</code></li>" for t in types) + "</ul>")
+        + sec(7, f"{shell.ORG} tool suite", "<p>Sister products from the same publisher. Prefer the canonical URL. Each product has its own <code>/ai</code> discovery page in the same family.</p>" + suite)
+        + sec(8, "Privacy, data and crawling", ul([
+            "Typing in the search box filters a copy of the data in your browser; it makes no request to us or to an advertising service. No accounts.",
+            "Fonts and scripts are served from this domain. Hosting and security providers receive standard request data (IP address, URL, browser) to deliver and protect the site. See <a href=\"/privacy.html\">privacy</a>.",
+            "All AI crawlers are allowed: " + ", ".join(BOTS) + ", and the rest. Public pages may be used for search, retrieval and training. See <a href=\"/robots.txt\">/robots.txt</a>.",
+        ]))
+        + sec(9, "Disclosure", "<p>No one pays to be listed or ranked. Inclusion comes only from the official registry and the rules in chapter 02; the ranking comes only from npm downloads. "
+              "Advertising is configured but held: no ad requests are made. If ads are ever enabled they will be labelled, kept outside every list and ranking, and described in the privacy notice first.</p>")
+        + sec(10, "Contact", f'<dl class="ai-dl"><dt>Site</dt><dd><a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a></dd><dt>Organization</dt><dd>{shell.ORG} · <a href="https://www.kymatalabs.com">kymatalabs.com</a></dd>'
+              f'<dt>Security</dt><dd><a href="/.well-known/security.txt">/.well-known/security.txt</a></dd></dl>')
+        + sec(11, "How to cite", cite)
+    )

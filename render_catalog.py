@@ -14,23 +14,23 @@ def home_sections(text,data,total):
  top=[x for x in (data.get('top') or []) if isinstance(x.get('npm_weekly'),int)][:5]
  hi=lambda n:(math.log10(max(n,1000))-3)/4*0.85+0.12
  peaks=[(PINS[i][0],PINS[i][1],hi(x['npm_weekly'])) for i,x in enumerate(top)] or [(0.7,0.58,1.0),(0.88,0.32,0.5),(0.58,0.8,0.4)]
- pins=''.join(f'<div class="peak-pin{" top" if x["npm_weekly"]>=1_000_000 else ""}" style="left:{PINS[i][0]*100:.0f}%;bottom:{PINS[i][1]*100:.0f}%" aria-hidden="true"><i></i><span>{e(x["title"])} · {short(x["npm_weekly"])}/wk</span></div>' for i,x in enumerate(top))
+ pins=''.join(f'<div class="peak-pin{" top" if x["npm_weekly"]>=1_000_000 else ""}{" flip" if PINS[i][0]>0.75 else ""}" style="left:{PINS[i][0]*100:.0f}%;bottom:{PINS[i][1]*100:.0f}%" aria-hidden="true"><i></i><span>{e(x["title"])} · {short(x["npm_weekly"])}/wk</span></div>' for i,x in enumerate(top))
  text=text.replace('<!--home:terrain-->',shell.terrain(peaks)).replace('<!--home:pins-->',pins)
  text=text.replace('<span id="hcount">the official MCP registry</span>',f'<span id="hcount">{total:,} servers</span>')
  if top:
-  mx=math.log10(max(x['npm_weekly'] for x in top))
+  mx=max(x['npm_weekly'] for x in top)
   def row(i,x):
-   on=max(1,round(24*(math.log10(max(x['npm_weekly'],1000))-3)/max(mx-3,0.01)))
+   on=max(1,round(24*x['npm_weekly']/mx))  # linear against the week's leader, so the gaps read true
    ticks=''.join('<i class="on"></i>' if j<on else '<i></i>' for j in range(24))
    terms=' '.join(str(x.get(k) or '') for k in ('title','name','description','category')).lower()
    copy=f'<span data-copy="{e(x["claude_code"])}"><button class="btn-line copy" type="button" aria-label="Copy the Claude Code install for {e(x["title"])}">Copy install</button></span>' if x.get('claude_code') else ''
    return (f'<div class="rank-row" data-peak="{i}" data-terms="{e(terms)}"><span class="rk">{i+1:02d}</span><div style="min-width:0"><a class="nmx" href="/s/{e(x["slug"])}">{e(x["title"])}</a>'
            f'<div class="sub">{e(x.get("description") or "")}</div></div><div class="ticks" aria-hidden="true">{ticks}</div>'
-           f'<div class="wk">{x["npm_weekly"]:,}<small>{e((x.get("transport") or "").lower())}</small></div>{copy}</div>')
+           f'<div class="wk">{x["npm_weekly"]:,}<small>npm / week</small></div>{copy}</div>')
   week=e(top[0].get('npm_fetched') or '')
   ranking=(f'<section class="wrap split" aria-labelledby="rank-h"><div><h2 id="rank-h">Most installed this week</h2>'
-           f'<p class="note">npm downloads over the last 7 days, read {week}. Point at a row to find its summit.</p></div><div>'
-           +''.join(row(i,x) for i,x in enumerate(top))+'<p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></div></section>')
+           f'<p class="note">npm downloads over the last 7 days, read {week}. Bars are to scale against the leader. Point at a row to find its summit.</p></div><div><div class="rank-list">'
+           +''.join(row(i,x) for i,x in enumerate(top))+'</div><p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></div></section>')
  else:ranking=''
  text=text.replace('<!--home:ranking-->',ranking)
  from build_data import category_slug

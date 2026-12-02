@@ -8,7 +8,7 @@ import argparse, collections, datetime, gzip, hashlib, html, json, pathlib, re, 
 import build_data as legacy
 import registry_collect
 from render_catalog import render
-import hubs
+import hubs, ai_page
 import guides
 
 ROOT=pathlib.Path(__file__).resolve().parent
@@ -31,7 +31,7 @@ MIN_DESCRIPTION=40
 MAX_PACKAGE_BYTES=220_000_000
 MAX_FUNCTION_BYTES=160_000_000
 MAX_FILES=1600
-ASSETS=('style.css','app.js','site.js','terrain.js','fonts/schibsted-grotesk-latin.woff2','fonts/fragment-mono-latin.woff2','advertising.js','favicon.svg','privacy.html','ads.txt','robots.txt','og.png','og-20261030.png','061be3a140873a0279322a63c48f10ef.txt')
+ASSETS=('style.css','app.js','site.js','terrain.js','fonts/schibsted-grotesk-latin.woff2','fonts/fragment-mono-latin.woff2','advertising.js','favicon.svg','ads.txt','og.png','og-20261030.png','061be3a140873a0279322a63c48f10ef.txt')
 class ReleaseError(ValueError): pass
 def sha(b):return hashlib.sha256(b).hexdigest()
 def encoded(x):return json.dumps(x,ensure_ascii=False,separators=(',',':')).encode()
@@ -216,7 +216,12 @@ def attach_signals(rows,body):
 def top_installed(rows,n=5):
  """The home page ranking: listed servers with the most npm downloads last week, with their Claude Code install line."""
  out=[]
- for x in sorted((r for r in rows if isinstance(r.get('npm_weekly'),int)),key=lambda r:-r['npm_weekly'])[:n]:
+ seen=set()
+ for x in sorted((r for r in rows if isinstance(r.get('npm_weekly'),int)),key=lambda r:-r['npm_weekly']):
+  pkg=(x.get('pkg_ids') or {}).get('npm') or x['name']
+  if pkg in seen:continue  # one package, one row: never count the same downloads twice
+  seen.add(pkg)
+  if len(out)==n:break
   setup=legacy.client_setup(x) or {}
   cmd=next((c for label,c in setup.get('blocks') or [] if label=='Claude Code'),None)
   out.append({'slug':x['slug'],'name':x['name'],'title':legacy.display_name(x.get('title'),x['name']),'description':(x.get('description') or '')[:140],'category':x.get('category'),'transport':x.get('transport'),'npm_weekly':x['npm_weekly'],'npm_fetched':x.get('npm_fetched'),'claude_code':cmd})
@@ -286,6 +291,8 @@ def build(capture,out,root=ROOT,signals=None):
  presentation=render(static,updated_template((root/'index.source.html').read_text()))
  missing=hubs.not_found();(static/'404.html').write_text(missing);(func/'404.html').write_text(missing)
  hub_urls=hubs.write(static,data)+hubs.write_topics(static,data)+hubs.write_stats(static,data)+guides.write(static,data)
+ write_llms(static,data)
+ hub_urls+=ai_page.write(static,data,hub_urls,RECENCY_DAYS,INDEXABLE_DAYS,MIN_DESCRIPTION)
  # Preserve previously published badge paths without misrepresenting old ranks as current.
  for p in (root/'badge').glob('*.svg'):
   clean_slug(p.stem)
@@ -299,12 +306,11 @@ def build(capture,out,root=ROOT,signals=None):
   name='sitemap.xml' if len(chunks)==1 else f'sitemap-{i}.xml';sitemap_names.append(name)
   (static/name).write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+html.escape(u)+'</loc><lastmod>'+html.escape(m)+'</lastmod></url>' for u,m in chunk)+'</urlset>')
  if len(chunks)>1:(static/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<sitemap><loc>'+SITE+'/'+n+'</loc><lastmod>'+day+'</lastmod></sitemap>' for n in sitemap_names)+'</sitemapindex>')
- write_llms(static,data)
  (static/'ai.txt').write_text('getmcpindex is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')
  snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['source repository URL','declared package or remote','description of at least '+str(MIN_DESCRIPTION)+' characters']},'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)
  security=json.loads((root/'vercel.json').read_text())['headers'][0]['headers']
- config={'version':3,'routes':[{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'src':'/servers/([a-z0-9-]+)/?','dest':'/servers/$1/index.html'},{'src':'/servers/?','dest':'/servers/index.html'},{'src':'/remote/?','dest':'/remote/index.html'},{'src':'/stats/?','dest':'/stats/index.html'},{'src':'/guides/([a-z0-9-]+)/?','dest':'/guides/$1/index.html'},{'src':'/guides/?','dest':'/guides/index.html'},{'handle':'filesystem'},{'handle':'error'},{'status':404,'src':'/(.*)','dest':'/404.html'}]}
+ config={'version':3,'routes':[{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'src':'/servers/([a-z0-9-]+)/?','dest':'/servers/$1/index.html'},{'src':'/servers/?','dest':'/servers/index.html'},{'src':'/remote/?','dest':'/remote/index.html'},{'src':'/stats/?','dest':'/stats/index.html'},{'src':'/guides/([a-z0-9-]+)/?','dest':'/guides/$1/index.html'},{'src':'/guides/?','dest':'/guides/index.html'},{'src':'/ai/?','dest':'/ai/index.html'},{'src':'/openapi.yaml','headers':{'Content-Type':'application/yaml; charset=utf-8'},'continue':True},{'src':'/manifest.webmanifest','headers':{'Content-Type':'application/manifest+json'},'continue':True},{'src':'/.well-known/security.txt','headers':{'Content-Type':'text/plain; charset=utf-8'},'continue':True},{'handle':'filesystem'},{'handle':'error'},{'status':404,'src':'/(.*)','dest':'/404.html'}]}
  writejson(output/'config.json',config)
  writejson(out/'previous-route-slugs.json',sorted(original));writejson(out/'route-history.json',history)
  state=dict(data);state.pop('extended',None);state['servers']=[{k:v for k,v in x.items() if k in ('name','rank','rank_history','first_seen','last_seen','slug')} for x in data['servers']]
