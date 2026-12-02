@@ -109,6 +109,8 @@ def render(root,template):
    text=re.sub(r'<script type="application/ld\+json">\s*\{"@context": "https://schema.org", "@type": "FAQPage".*?</script>\n?','',text,count=1,flags=re.S)
    crumbs=json.dumps({'@context':'https://schema.org','@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':1,'name':'Home','item':SITE+'/'},{'@type':'ListItem','position':2,'name':f'Page {page}','item':url}]},separators=(',',':'))
    text=text.replace('</head>','<script type="application/ld+json">'+crumbs+'</script>\n</head>',1)
+   # rows sit directly under this page's H1, so their titles are H2 (no skipped level)
+   text=re.sub(r'<div class="nm"><h3>(.*?)</h3>',r'<div class="nm"><h2>\1</h2>',text)
    text=text.replace('<h2 id="catalog-heading" class="catalog-heading">Every listed server</h2>',f'<h1 id="catalog-heading" class="catalog-heading">MCP server list, page {page} of {pages}</h1>',1)
    text=re.sub(r'<script[^>]+src="app.js[^\"]*"[^>]*></script>','',text)
    a=text.index('  <div class="controls">');b=text.index('  <div class="colhead"',a)
