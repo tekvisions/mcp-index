@@ -6,7 +6,8 @@ depends on GitHub or npm being up. Results are cached for CACHE_DAYS and refresh
 within daily caps. Every value carries the date it was fetched.
 
 GitHub: GraphQL, 100 repositories per request, using the workflow's GITHUB_TOKEN.
-npm:    api.npmjs.org last-week downloads (bulk for unscoped names, single for scoped).
+npm:    api.npmjs.org daily download ranges summed into 12 complete weeks (bulk for unscoped names,
+        single for scoped); the latest week is the weekly figure.
 """
 import argparse, concurrent.futures, datetime, gzip, json, os, pathlib, re, sys, urllib.parse, urllib.request
 
@@ -63,33 +64,49 @@ def fetch_github(repos, post):
     return out
 
 
-def fetch_npm(packages, get, scoped_cap=SCOPED_CAP):
+WEEKS = 12
+
+
+def weeks_from_daily(rows, end):
+    """WEEKS weekly totals ending on `end` (oldest first) from npm's daily rows; absent days count 0."""
+    e = datetime.date.fromisoformat(end)
+    by_day = {r.get("day"): r.get("downloads") for r in rows or [] if isinstance(r, dict) and isinstance(r.get("downloads"), int)}
+    days = [(e - datetime.timedelta(days=WEEKS * 7 - 1 - i)).isoformat() for i in range(WEEKS * 7)]
+    return [sum(by_day.get(d, 0) for d in days[w * 7:(w + 1) * 7]) for w in range(WEEKS)]
+
+
+def fetch_npm(packages, get, scoped_cap=SCOPED_CAP, end=None):
+    """{package: {"weekly", "weeks", "through"}} from npm's daily download ranges: WEEKS complete weeks
+    ending yesterday (UTC). One request covers 128 unscoped names; scoped names cost one each."""
+    end = end or (datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1)).isoformat()
+    start = (datetime.date.fromisoformat(end) - datetime.timedelta(days=WEEKS * 7 - 1)).isoformat()
+    base = f"https://api.npmjs.org/downloads/range/{start}:{end}/"
     out = {}
+    def keep(p, row):
+        if isinstance(row, dict) and isinstance(row.get("downloads"), list):
+            weeks = weeks_from_daily(row["downloads"], end)
+            out[p] = {"weekly": weeks[-1], "weeks": weeks, "through": end}
     pkgs = [p for p in dict.fromkeys(packages) if isinstance(p, str) and _NPM.fullmatch(p)]
     plain = [p for p in pkgs if not p.startswith("@")]
     scoped = [p for p in pkgs if p.startswith("@")][:scoped_cap]
-    for start in range(0, len(plain), NPM_BULK):
-        batch = plain[start:start + NPM_BULK]
+    for i in range(0, len(plain), NPM_BULK):
+        batch = plain[i:i + NPM_BULK]
         try:
-            body = get("https://api.npmjs.org/downloads/point/last-week/" + ",".join(batch)) or {}
+            body = get(base + ",".join(batch)) or {}
         except Exception:
             continue
         if len(batch) == 1 and "downloads" in body:
             body = {batch[0]: body}
         for p in batch:
-            row = body.get(p)
-            if isinstance(row, dict) and isinstance(row.get("downloads"), int):
-                out[p] = row["downloads"]
+            keep(p, body.get(p))
     def one(p):
         try:
-            row = get("https://api.npmjs.org/downloads/point/last-week/" + urllib.parse.quote(p, safe="@/")) or {}
+            return p, get(base + urllib.parse.quote(p, safe="@/")) or {}
         except Exception:
             return p, None
-        return p, row.get("downloads") if isinstance(row.get("downloads"), int) else None
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
-        for p, n in ex.map(one, scoped):
-            if n is not None:
-                out[p] = n
+        for p, row in ex.map(one, scoped):
+            keep(p, row)
     return out
 
 
@@ -119,9 +136,10 @@ def refresh(rows, cache, post, get, now=None, github_cap=GITHUB_CAP, scoped_cap=
         s = (gh.get(github_repo(x.get("repository")) or "") or {}).get("stars") or 0
         if p:
             stars[p] = max(stars.get(p, 0), s)
-    due_pkgs = sorted((p for p in pkgs if p not in npm or _stale(npm[p], today)), key=lambda p: (-stars.get(p, 0), p))
-    for p, weekly in fetch_npm(due_pkgs, get, scoped_cap).items():
-        npm[p] = dict(npm.get(p) or {}, weekly=weekly, fetched=stamp)
+    due_pkgs = sorted((p for p in pkgs if p not in npm or _stale(npm[p], today) or "weeks" not in npm[p]), key=lambda p: (-stars.get(p, 0), p))
+    end = (today - datetime.timedelta(days=1)).isoformat()
+    for p, got in fetch_npm(due_pkgs, get, scoped_cap, end).items():
+        npm[p] = dict(npm.get(p) or {}, **got, fetched=stamp)
     # Two servers claiming one package: the package's own mcpName (the field the
     # registry verifies at publish) decides which one its downloads belong to.
     for p in contested(rows):
@@ -161,6 +179,9 @@ def per_server(rows, cache):
         if npm and ("owner" not in npm or npm["owner"] == x.get("name")):
             entry["npm_weekly"] = cache["npm"][p]["weekly"]
             entry["npm_fetched"] = cache["npm"][p]["fetched"]
+            if isinstance(cache["npm"][p].get("weeks"), list):
+                entry["npm_weeks"] = cache["npm"][p]["weeks"]
+                entry["npm_through"] = cache["npm"][p].get("through")
         if entry:
             out[x["name"]] = entry
     return out
@@ -204,7 +225,7 @@ def run(rows, cache_path, out_path, post, get, now=None):
     per = per_server(rows, cache)
     pathlib.Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
     pathlib.Path(cache_path).write_bytes(gzip.compress(json.dumps(cache, separators=(",", ":")).encode(), mtime=0))
-    body = {"schema_version": 1, "generated_at": now.isoformat(timespec="seconds"), "sources": {"github": "api.github.com/graphql", "npm": "api.npmjs.org last-week downloads"}, "servers": per}
+    body = {"schema_version": 1, "generated_at": now.isoformat(timespec="seconds"), "sources": {"github": "api.github.com/graphql", "npm": "api.npmjs.org daily download ranges, 12 complete weeks"}, "servers": per}
     pathlib.Path(out_path).write_bytes(gzip.compress(json.dumps(body, separators=(",", ":")).encode(), mtime=0))
     print(f"signals: {sum(1 for v in per.values() if 'github' in v)} with GitHub facts, {sum(1 for v in per.values() if 'npm_weekly' in v)} with npm downloads", file=sys.stderr)
     return 0

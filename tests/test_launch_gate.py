@@ -69,9 +69,12 @@ class IndexTiers(unittest.TestCase):
                 row("few-stars", repo="https://github.com/a/few", github={"stars": 9}),
                 row("archived", repo="https://github.com/a/old", github={"stars": 900, "archived": True}),
                 row("short", repo="https://github.com/a/short", github={"stars": 900}, description="Short"),
-                row("bare", repo=None)]
-        self.assertEqual(build_data.mark_index_tier(rows), 2)
-        self.assertEqual([x["name"] for x in rows if build_data.indexable(x)], ["npm-only", "mono-a"])
+                row("bare", repo=None),
+                row("terse-popular", repo="https://github.com/a/pw", github={"stars": 40000}, npm_weekly=9_000_000, description="Playwright Tools for MCP"),
+                row("terse-quiet", repo="https://github.com/a/tq", github={"stars": 20}, description="Tools for MCP")]
+        self.assertEqual(build_data.mark_index_tier(rows), 4)
+        # "short" has 900 credited stars, which waives the description floor; "terse-quiet" (20 stars) does not
+        self.assertEqual([x["name"] for x in rows if build_data.indexable(x)], ["npm-only", "mono-a", "short", "terse-popular"])
         self.assertFalse(build_data.indexable({"name": "unmarked", "npm_weekly": 10_000}))
 
 

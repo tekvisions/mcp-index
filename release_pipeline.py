@@ -215,6 +215,7 @@ def attach_signals(rows,body):
   g=s.get('github')
   if isinstance(g,dict) and isinstance(g.get('stars'),int):row['github']={k:g.get(k) for k in ('stars','forks','pushed_at','archived','license','fetched')}
   if isinstance(s.get('npm_weekly'),int):row['npm_weekly']=s['npm_weekly'];row['npm_fetched']=s.get('npm_fetched')
+  if isinstance(s.get('npm_weeks'),list) and len(s['npm_weeks'])==12 and all(type(n) is int and n>=0 for n in s['npm_weeks']):row['npm_weeks']=s['npm_weeks'];row['npm_through']=s.get('npm_through')
 
 def top_installed(rows,n=5):
  """The home page ranking: listed servers with the most npm downloads last week, with their Claude Code install line."""
@@ -250,7 +251,7 @@ def build(capture,out,root=ROOT,signals=None):
   import gen_og
   gen_og.render(data,static/'og.png');gen_og.render(data,static/'og-20261030.png')
  # Long history belongs in the detail output/state, not every browser's search download.
- public=dict(data);public.pop('extended',None);public['top']=top_installed(data['servers']);public['servers']=[dict({k:v for k,v in x.items() if k not in ('rank_history','packages','remotes','github','npm_weekly','npm_fetched','index_tier')},**({'stars':x['github']['stars']} if x.get('github') else {})) for x in data['servers']]
+ public=dict(data);public.pop('extended',None);public['top']=top_installed(data['servers']);public['servers']=[dict({k:v for k,v in x.items() if k not in ('rank_history','packages','remotes','github','npm_weekly','npm_fetched','npm_weeks','npm_through','index_tier')},**({'stars':x['github']['stars']} if x.get('github') else {})) for x in data['servers']]
  writejson(static/'data.json',public)
  # Stream rendered HTML into the bounded compressed package. Do not materialize
  # tens of thousands of temporary pages on the publisher's disk.
@@ -270,9 +271,9 @@ def build(capture,out,root=ROOT,signals=None):
    packed.write(zipped);pages[slug]={'offset':offset,'length':len(zipped),'bytes':len(body),'sha256':sha(body),'identity':row['name'],'state':state};route_status[slug]=state;offset+=len(zipped)
    if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
   titles=legacy.unique_titles(data['servers']+data['extended']);descs=legacy.unique_descriptions(data['servers']+data['extended'])
-  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs)
+  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'])
   ext_by_slug={x['slug']:x for x in data['extended']}
-  if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles,descriptions=descs)
+  if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'])
   for slug,row in sorted(history['routes'].items()):
    if slug in pages:continue
    active=current.get(row['name'])
