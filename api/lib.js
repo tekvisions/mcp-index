@@ -185,17 +185,25 @@ async function handle(req, res, run) {
   }
 }
 
+function fireworksModel() {
+  return process.env.FIREWORKS_MODEL || "accounts/fireworks/models/glm-5p3-flash";
+}
+
+function fireworksBase() {
+  return (process.env.FIREWORKS_BASE_URL || "https://api.fireworks.ai/inference/v1").replace(/\/+$/, "");
+}
+
 async function askGLM(system, user) {
-  const key = process.env.ZAI_API_KEY;
+  const key = process.env.FIREWORKS_API_KEY;
   if (!key) return null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 12000);
   try {
-    const res = await fetch("https://api.z.ai/api/paas/v4/chat/completions", {
+    const res = await fetch(fireworksBase() + "/chat/completions", {
       method: "POST",
       headers: { authorization: "Bearer " + key, "content-type": "application/json" },
       body: JSON.stringify({
-        model: "glm-5.3-flash",
+        model: fireworksModel(),
         temperature: 0.2,
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
       }),
@@ -213,5 +221,5 @@ async function askGLM(system, user) {
 
 module.exports = {
   CLIENTS, text, limited, readBody, loadCatalog, searchCatalog, installLine, card,
-  fallbackStack, picksFromSlugs, fallbackConfig, send, handle, askGLM,
+  fallbackStack, picksFromSlugs, fallbackConfig, send, handle, askGLM, fireworksModel,
 };

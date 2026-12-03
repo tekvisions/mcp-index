@@ -110,7 +110,11 @@ class Machine(unittest.TestCase):
             text = (pathlib.Path(d) / "openapi.yaml").read_text()
             for path in ("/api/search", "/api/ai/stack", "/api/ai/config"):
                 self.assertIn(path, text)
-            self.assertIn("glm-5.3-flash", (ROOT / "llms.txt").read_text())
+            llms = (ROOT / "llms.txt").read_text()
+            self.assertIn("FIREWORKS_API_KEY", llms)
+            self.assertIn("accounts/fireworks/models/glm-5p3-flash", llms)
+            self.assertNotIn("ZAI_API_KEY", llms)
+            self.assertNotIn("ZAI_API_KEY", text)
 
 
 if __name__ == "__main__":

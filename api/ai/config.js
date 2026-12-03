@@ -19,7 +19,7 @@ async function handler(req, res) {
     let summary = "";
     try { summary = lib.text(JSON.parse(String(raw).replace(/```json|```/g, "")).summary, 400); } catch (e) { return base; }
     if (!summary) return base;
-    return Object.assign({}, base, { source: "glm-5.3-flash", model: "glm-5.3-flash", summary });
+    return Object.assign({}, base, { source: "fireworks", model: lib.fireworksModel(), summary });
   });
 }
 

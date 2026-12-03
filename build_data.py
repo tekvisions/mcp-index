@@ -1262,7 +1262,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'{about_block}'
             f'{_inspector(s, e)}'
             f'<section class="aimod" id="ai-config"><h2 class="d-h">AI config and compatibility</h2>'
-            f'<p class="run-note">Ask for a setup note. GLM 5.3 Flash answers only when ZAI_API_KEY is set; otherwise this uses the registry entry below and does not invent a package.</p>'
+            f'<p class="run-note">Ask for a setup note. Fireworks answers only when FIREWORKS_API_KEY is set; otherwise this uses the registry entry below and does not invent a package.</p>'
             f'<form class="ai-config" data-slug="{attr(slug)}"><label for="ai-note-{attr(slug)}">Your setup</label>'
             f'<input id="ai-note-{attr(slug)}" name="note" maxlength="300" autocomplete="off" placeholder="Cursor on Windows, no API keys">'
             f'<button class="btn-line" type="submit">Generate</button></form><div class="ai-out" hidden></div></section>'

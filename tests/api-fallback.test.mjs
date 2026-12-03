@@ -19,9 +19,9 @@ test('search rejects an empty query and returns catalog matches', () => {
   assert.equal(hit.servers[0].npm_weekly, 90);
 });
 
-test('stack and config fall back to the catalog when ZAI_API_KEY is unset', async () => {
-  const previous = process.env.ZAI_API_KEY;
-  delete process.env.ZAI_API_KEY;
+test('stack and config fall back to the catalog when FIREWORKS_API_KEY is unset', async () => {
+  const previous = process.env.FIREWORKS_API_KEY;
+  delete process.env.FIREWORKS_API_KEY;
   assert.equal(await lib.askGLM('system', 'user'), null);
   const stack = lib.fallbackStack(catalog, 'browser docs for agents');
   assert.equal(stack.source, 'catalog');
@@ -37,7 +37,44 @@ test('stack and config fall back to the catalog when ZAI_API_KEY is unset', asyn
   assert.equal(lib.fallbackConfig(null, {}).status, 404);
   const unknown = lib.picksFromSlugs(catalog, ['not-a-real-server', 'playwright']);
   assert.deepEqual(unknown.map((p) => p.slug), ['playwright']);
-  if (previous === undefined) delete process.env.ZAI_API_KEY; else process.env.ZAI_API_KEY = previous;
+  if (previous === undefined) delete process.env.FIREWORKS_API_KEY; else process.env.FIREWORKS_API_KEY = previous;
+});
+
+test('askGLM calls Fireworks chat completions and honors base and model overrides', async () => {
+  const saved = {
+    key: process.env.FIREWORKS_API_KEY,
+    base: process.env.FIREWORKS_BASE_URL,
+    model: process.env.FIREWORKS_MODEL,
+  };
+  const real = global.fetch;
+  const calls = [];
+  global.fetch = async (url, opts) => {
+    calls.push({url, opts});
+    return {ok: true, json: async () => ({choices: [{message: {content: '{"slugs":["playwright"]}'}}]})};
+  };
+  try {
+    delete process.env.FIREWORKS_BASE_URL;
+    delete process.env.FIREWORKS_MODEL;
+    process.env.FIREWORKS_API_KEY = 'fw-test';
+    assert.equal(await lib.askGLM('sys', 'user'), '{"slugs":["playwright"]}');
+    assert.equal(calls[0].url, 'https://api.fireworks.ai/inference/v1/chat/completions');
+    assert.equal(calls[0].opts.headers.authorization, 'Bearer fw-test');
+    assert.equal(JSON.parse(calls[0].opts.body).model, 'accounts/fireworks/models/glm-5p3-flash');
+    process.env.FIREWORKS_BASE_URL = 'https://us.api.fireworks.ai/inference/v1/';
+    process.env.FIREWORKS_MODEL = 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-us';
+    await lib.askGLM('sys', 'user');
+    assert.equal(calls[1].url, 'https://us.api.fireworks.ai/inference/v1/chat/completions');
+    assert.equal(JSON.parse(calls[1].opts.body).model, 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-us');
+    global.fetch = async () => { throw new Error('timeout'); };
+    assert.equal(await lib.askGLM('sys', 'user'), null);
+    global.fetch = async () => ({ok: false, json: async () => ({})});
+    assert.equal(await lib.askGLM('sys', 'user'), null);
+  } finally {
+    global.fetch = real;
+    for (const [name, value] of [['FIREWORKS_API_KEY', saved.key], ['FIREWORKS_BASE_URL', saved.base], ['FIREWORKS_MODEL', saved.model]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
 });
 
 test('the helpers rate-limit a noisy client', () => {

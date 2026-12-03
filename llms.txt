@@ -8,8 +8,8 @@ The 2026-12-03 registry read lists 35,406+ servers updated in the last 30 days (
 - Update cadence: daily
 - Publisher: Kymata Labs (https://kymatalabs.com/)
 - Search API: https://getmcpindex.com/api/search?q={query}
-- Stack helper: POST https://getmcpindex.com/api/ai/stack (model glm-5.3-flash when ZAI_API_KEY is set; otherwise the catalog only)
-- Config helper: POST https://getmcpindex.com/api/ai/config
+- Stack helper: POST https://getmcpindex.com/api/ai/stack (Fireworks model accounts/fireworks/models/glm-5p3-flash when FIREWORKS_API_KEY is set; otherwise the catalog only)
+- Config helper: POST https://getmcpindex.com/api/ai/config (same Fireworks key; FIREWORKS_BASE_URL and FIREWORKS_MODEL override the endpoint and model)
 
 ## Routes
 

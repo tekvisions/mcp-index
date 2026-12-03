@@ -20,7 +20,7 @@ async function handler(req, res) {
     try { slugs = JSON.parse(String(raw).replace(/```json|```/g, "")).slugs || []; } catch (e) { return base; }
     const picks = lib.picksFromSlugs(catalog, slugs);
     if (!picks.length) return base;
-    return Object.assign({}, base, { source: "glm-5.3-flash", model: "glm-5.3-flash", picks });
+    return Object.assign({}, base, { source: "fireworks", model: lib.fireworksModel(), picks });
   });
 }
 

@@ -116,8 +116,9 @@ def write(static, data, hub_urls, recency_days, indexable_days, min_description)
                      "limits": "Listings are what publishers declare in the registry. getmcpindex does not run, test or certify servers."},
         "search": {"path": "/api/search", "method": "GET", "query": "q", "description": "Read-only JSON search of the listed catalog."},
         "assist": {"stack": {"path": "/api/ai/stack", "method": "POST"}, "config": {"path": "/api/ai/config", "method": "POST"},
-                   "model": "glm-5.3-flash", "env": "ZAI_API_KEY",
-                   "fallback": "When ZAI_API_KEY is unset or the call fails, answers are chosen only from this catalog. Unknown slugs are dropped."},
+                   "model": "accounts/fireworks/models/glm-5p3-flash", "env": "FIREWORKS_API_KEY",
+                   "baseUrl": "https://api.fireworks.ai/inference/v1",
+                   "fallback": "When FIREWORKS_API_KEY is unset or the call fails, answers are chosen only from this catalog. Unknown slugs are dropped."},
         "positioning": "the searchable official MCP registry",
         "aiPage": SITE + "/ai/"}, indent=2) + "\n")
     (static / "ai.json").write_text((static / ".well-known/ai.json").read_text())
@@ -224,7 +225,7 @@ def _openapi(static, day):
               "        - {name: q, in: query, required: true, schema: {type: string, maxLength: 200}}",
               "        - {name: limit, in: query, required: false, schema: {type: integer, maximum: 50}}",
               "      responses:", "        '200':", "          description: Matching servers", "          content:", "            application/json: {}"]
-    lines += ["  /api/ai/stack:", "    post:", "      summary: Build a 3-server stack from the catalog. Uses GLM 5.3 Flash when ZAI_API_KEY is set, otherwise the catalog only.",
+    lines += ["  /api/ai/stack:", "    post:", "      summary: Build a 3-server stack from the catalog. Uses Fireworks (FIREWORKS_API_KEY, default model accounts/fireworks/models/glm-5p3-flash) when set, otherwise the catalog only.",
               "      responses:", "        '200':", "          description: Stack", "          content:", "            application/json: {}"]
     lines += ["  /api/ai/config:", "    post:", "      summary: Config note for one catalog server. Same GLM fallback rules as /api/ai/stack.",
               "      responses:", "        '200':", "          description: Config", "          content:", "            application/json: {}"]
