@@ -504,8 +504,13 @@ def write_stats(static, data):
     lede = (f"As of {day}, the official MCP registry holds {total:,} latest-version server records. {listed:,} ({pct(listed, total)}) are active and were updated in the last 30 days; "
             f"{data['outside_window_count']:,} are active but quieter, {data['deprecated_count']:,} are deprecated and {data['deleted_count']:,} deleted. "
             f"Of the recently updated servers, {pct(remote, listed)} are remote (hosted) and {data['new_this_week']:,} were first published in the last 7 days.")
+    cat_pairs = [[c, n] for c, n in cats if c != "Other"]
+    constellation = ('<div class="gl"><canvas id="eco" width="640" height="440" aria-label="Constellation of listed MCP servers grouped by category"></canvas></div>'
+                     f'<p class="run-note">Each dot is 10 listed servers in that category. Counts are the snapshot, not a drawing of quality.</p>'
+                     f'<script>window.GL_CATS={json.dumps(cat_pairs, separators=(",", ":"))};</script>')
     body = (f'<h1>State of the MCP registry</h1><p class="d-desc" id="summary"><strong>{esc(lede)}</strong></p>'
-            f'<p class="run-note">Snapshot <time datetime="{esc(at)}">{esc(at)}</time>, from a complete cursor traversal of the official registry API. Machine-readable: <a href="/stats.json">/stats.json</a>. Refreshed daily.</p>'
+            + constellation
+            + f'<p class="run-note">Snapshot <time datetime="{esc(at)}">{esc(at)}</time>, from a complete cursor traversal of the official registry API. Machine-readable: <a href="/stats.json">/stats.json</a>. Refreshed daily.</p>'
             '<section class="d-card" id="lifecycle"><h2 class="d-h">Registry records by status</h2><table class="stats"><thead><tr><th>Status</th><th>Records</th><th>Share</th></tr></thead><tbody>'
             + "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td><td>{pct(v, total)}</td></tr>" for k, v in [("Active, updated in last 30 days", listed), ("Active, not updated in 30 days", data["outside_window_count"]), ("Deprecated", data["deprecated_count"]), ("Deleted", data["deleted_count"])])
             + '</tbody></table></section>'
@@ -520,5 +525,7 @@ def write_stats(static, data):
                "isBasedOn": "https://registry.modelcontextprotocol.io/", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "/stats.json"}]}
     dest = static / "stats" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page(f"MCP Server Stats {day[:4]}: {listed:,} Servers Tracked" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset]))
+    html_page = page(f"MCP Server Stats {day[:4]}: {listed:,} Servers Tracked" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset])
+    html_page = html_page.replace("</body>", '<script src="/gl.js" defer></script><script defer>document.addEventListener("DOMContentLoaded",function(){if(window.glEco)glEco("eco");});</script></body>')
+    dest.write_text(html_page)
     return [(url, day)]

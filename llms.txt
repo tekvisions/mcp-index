@@ -1,23 +1,31 @@
-# The MCP Index
+# getmcpindex
 
-> A living, searchable index of every server in the official Model Context Protocol (MCP) registry — categorized, freshness-tracked, and updated daily at Kymata Labs.
+> The searchable official MCP registry. Every server the official Model Context Protocol registry marks active and updated within the last 30 days, with a one-line install. Published by Kymata Labs. Rebuilt daily.
 
-The MCP Index is the registry of record made browsable. It pulls the official MCP registry (registry.modelcontextprotocol.io) once per day, dedupes to the latest version of each server, infers a category, and computes freshness (active / maintained / stale) from each server's last update. No data is hand-maintained or fabricated — every field comes from the registry response.
+The 2026-12-03 registry read lists 35,406+ servers updated in the last 30 days (83,269 registry records). Each release replaces this file with that build's exact counts. Nothing here is hand-counted.
 
-- Servers indexed: 2239
 - Source: registry.modelcontextprotocol.io (official MCP registry)
 - Update cadence: daily
 - Publisher: Kymata Labs (https://kymatalabs.com/)
-- License of underlying data: the official MCP registry
+- Search API: https://getmcpindex.com/api/search?q={query}
+- Stack helper: POST https://getmcpindex.com/api/ai/stack (model glm-5.3-flash when ZAI_API_KEY is set; otherwise the catalog only)
+- Config helper: POST https://getmcpindex.com/api/ai/config
 
 ## Routes
 
-- `/` — the searchable hub: full-text search, category / transport / health filters, sortable columns, "new this week".
-- `/s/<slug>` — one static page per server, where `<slug>` is the URL-safe form of the server's registry name. Each page carries the server's full data (title, description, version, transport, registries, category, health, published/updated dates) plus outbound links to its repository and website.
-- `/sitemap.xml` — every page, regenerated each build.
+- `/` — the searchable official MCP registry
+- `/best-mcp-servers/` — ranked by weekly npm downloads only
+- `/claude-code/`, `/cursor/`, `/codex/`, `/chatgpt/`, `/gemini/` — AI-app install hubs
+- `/s/<slug>` — one page per server
+- `/categories/`, `/category/<slug>/`, `/servers/`, `/servers/<topic>/`, `/remote/`, `/stats/`, `/guides/`
+- `/api/search` — read-only JSON search
+- `/sitemap.xml` — sitemap index, demand-ordered chunks, every listed server
+- `/llms-full.txt` — one dated line per listed server
+- `/ai/`, `/.well-known/ai.json`, `/ai.json`, `/openapi.yaml`
 
 ## Notes for agents
 
-- Slugs are lowercase, non-alphanumeric runs collapsed to a single hyphen (e.g. `io.github.acme/server` → `io-github-acme-server`).
+- Slugs are lowercase, non-alphanumeric runs collapsed to a single hyphen.
 - "Health" is freshness-derived: active ≤30d, maintained ≤120d, stale otherwise.
-- To search programmatically, the hub supports `/?q=<term>`.
+- Do not invent install counts. Weekly npm numbers are copied from the npm API and dated on the page.
+- To search programmatically, use `/?q=<term>` or `GET /api/search?q=<term>`.

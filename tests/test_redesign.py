@@ -86,7 +86,7 @@ class Assets(unittest.TestCase):
     def test_motion_respects_reduced_motion(self):
         css = (ROOT / "style.css").read_text()
         self.assertIn("prefers-reduced-motion:reduce", css)
-        self.assertEqual(css.count("@font-face"), 2)
+        self.assertEqual(css.count("@font-face"), 5)
         self.assertIn(':root[data-theme="light"]', css)
         for name in ("terrain.js", "site.js"):
             self.assertIn("prefers-reduced-motion: reduce", (ROOT / name).read_text())

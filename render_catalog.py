@@ -29,14 +29,16 @@ def home_sections(text,data,total):
            f'<div class="wk">{x["npm_weekly"]:,}<small>npm / week</small></div>{copy}</div>')
   week=e(top[0].get('npm_fetched') or '')
   ranking=(f'<section class="wrap split" aria-labelledby="rank-h"><div><h2 id="rank-h">Most installed this week</h2>'
-           f'<p class="note">npm downloads over the last 7 days, read {week}. Bars are to scale against the leader. Point at a row to find its summit.</p></div><div><div class="rank-list">'
+           f'<p class="note">npm downloads over the last 7 days, read <time datetime="{week}">{week}</time>. Bars are to scale against the leader. Select a row to find its summit.</p></div><div><div class="rank-list">'
            +''.join(row(i,x) for i,x in enumerate(top))+'</div><p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></div></section>')
  else:ranking=''
  text=text.replace('<!--home:ranking-->',ranking)
  from build_data import category_slug
  cats=[c for c,_ in sorted((data.get('category_counts') or {}).items(),key=lambda x:-x[1]) if c!='Other']
  jobs=' / '.join(f'<a href="/category/{category_slug(c)}/">{e(c)}</a>' for c in cats[:8])+(f' / <a class="all" href="/categories/">all {len(cats)}</a>' if cats else '')
- return text.replace('<!--home:jobs-->',jobs)
+ cards=''.join(f'<a class="card" href="/s/{e(x["slug"])}"><b>{e(x["title"])}</b><span>{x["npm_weekly"]:,} npm / week</span></a>' for x in top[:3])
+ if not cards:cards='<p>No weekly npm counts in this snapshot, so this box does not guess a stack.</p>'
+ return text.replace('<!--home:jobs-->',jobs).replace('<!--home:stack-->',cards)
 def shell_parts(text):
  return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer()).replace('<!--shell:scripts-->',shell.scripts())
 def static_chrome(text,data,part,page,total):
@@ -52,13 +54,15 @@ def static_chrome(text,data,part,page,total):
  first=(page-1)*PAGE_SIZE
  text=text.replace('<div class="count" id="count"></div>',f'<div class="count" id="count">Showing <b>{first+1:,}–{first+len(part):,}</b> of <b>{total:,}</b> listed servers</div>')
  if page==1 and day:
-  text=re.sub(r'<title>.*?</title>',lambda m:'<title>'+e(next(x for x in (f'MCP Server List {day[:4]}: Search {total:,} MCP Servers'+SUFFIX,f'MCP Server List {day[:4]}'+SUFFIX) if len(x)<=60))+'</title>',text,count=1)
+  text=re.sub(r'<title>.*?</title>',lambda m:'<title>'+e(next(x for x in ('Searchable Official MCP Registry'+SUFFIX,f'MCP Server List {day[:4]}'+SUFFIX) if len(x)<=60))+'</title>',text,count=1)
  if day:
   text=re.sub(r'(<span id="liveline">)[^<]*(</span>)',lambda m:m.group(1)+'Official MCP registry snapshot · updated <time datetime="'+e(data['generated_at'])+'">'+e(day)+'</time>'+m.group(2),text)
   text=re.sub(r'(<span id="footgen">)[^<]*(</span>)',lambda m:m.group(1)+'Last successful snapshot '+e(day)+' · refreshed daily from the official registry'+m.group(2),text)
  from build_data import category_slug
  cat_links=''.join(f'<a class="chip" href="/category/{category_slug(c)}/">{e(c)}</a>' for c,_ in sorted(cats.items(),key=lambda x:-x[1]) if c!='Other')
- if cat_links:text=text.replace('  <div class="colhead">','  <nav class="filters" aria-label="Browse by category" style="margin:6px 0 18px"><a class="chip" href="/categories/">All categories</a>'+cat_links+'</nav>\n  <div class="colhead">',1)
+ if cat_links:
+  browse='<details class="cat-browse"><summary>Browse by category</summary><nav class="filters" aria-label="Browse by category"><a class="chip" href="/categories/">All categories</a>'+cat_links+'</nav></details>'
+  text=text.replace('  <div class="colhead">','  '+browse+'\n  <div class="colhead">',1)
  items=[{'@type':'ListItem','position':first+i+1,'url':SITE+'/s/'+x['slug'],'name':x.get('title') or x['name']} for i,x in enumerate(part[:50])]
  ld=json.dumps({'@context':'https://schema.org','@type':'ItemList','name':'MCP servers in the official registry, most recently updated first','numberOfItems':total,'itemListElement':items},ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
  return text.replace('</head>','<script type="application/ld+json" id="ld-itemlist">'+ld+'</script>\n</head>',1)

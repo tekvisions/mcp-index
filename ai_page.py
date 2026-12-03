@@ -46,6 +46,7 @@ def files(day):
         ("/openapi.yaml", "OpenAPI 3.1 description of the read-only JSON files above (static GET, no auth)."),
         ("/manifest.webmanifest", "Web app manifest: name, icon and theme."),
         ("/.well-known/ai.json", "One-file summary for AI systems: what the index is, counts, every file, crawl and citation policy."),
+        ("/ai.json", "The same summary as /.well-known/ai.json, plus the read-only search and GLM helper endpoints."),
         ("/.well-known/tdmrep.json", "W3C TDM Reservation Protocol: text and data mining rights are not reserved for any path (tdm-reservation 0)."),
         ("/.well-known/security.txt", "RFC 9116 security contact, expiry and canonical location."),
         ("/ai.txt", "One-paragraph statement of what the index is and is not."),
@@ -113,7 +114,13 @@ def write(static, data, hub_urls, recency_days, indexable_days, min_description)
         "crawlPolicy": {"allAICrawlers": True, "training": True, "searchAugmentation": True, "robots": SITE + "/robots.txt"},
         "citation": {"preferred": "Cite the server's page URL (https://getmcpindex.com/s/<slug>), its registry name and the snapshot date shown on the page.",
                      "limits": "Listings are what publishers declare in the registry. getmcpindex does not run, test or certify servers."},
+        "search": {"path": "/api/search", "method": "GET", "query": "q", "description": "Read-only JSON search of the listed catalog."},
+        "assist": {"stack": {"path": "/api/ai/stack", "method": "POST"}, "config": {"path": "/api/ai/config", "method": "POST"},
+                   "model": "glm-5.3-flash", "env": "ZAI_API_KEY",
+                   "fallback": "When ZAI_API_KEY is unset or the call fails, answers are chosen only from this catalog. Unknown slugs are dropped."},
+        "positioning": "the searchable official MCP registry",
         "aiPage": SITE + "/ai/"}, indent=2) + "\n")
+    (static / "ai.json").write_text((static / ".well-known/ai.json").read_text())
     (static / "privacy.html").write_text(_privacy())
     body = _page(data, c, cats, guides, products, listed, ld_types(static), recency_days, indexable_days, min_description, describe)
     (static / "ai").mkdir(exist_ok=True)
@@ -213,6 +220,14 @@ def _openapi(static, day):
     for p, s in paths.items():
         lines += [f"  {p}:", "    get:", f"      summary: {s}", "      responses:", "        '200':", "          description: OK",
                   "          content:", "            application/json: {}"]
+    lines += ["  /api/search:", "    get:", "      summary: Read-only JSON search of the listed catalog", "      parameters:",
+              "        - {name: q, in: query, required: true, schema: {type: string, maxLength: 200}}",
+              "        - {name: limit, in: query, required: false, schema: {type: integer, maximum: 50}}",
+              "      responses:", "        '200':", "          description: Matching servers", "          content:", "            application/json: {}"]
+    lines += ["  /api/ai/stack:", "    post:", "      summary: Build a 3-server stack from the catalog. Uses GLM 5.3 Flash when ZAI_API_KEY is set, otherwise the catalog only.",
+              "      responses:", "        '200':", "          description: Stack", "          content:", "            application/json: {}"]
+    lines += ["  /api/ai/config:", "    post:", "      summary: Config note for one catalog server. Same GLM fallback rules as /api/ai/stack.",
+              "      responses:", "        '200':", "          description: Config", "          content:", "            application/json: {}"]
     lines += ["  /badge/{slug}.svg:", "    get:", "      summary: Rank badge for a listed server", "      parameters:",
               "        - {name: slug, in: path, required: true, schema: {type: string}}", "      responses:",
               "        '200':", "          description: OK", "          content:", "            image/svg+xml: {}"]
@@ -236,7 +251,7 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
     title = lambda s: s.replace("-", " ").capitalize()
     directory = (
         '<div class="ai-dir">'
-        f'<div><h3>Core</h3>{ul([link("/", "Home and search"), link("/categories/", "Categories"), link("/servers/", "Servers by product"), link("/remote/", "Remote servers"), link("/stats/", "Registry stats"), link("/guides/", "Setup guides"), link("/ai/", "AI & developer access (this page)")])}</div>'
+        f'<div><h3>Core</h3>{ul([link("/", "Home and search"), link("/best-mcp-servers/", "Best MCP servers"), link("/claude-code/", "Claude Code"), link("/cursor/", "Cursor"), link("/codex/", "Codex"), link("/chatgpt/", "ChatGPT"), link("/gemini/", "Gemini"), link("/categories/", "Categories"), link("/servers/", "Servers by product"), link("/remote/", "Remote servers"), link("/stats/", "Registry stats"), link("/guides/", "Setup guides"), link("/ai/", "AI & developer access (this page)"), link("/api/search?q=postgres", "Search API")])}</div>'
         f'<div><h3>Trust</h3>{ul([link("/about/", "About"), link("/editorial-policy/", "Editorial and listing policy"), link("/corrections/", "Corrections log"), link("/advertising/", "Advertising disclosure"), link("/terms/", "Terms of use"), link("/contact/", "Contact"), link("/privacy.html", "Privacy")])}</div>'
         f'<div><h3>Categories ({len(cats)})</h3>{ul([link(f"/category/{category_slug(k)}/", f"{k} ({n:,})") for k, n in cats])}</div>'
         f'<div><h3>Guides ({len(guides)})</h3>{ul([link(f"/guides/{g}/", title(g)) for g in guides])}</div>'

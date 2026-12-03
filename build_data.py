@@ -783,7 +783,90 @@ def _answer_summary(s, title, name, transport, version, setup=None):
     return summary
 
 
-def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None, descriptions=None, pool=None, day=None):
+QUICK_APPS = (
+    ("Claude Code", ("Claude Code",)),
+    ("Cursor", ("Claude Desktop / Cursor (mcpServers JSON)", "Cursor (mcpServers JSON)")),
+    ("Codex", ("Codex CLI", "Codex (~/.codex/config.toml)")),
+    ("ChatGPT", ("ChatGPT",)),
+    ("Gemini", ("Gemini CLI",)),
+    ("Windsurf", ()),
+)
+
+
+def _quick_install(setup, e, attr):
+    """Six AI-app commands in one block. Windsurf has no registry-specific command, so it reuses the Cursor JSON and says so."""
+    blocks = dict((setup or {}).get("blocks") or [])
+
+    def pick(labels):
+        for lab in labels:
+            if lab in blocks:
+                return blocks[lab]
+        return None
+
+    cursor = pick(("Claude Desktop / Cursor (mcpServers JSON)", "Cursor (mcpServers JSON)"))
+    items = []
+    for name, labels in QUICK_APPS:
+        if name == "Windsurf":
+            if cursor:
+                items.append((name, cursor, "Windsurf reads mcp_config.json. The registry publishes no separate Windsurf command; this is the mcpServers JSON from the same declaration."))
+            continue
+        code = pick(labels)
+        if code:
+            items.append((name, code, ""))
+    if not items:
+        return ""
+    tabs = "".join(f'<button type="button" class="qtab{" on" if i == 0 else ""}" data-qtab="{i}">{e(n)}</button>' for i, (n, _, _) in enumerate(items))
+    panels = "".join(
+        f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code>'
+        f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">copy</button></pre>'
+        + (f'<p class="run-note">{e(note)}</p>' if note else "") + "</div>"
+        for i, (n, code, note) in enumerate(items))
+    return f'<div class="quick-install"><div class="tabs tw" role="group" aria-label="Install by AI app">{tabs}</div>{panels}</div>'
+
+
+def _access_badges(name, transport, setup):
+    bits = []
+    if name and not name.startswith("io.github."):
+        bits.append('<span class="badge b-ok">Vendor namespace</span>')
+    if transport == "Remote":
+        bits.append('<span class="badge">Remote · HTTP</span>')
+    elif transport == "Local":
+        bits.append('<span class="badge">Local · stdio</span>')
+    else:
+        bits.append('<span class="badge">Transport not declared</span>')
+    env = (setup or {}).get("env") or []
+    headers = (setup or {}).get("headers") or []
+    if any(isinstance(x, dict) and (x.get("isSecret") or x.get("isRequired")) for x in env):
+        bits.append('<span class="badge b-warn">API key</span>')
+    elif headers:
+        bits.append('<span class="badge b-warn">Auth header</span>')
+    elif setup and not setup.get("blocked"):
+        bits.append('<span class="badge b-ok">No auth declared</span>')
+    else:
+        bits.append('<span class="badge">Auth not declared</span>')
+    return '<div class="chips badges">' + "".join(bits) + "</div>"
+
+
+def _inspector(s, e):
+    def rows(key, kind):
+        raw = s.get(key)
+        if not isinstance(raw, list):
+            return ""
+        out = []
+        for row in raw[:12]:
+            if isinstance(row, str) and row.strip():
+                out.append(f'<div class="tl"><b>{e(row.strip())}</b><span class="badge">{kind}</span></div>')
+            elif isinstance(row, dict) and row.get("name"):
+                desc = str(row.get("description") or "")[:240]
+                out.append(f'<div class="tl"><b>{e(row["name"])}</b><span class="badge">{kind}</span>' + (f"<p>{e(desc)}</p>" if desc else "") + "</div>")
+        return "".join(out)
+    body = rows("tools", "tool") + rows("prompts", "prompt") + rows("resources", "resource")
+    if not body:
+        body = "<p class=\"run-note\">The registry record does not include a tool, prompt, or resource list. Those details live in the source repository, when the publisher linked one. This page does not invent them.</p>"
+    return f'<section class="d-card insp" id="capabilities"><h2 class="d-h">Tools, prompts and resources</h2>{body}</section>'
+
+
+def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None, descriptions=None, pool=None, day=None, force_index=False):
     """Static-generate /s/<slug>/index.html for every server — the SEO surface.
     Reuses the hub's exact header/nav/footer/theme (style.css). Shared head/footer
     built once for speed; only the per-server body is templated in the loop.
@@ -833,6 +916,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
     def attr(v):
         return html.escape(str(v if v is not None else ""), quote=True)
 
+    npm_order = sorted((x for x in servers if isinstance(x.get("npm_weekly"), int)), key=lambda x: (-x["npm_weekly"], x.get("name") or ""))
+    npm_rank = {x["name"]: i for i, x in enumerate(npm_order, 1)}
     count = 0
     for s in servers:
         slug = s["slug"]
@@ -898,7 +983,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f"<title>{e(page_title)}</title>\n"
             f'<meta name="description" content="{attr(meta_desc)}">\n'
             f'<link rel="canonical" href="{attr(canon)}">\n'
-            + ('' if indexable(s) else '<meta name="robots" content="noindex,follow">\n')
+            + ('' if (force_index or indexable(s)) else '<meta name="robots" content="noindex,follow">\n')
             + f'<meta property="og:title" content="{attr(title + " — MCP server")}">\n'
             f'<meta property="og:description" content="{attr(meta_desc)}">\n'
             f'<meta property="og:type" content="website">\n'
@@ -911,7 +996,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<script type="application/ld+json">{ld}</script>\n'
         )
 
-        new_badge = ' <span class="new">New this week</span>' if s.get("is_new") else ""
+        new_badge = '<p class="new-flag"><span class="new">New this week</span></p>' if s.get("is_new") else ""
         reg_html = "".join(f"<span>{e(r)}</span>" for r in regs) or '<span>—</span>'
 
         # ── registry-position movement: the climbed/slipped badge + an inverted
@@ -990,15 +1075,16 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         # ── install / connect panel ──
         if snippet:
             verb_badge = f'<span class="run-verb">{e(verb)}</span>' if verb else ""
+            quick = _quick_install(client_setup(s), e, attr)
             if verb == "remote":
                 install_inner = (
-                    f'<div class="run-head"><span class="run-label">Connect · {e(reg_label)}</span>{verb_badge}</div>'
+                    f'{quick}<div class="run-head"><span class="run-label">Connect · {e(reg_label)}</span>{verb_badge}</div>'
                     f'<pre class="code" data-copy="{attr(snippet)}"><code>{e(snippet)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
                     f'<p class="run-note">{e(snippet_note)}</p>'
                 )
             else:
                 install_inner = (
-                    f'<div class="run-head"><span class="run-label">Install · {e(reg_label)}</span>{verb_badge}</div>'
+                    f'{quick}<div class="run-head"><span class="run-label">Install · {e(reg_label)}</span>{verb_badge}</div>'
                     f'<pre class="code" data-copy="{attr(snippet)}"><code><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
                     f'<p class="run-note">{e(snippet_note)}</p>'
                 )
@@ -1072,7 +1158,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             if gh.get("archived"):
                 chips.append('<span class="stat warn">Repository archived</span>')
         if isinstance(s.get("npm_weekly"), int):
-            chips.append(f'<span class="stat"><b>{s["npm_weekly"]:,}</b> npm downloads / week</span>')
+            place = npm_rank.get(name)
+            rank_txt = f' · #{place} of {len(npm_order)} with a weekly npm count' if place else ""
+            chips.append(f'<span class="stat"><b>{s["npm_weekly"]:,}</b> npm downloads / week{rank_txt}</span>')
         notes = ([f'GitHub data fetched {e(gh.get("fetched") or "")}'] if gh else []) + ([f'npm: 7 days to {e(s.get("npm_fetched") or "")}'] if isinstance(s.get("npm_weekly"), int) else [])
         signals_html = (f'<div class="d-stats" id="popularity">{"".join(chips)}</div><p class="run-note">{" · ".join(notes)}.</p>') if chips else ""
 
@@ -1160,7 +1248,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span class="sep">/</span>'
             f'<a href="/categories/">Categories</a><span class="sep">/</span><a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
             f'<span>{e(title)}</span></nav>'
-            f'<h1>{e(display_name(title, name))}{new_badge}</h1>'
+            f'<h1>{e(display_name(title, name))}</h1>'
+            f'{new_badge}{_access_badges(name, transport, setup)}'
             f'<p class="by">{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""} · <span class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name"><code>{e(name)}</code> <span class="ncopy copy">copy</span></span></p>'
             '</div>' + (f'<div class="summit-figs">{figs}</div>' if figs else '') + '</section>'
             '<div class="wrap d-layout"><div class="d-main">'
@@ -1171,6 +1260,12 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'{recency_block}'
             f'{value_html}'
             f'{about_block}'
+            f'{_inspector(s, e)}'
+            f'<section class="aimod" id="ai-config"><h2 class="d-h">AI config and compatibility</h2>'
+            f'<p class="run-note">Ask for a setup note. GLM 5.3 Flash answers only when ZAI_API_KEY is set; otherwise this uses the registry entry below and does not invent a package.</p>'
+            f'<form class="ai-config" data-slug="{attr(slug)}"><label for="ai-note-{attr(slug)}">Your setup</label>'
+            f'<input id="ai-note-{attr(slug)}" name="note" maxlength="300" autocomplete="off" placeholder="Cursor on Windows, no API keys">'
+            f'<button class="btn-line" type="submit">Generate</button></form><div class="ai-out" hidden></div></section>'
             f'{alts_html or peers_block}'
             f'{faq_html}'
             f'{embed_block}'

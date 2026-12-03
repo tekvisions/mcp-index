@@ -1,0 +1,10 @@
+# getmcpindex: every listed MCP server
+
+The searchable official MCP registry. The 2026-12-03 read lists 35,406+ servers updated in the last 30 days.
+
+This committed file is the map. The release build replaces it with one dated line per listed server (title, page, registry name, description, transport, package, version, update date). Summary and routes: https://getmcpindex.com/llms.txt
+
+- Search: https://getmcpindex.com/api/search?q={query}
+- Best: https://getmcpindex.com/best-mcp-servers/
+- AI apps: https://getmcpindex.com/claude-code/ https://getmcpindex.com/cursor/ https://getmcpindex.com/codex/ https://getmcpindex.com/chatgpt/ https://getmcpindex.com/gemini/
+- Stats: https://getmcpindex.com/stats/

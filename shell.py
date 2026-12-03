@@ -9,10 +9,10 @@ import html
 
 BRAND = "getmcpindex"
 SUFFIX = " | " + BRAND
-THEME_DARK = "#0B3548"
-THEME_LIGHT = "#EFE8DE"
+THEME_DARK = "#0D0C0B"
+THEME_LIGHT = "#FAFAF8"
 
-NAV = (("Categories", "/categories/"), ("Remote servers", "/remote/"), ("Setup guides", "/guides/"), ("Registry stats", "/stats/"))
+NAV = (("Best", "/best-mcp-servers/"), ("Categories", "/categories/"), ("Remote servers", "/remote/"), ("Setup guides", "/guides/"), ("Registry stats", "/stats/"))
 
 
 def wordmark():
@@ -26,8 +26,9 @@ def head():
         f'<meta name="theme-color" content="{THEME_DARK}">'
         '<link rel="preload" href="/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>'
         '<link rel="icon" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">'
-        '<script>(function(){var d=document.documentElement;try{var t=localStorage.getItem("theme");'
-        'd.dataset.theme=t==="light"?"light":"dark";}catch(e){d.dataset.theme="dark";}d.classList.add("js");})();</script>'
+        '<script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem("theme");}catch(e){}'
+        'if(t!=="light"&&t!=="dark"){try{t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}catch(e){t="dark";}}'
+        'd.dataset.theme=t;d.classList.add("js");})();</script>'
     )
 
 
@@ -39,14 +40,19 @@ def header(active=""):
         f'<a class="brand" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
         f'<nav class="site-nav" aria-label="Primary">{links}</nav>'
         '<a class="site-search" href="/#index" data-search>Search <kbd>⌘K</kbd></a>'
-        '<button class="theme" type="button" data-theme-toggle aria-label="Theme dark, switch to light"><span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span><span class="theme-name">dark</span></button>'
+        '<div class="tt" role="group" aria-label="Theme">'
+        '<button type="button" data-theme-toggle data-theme-value="dark" aria-label="Dark theme" aria-pressed="true">'
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>'
+        '<button type="button" data-theme-toggle data-theme-value="light" aria-label="Light theme" aria-pressed="false">'
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></button>'
+        '</div>'
         '</div></header>'
     )
 
 
 ORG = "Kymata Labs LLC"
 CONTACT = "contact@kymatalabs.com"
-TAGLINE = "Every server in the official MCP registry, read daily, with a one-line install."
+TAGLINE = "The searchable official MCP registry. Every server, read daily, with a one-line install."
 # Sister products, as listed on the other Kymata Labs sites' footers and /ai pages.
 FAMILY = (("Kymata Health", "https://kymatahealth.com", "Evidence-based health publication"),
           ("Keyspoken", "https://keyspoken.com", "On-device dictation for iPhone"),
@@ -54,9 +60,10 @@ FAMILY = (("Kymata Health", "https://kymatahealth.com", "Evidence-based health p
           ("Verse Made Simple", "https://www.versemadesimple.com", "Bible verses in three reading styles"),
           ("PercentEase", "https://www.percentease.com", "Percentage calculator"))
 FOOT_NAV = (
-    ("Browse", (("Search every server", "/#index"), ("Categories", "/categories/"), ("Servers by product", "/servers/"),
-                ("Remote servers", "/remote/"), ("Most installed this week", "/#rank-h"))),
-    ("Learn", (("Setup guides", "/guides/"), ("What is an MCP server", "/guides/what-is-an-mcp-server/"),
+    ("Browse", (("Search every server", "/#index"), ("Best MCP servers", "/best-mcp-servers/"), ("Categories", "/categories/"),
+                ("Servers by product", "/servers/"), ("Remote servers", "/remote/"), ("Most installed this week", "/#rank-h"))),
+    ("Learn", (("Setup guides", "/guides/"), ("Claude Code", "/claude-code/"), ("Cursor", "/cursor/"), ("Codex", "/codex/"),
+               ("ChatGPT", "/chatgpt/"), ("Gemini", "/gemini/"), ("What is an MCP server", "/guides/what-is-an-mcp-server/"),
                ("MCP config JSON", "/guides/mcp-config-json/"), ("Local vs remote", "/guides/local-vs-remote-mcp-servers/"),
                ("Registry stats", "/stats/"))),
     ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
