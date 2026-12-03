@@ -911,7 +911,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<script type="application/ld+json">{ld}</script>\n'
         )
 
-        new_badge = ' <span class="new">New this week</span>' if s.get("is_new") else ""
+        new_badge = '<p class="new-flag"><span class="new">New this week</span></p>' if s.get("is_new") else ""
         reg_html = "".join(f"<span>{e(r)}</span>" for r in regs) or '<span>—</span>'
 
         # ── registry-position movement: the climbed/slipped badge + an inverted
@@ -1160,7 +1160,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span class="sep">/</span>'
             f'<a href="/categories/">Categories</a><span class="sep">/</span><a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
             f'<span>{e(title)}</span></nav>'
-            f'<h1>{e(display_name(title, name))}{new_badge}</h1>'
+            f'<h1>{e(display_name(title, name))}</h1>'
+            f'{new_badge}'
             f'<p class="by">{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""} · <span class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name"><code>{e(name)}</code> <span class="ncopy copy">copy</span></span></p>'
             '</div>' + (f'<div class="summit-figs">{figs}</div>' if figs else '') + '</section>'
             '<div class="wrap d-layout"><div class="d-main">'

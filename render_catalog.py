@@ -29,7 +29,7 @@ def home_sections(text,data,total):
            f'<div class="wk">{x["npm_weekly"]:,}<small>npm / week</small></div>{copy}</div>')
   week=e(top[0].get('npm_fetched') or '')
   ranking=(f'<section class="wrap split" aria-labelledby="rank-h"><div><h2 id="rank-h">Most installed this week</h2>'
-           f'<p class="note">npm downloads over the last 7 days, read {week}. Bars are to scale against the leader. Point at a row to find its summit.</p></div><div><div class="rank-list">'
+           f'<p class="note">npm downloads over the last 7 days, read <time datetime="{week}">{week}</time>. Bars are to scale against the leader. Select a row to find its summit.</p></div><div><div class="rank-list">'
            +''.join(row(i,x) for i,x in enumerate(top))+'</div><p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></div></section>')
  else:ranking=''
  text=text.replace('<!--home:ranking-->',ranking)
@@ -58,7 +58,9 @@ def static_chrome(text,data,part,page,total):
   text=re.sub(r'(<span id="footgen">)[^<]*(</span>)',lambda m:m.group(1)+'Last successful snapshot '+e(day)+' · refreshed daily from the official registry'+m.group(2),text)
  from build_data import category_slug
  cat_links=''.join(f'<a class="chip" href="/category/{category_slug(c)}/">{e(c)}</a>' for c,_ in sorted(cats.items(),key=lambda x:-x[1]) if c!='Other')
- if cat_links:text=text.replace('  <div class="colhead">','  <nav class="filters" aria-label="Browse by category" style="margin:6px 0 18px"><a class="chip" href="/categories/">All categories</a>'+cat_links+'</nav>\n  <div class="colhead">',1)
+ if cat_links:
+  browse='<details class="cat-browse"><summary>Browse by category</summary><nav class="filters" aria-label="Browse by category"><a class="chip" href="/categories/">All categories</a>'+cat_links+'</nav></details>'
+  text=text.replace('  <div class="colhead">','  '+browse+'\n  <div class="colhead">',1)
  items=[{'@type':'ListItem','position':first+i+1,'url':SITE+'/s/'+x['slug'],'name':x.get('title') or x['name']} for i,x in enumerate(part[:50])]
  ld=json.dumps({'@context':'https://schema.org','@type':'ItemList','name':'MCP servers in the official registry, most recently updated first','numberOfItems':total,'itemListElement':items},ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
  return text.replace('</head>','<script type="application/ld+json" id="ld-itemlist">'+ld+'</script>\n</head>',1)
