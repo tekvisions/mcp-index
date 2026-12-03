@@ -119,5 +119,33 @@ class ServerPage(unittest.TestCase):
         self.assertRegex(text, r"@media\(max-width:720px\)\{[^}]*\.d-stats\{padding-inline:16px\}")
 
 
+class ServerHeroPolish(unittest.TestCase):
+    def test_summit_stats_share_the_hero_gutter(self):
+        text = css()
+        self.assertIn(".summit-figs{padding-inline:40px}", text)
+        self.assertRegex(text, r"@media\(max-width:720px\)\{[^}]*\.summit-figs\{[^}]*margin-inline:16px")
+        self.assertNotIn(".summit-figs{position:static;text-align:left;padding:12px 0 0;background:none}", text)
+
+    def test_byline_drops_unknown_freshness_and_dangling_separators(self):
+        page = detail(transport="Local", health="unknown", registries=["npm"],
+                      packages=[{"registryType": "npm", "identifier": "@upstash/context7", "transport": {"type": "stdio"}}])
+        self.assertNotIn("Unknown freshness", page)
+        before = re.search(r'<p class="by">(.*?)<span class="d-name"', page, re.S).group(1)
+        meta = re.sub(r"<[^>]+>", "", before).strip()
+        self.assertTrue(meta)
+        self.assertFalse(meta.startswith("·"), meta)
+        self.assertFalse(meta.endswith("·"), meta)
+        self.assertNotIn("· ·", meta)
+        self.assertIn("Local", meta)
+        known = detail(health="active", transport="Remote")
+        known_meta = re.sub(r"<[^>]+>", "", re.search(r'<p class="by">(.*?)<span class="d-name"', known, re.S).group(1)).strip()
+        self.assertEqual(known_meta, "Registry updated within 30 days · Remote")
+
+    def test_install_sits_closer_under_the_hero_on_a_phone(self):
+        text = css()
+        self.assertRegex(text, r"@media\(max-width:640px\)\{[^}]*\.detail \.d-layout\{padding-top:8px\}")
+        self.assertRegex(text, r"@media\(max-width:640px\)\{[^}]*#install\{margin-top:0\}")
+
+
 if __name__ == "__main__":
     unittest.main()

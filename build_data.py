@@ -1051,7 +1051,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         verb, reg_label, snippet, snippet_note = install_snippet(s)
         phase_cls, phase_label = _recency_phase(ud)
         health_word = {"active": "Registry updated within 30 days", "maintained": "Registry updated within 120 days",
-                       "stale": "Quiet", "unknown": "Unknown freshness"}.get(health, "Unknown")
+                       "stale": "Quiet"}.get(health) or ""
         transport_note = {
             "Remote": "Hosted — runs on the provider's infrastructure; connect over HTTP/SSE.",
             "Local": "Local — runs on your machine over stdio (npx / uvx / docker / bundle).",
@@ -1178,10 +1178,10 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             '<div class="d-grid" id="facts">'
             f'<div class="cell"><span>Category</span><b><a class="cell-link" href="{cat_href}">{e(cat)}</a></b></div>'
             f'<div class="cell"><span>Transport</span><b>{e(transport)}</b></div>'
-            f'<div class="cell"><span>Registry freshness</span><b><span class="d {e(health)}"></span>{e(health_word)}</b></div>'
-            f'<div class="cell"><span>Version</span><b>{e(version)}</b></div>'
-            f'<div class="cell reg"><span>Distribution</span><b>{reg_html}</b></div>'
-            f'<div class="cell"><span>Maintainer</span><b>{owner_b}</b></div>'
+            + (f'<div class="cell"><span>Registry freshness</span><b><span class="d {e(health)}"></span>{e(health_word)}</b></div>' if health_word else "")
+            + f'<div class="cell"><span>Version</span><b>{e(version)}</b></div>'
+            + f'<div class="cell reg"><span>Distribution</span><b>{reg_html}</b></div>'
+            + f'<div class="cell"><span>Maintainer</span><b>{owner_b}</b></div>'
             '</div>'
         )
 
@@ -1250,7 +1250,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<span>{e(title)}</span></nav>'
             f'<h1>{e(display_name(title, name))}</h1>'
             f'{new_badge}{_access_badges(name, transport, setup)}'
-            f'<p class="by">{e(health_word)} · {e(transport)}{" · " + e(reg_label) if reg_label else ""} · <span class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name"><code>{e(name)}</code> <span class="ncopy copy">copy</span></span></p>'
+            f'<p class="by">{e(" · ".join(part for part in (health_word, transport if transport and transport.lower() != "unknown" else "", reg_label) if part))} <span class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name"><code>{e(name)}</code> <span class="ncopy copy">copy</span></span></p>'
             '</div>' + (f'<div class="summit-figs">{figs}</div>' if figs else '') + '</section>'
             '<div class="wrap d-layout"><div class="d-main">'
             f'{summary_html}{desc_html}{signals_html}'
