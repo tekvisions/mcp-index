@@ -73,7 +73,7 @@
   document.addEventListener("keydown", function (e) {
     if (!((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K"))) return;
     e.preventDefault();
-    var q = document.getElementById("q");
+    var q = document.getElementById("hq") || document.getElementById("q");
     if (q) { q.focus(); q.select(); } else { location.href = "/#index"; }
   });
 
@@ -95,11 +95,11 @@
   /* home: the hero search drives the catalog search, the ranking rows and the summits */
   var hq = document.getElementById("hq"), q = document.getElementById("q");
   if (hq) {
-    var ranked = [].slice.call(document.querySelectorAll("[data-peak][data-terms]"));
+    var ranked = [].slice.call(document.querySelectorAll("[data-rank][data-terms]"));
     var empty = document.getElementById("rank-empty");
     hq.addEventListener("input", function () {
       var v = hq.value.trim().toLowerCase(), shown = 0, mask = [];
-      ranked.forEach(function (r) { var ok = !v || r.dataset.terms.indexOf(v) >= 0; r.hidden = !ok; mask[+r.dataset.peak] = ok; if (ok) shown++; });
+      ranked.forEach(function (r) { var ok = !v || r.dataset.terms.indexOf(v) >= 0; r.hidden = !ok; mask[+r.dataset.rank] = ok; if (ok) shown++; });
       if (empty) empty.hidden = shown > 0;
       window.dispatchEvent(new CustomEvent("terrainmask", { detail: v ? mask : null }));
       if (q) { q.value = hq.value; q.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -111,6 +111,14 @@
   document.addEventListener("pointerover", function (e) { var r = e.target.closest("[data-peak]"); if (r) window.dispatchEvent(new CustomEvent("terrainfocus", { detail: +r.dataset.peak })); });
   document.addEventListener("pointerout", function (e) { var r = e.target.closest("[data-peak]"); if (r && !r.contains(e.relatedTarget)) window.dispatchEvent(new CustomEvent("terrainfocus", { detail: -1 })); });
   document.addEventListener("focusin", function (e) { var r = e.target.closest("[data-peak]"); window.dispatchEvent(new CustomEvent("terrainfocus", { detail: r ? +r.dataset.peak : -1 })); });
+
+  document.addEventListener("click", function (e) {
+    var menu = e.target.closest("[data-menu]");
+    if (menu) {
+      var hd = document.querySelector(".hd");
+      if (hd) hd.classList.toggle("menu-open");
+    }
+  });
 
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-search]");

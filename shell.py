@@ -12,12 +12,16 @@ SUFFIX = " | " + BRAND
 THEME_DARK = "#0D0C0B"
 THEME_LIGHT = "#FAFAF8"
 
-NAV = (("Best", "/best-mcp-servers/"), ("Categories", "/categories/"), ("Remote servers", "/remote/"), ("Setup guides", "/guides/"), ("Registry stats", "/stats/"))
+NAV = (("Servers", "/"), ("Best", "/best-mcp-servers/"), ("Categories", "/categories/"), ("Guides", "/guides/"), ("Stats", "/stats/"))
+_SEARCH = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+           'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/>'
+           '<path d="m20 20-3.5-3.5"/></svg>')
+_MENU = ('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>')
 
 
 def wordmark():
-    return ('<span class="wm">get<span class="wm-s">/</span><span class="wm-m">mcp</span>'
-            '<span class="wm-s">/</span>index</span>')
+    return '<span class="mk" aria-hidden="true">/</span><span class="wm">get<span class="s">/</span>mcp<span class="s">/</span>index</span>'
 
 
 def head():
@@ -33,19 +37,23 @@ def head():
 
 
 def header(active=""):
+    if active in ("", "/"):
+        active = "/"
     links = "".join(
         f'<a href="{u}"' + (' aria-current="page"' if u == active else "") + f'>{html.escape(n)}</a>' for n, u in NAV)
     return (
-        '<header class="site"><div class="wrap site-in">'
-        f'<a class="brand" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
-        f'<nav class="site-nav" aria-label="Primary">{links}</nav>'
-        '<a class="site-search" href="/#index" data-search>Search <kbd>⌘K</kbd></a>'
+        '<header class="hd"><div class="wrap">'
+        f'<a class="logo" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
+        f'<nav class="nav" id="sitenav" aria-label="Primary">{links}</nav>'
+        f'<a class="kbar" href="/#index" data-search>{_SEARCH}<span>Search <span id="kcount">servers</span></span><span class="kbd">⌘K</span></a>'
         '<div class="tt" role="group" aria-label="Theme">'
-        '<button type="button" data-theme-toggle data-theme-value="dark" aria-label="Dark theme" aria-pressed="true">'
+        '<button type="button" class="d" data-theme-toggle data-theme-value="dark" aria-label="Dark theme" aria-pressed="true">'
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>'
-        '<button type="button" data-theme-toggle data-theme-value="light" aria-label="Light theme" aria-pressed="false">'
+        '<button type="button" class="l" data-theme-toggle data-theme-value="light" aria-label="Light theme" aria-pressed="false">'
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></button>'
         '</div>'
+        f'<a class="ib s" href="/#index" data-search aria-label="Search">{_SEARCH}</a>'
+        f'<button class="ib" type="button" data-menu aria-label="Menu">{_MENU}</button>'
         '</div></header>'
     )
 
@@ -82,8 +90,13 @@ def footer(year=None):
         for h, links in FOOT_NAV)
     fam = [f'<a href="{u}" title="{html.escape(d)}">{html.escape(n)}</a>' for n, u, d in FAMILY]
     family = ", ".join(fam[:-1]) + " and " + fam[-1]
+    dock = (
+        '<div class="dock" id="mobiledock"><form class="search" action="/" method="get" role="search">'
+        f'{_SEARCH}<input class="q" name="q" type="search" placeholder="Search servers" aria-label="Search servers" enterkeyhint="search">'
+        f'<button class="go" type="submit" aria-label="Search">{_SEARCH}</button></form></div>'
+    )
     return (
-        '<footer class="site-foot"><div class="wrap">'
+        dock + '<footer class="site-foot"><div class="wrap">'
         f'<div class="foot-top"><a class="brand" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
         f'<p class="foot-tag">{html.escape(TAGLINE)}</p></div>'
         f'<nav class="foot-cols" aria-label="Footer">{cols}</nav>'

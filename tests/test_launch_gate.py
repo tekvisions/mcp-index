@@ -52,9 +52,9 @@ class Ranking(unittest.TestCase):
     def test_bars_are_linear_to_the_leader(self):
         top = [dict(TOP[0], npm_weekly=3_000_000), dict(TOP[1], npm_weekly=1_000_000)]
         home, _ = home_pages(top)
-        rows = re.findall(r'<div class="ticks" aria-hidden="true">(.*?)</div>', home)
-        self.assertEqual([r.count('class="on"') for r in rows], [24, 8])
-        self.assertIn("npm / week", home)
+        widths = re.findall(r'<div class="bar" aria-hidden="true"><i style="width:(\d+)%"></i></div>', home)
+        self.assertEqual(widths, ["100", "33"])
+        self.assertIn("/wk", home)
 
 
 class IndexTiers(unittest.TestCase):

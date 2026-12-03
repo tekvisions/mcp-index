@@ -112,7 +112,8 @@ class Machine(unittest.TestCase):
                 self.assertIn(path, text)
             llms = (ROOT / "llms.txt").read_text()
             self.assertIn("FIREWORKS_API_KEY", llms)
-            self.assertIn("accounts/fireworks/models/glm-5p3-flash", llms)
+            self.assertIn("accounts/fireworks/routers/glm-5p3-flash-us", llms)
+            self.assertIn("https://us.api.fireworks.ai/inference/v1", text)
             self.assertNotIn("ZAI_API_KEY", llms)
             self.assertNotIn("ZAI_API_KEY", text)
 

@@ -57,13 +57,13 @@ test('askGLM calls Fireworks chat completions and honors base and model override
     delete process.env.FIREWORKS_MODEL;
     process.env.FIREWORKS_API_KEY = 'fw-test';
     assert.equal(await lib.askGLM('sys', 'user'), '{"slugs":["playwright"]}');
-    assert.equal(calls[0].url, 'https://api.fireworks.ai/inference/v1/chat/completions');
+    assert.equal(calls[0].url, 'https://us.api.fireworks.ai/inference/v1/chat/completions');
     assert.equal(calls[0].opts.headers.authorization, 'Bearer fw-test');
-    assert.equal(JSON.parse(calls[0].opts.body).model, 'accounts/fireworks/models/glm-5p3-flash');
-    process.env.FIREWORKS_BASE_URL = 'https://us.api.fireworks.ai/inference/v1/';
+    assert.equal(JSON.parse(calls[0].opts.body).model, 'accounts/fireworks/routers/glm-5p3-flash-us');
+    process.env.FIREWORKS_BASE_URL = 'https://api.fireworks.ai/inference/v1/';
     process.env.FIREWORKS_MODEL = 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-us';
     await lib.askGLM('sys', 'user');
-    assert.equal(calls[1].url, 'https://us.api.fireworks.ai/inference/v1/chat/completions');
+    assert.equal(calls[1].url, 'https://api.fireworks.ai/inference/v1/chat/completions');
     assert.equal(JSON.parse(calls[1].opts.body).model, 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-us');
     global.fetch = async () => { throw new Error('timeout'); };
     assert.equal(await lib.askGLM('sys', 'user'), null);

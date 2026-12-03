@@ -186,11 +186,11 @@ async function handle(req, res, run) {
 }
 
 function fireworksModel() {
-  return process.env.FIREWORKS_MODEL || "accounts/fireworks/models/glm-5p3-flash";
+  return process.env.FIREWORKS_MODEL || "accounts/fireworks/routers/glm-5p3-flash-us";
 }
 
 function fireworksBase() {
-  return (process.env.FIREWORKS_BASE_URL || "https://api.fireworks.ai/inference/v1").replace(/\/+$/, "");
+  return (process.env.FIREWORKS_BASE_URL || "https://us.api.fireworks.ai/inference/v1").replace(/\/+$/, "");
 }
 
 async function askGLM(system, user) {

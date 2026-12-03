@@ -40,8 +40,6 @@ def page(title, desc, canonical, crumbs, body, extra_ld=()):
         for i, (n, u) in enumerate(crumbs)) + "</nav>"
     cut = body.find("</h1>")
     heading, rest = (body[:cut + 5], body[cut + 5:]) if body.startswith("<h1>") and cut > 0 else ("", body)
-    seed = sum(map(ord, canonical)) % 7 / 20
-    peaks = [(0.68 + seed / 2, 0.58, 1.0), (0.9 - seed / 3, 0.28, 0.45), (0.55 + seed, 0.84, 0.35)]
     active = next((u for _, u in shell.NAV if u != "/" and canonical.replace(SITE, "").startswith(u.rstrip("/"))), "")
     return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
             f"<title>{esc(title)}</title><meta name=\"description\" content=\"{esc(desc)}\"><link rel=\"canonical\" href=\"{esc(canonical)}\">"
@@ -49,8 +47,7 @@ def page(title, desc, canonical, crumbs, body, extra_ld=()):
             f"<meta property=\"og:site_name\" content=\"{shell.BRAND}\">"
             f"<meta property=\"og:url\" content=\"{esc(canonical)}\"><meta property=\"og:image\" content=\"{SITE}/og-20261030.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
             f"<script type=\"application/ld+json\">{ld(graph)}</script>{shell.head()}</head><body>{shell.header(active)}"
-            f"<section class=\"strip\">{shell.terrain(peaks)}<div class=\"wrap strip-in\">{nav}{heading}</div></section>"
-            f"<main class=\"detail hub\"><div class=\"wrap\">{rest}</div></main>{shell.footer()}{shell.scripts()}</body></html>")
+            f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{heading}{rest}</div></main>{shell.footer()}{shell.scripts()}</body></html>")
 
 
 def not_found():

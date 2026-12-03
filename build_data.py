@@ -604,6 +604,22 @@ _ACRONYMS = {"mcp": "MCP", "api": "API", "ai": "AI", "sql": "SQL", "aws": "AWS",
              "cli": "CLI", "sdk": "SDK", "pdf": "PDF", "seo": "SEO", "crm": "CRM", "http": "HTTP", "url": "URL", "db": "DB", "id": "ID", "io": "IO", "json": "JSON"}
 
 
+def _monogram(label):
+    """Two-letter mark. Playwright MCP -> PW (play + wright), two words -> their initials."""
+    words = re.sub(r"\s+mcp\b", "", label or "", flags=re.I).strip() or "M"
+    parts = re.findall(r"[A-Za-z0-9]+", words) or ["M"]
+    if len(parts) >= 2:
+        return (parts[0][0] + parts[1][0]).upper()
+    word = parts[0]
+    low = word.lower()
+    for chunk in ("wright", "light", "smith", "stone", "wood", "berg"):
+        i = low.find(chunk)
+        if i > 0:
+            return (word[0] + word[i]).upper()
+    second = next((c for c in word[1:] if c.lower() not in "aeiou"), word[-1])
+    return (word[0] + second).upper()
+
+
 def display_name(title, name):
     """Readable server name. Publisher titles that are slug-shaped
     ("playwright-mcp", "mcp_aws_s3-server") become "Playwright MCP"; real titles stay."""
@@ -816,17 +832,24 @@ def _quick_install(setup, e, attr):
     if not items:
         return ""
     tabs = "".join(f'<button type="button" class="qtab{" on" if i == 0 else ""}" data-qtab="{i}">{e(n)}</button>' for i, (n, _, _) in enumerate(items))
-    panels = "".join(
-        f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code>'
-        f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">copy</button></pre>'
-        + (f'<p class="run-note">{e(note)}</p>' if note else "") + "</div>"
-        for i, (n, code, note) in enumerate(items))
+    panels = []
+    for i, (n, code, note) in enumerate(items):
+        prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$ </span>'
+        panels.append(
+            f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><pre class="code" data-copy="{attr(code)}"><code>{prompt}{e(code)}</code>'
+            f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">copy</button></pre>'
+            + (f'<p class="run-note">{e(note)}</p>' if note else "") + "</div>")
+    panels = "".join(panels)
     return f'<div class="quick-install"><div class="tabs tw" role="group" aria-label="Install by AI app">{tabs}</div>{panels}</div>'
 
 
 def _access_badges(name, transport, setup):
     bits = []
-    if name and not name.startswith("io.github."):
+    owner, _kind = owner_of(name)
+    if owner:
+        shown_owner = owner[:1].upper() + owner[1:] if owner else owner
+        bits.append(f'<span class="badge b-ok">{html.escape(shown_owner)} namespace</span>')
+    elif name and not name.startswith("io.github."):
         bits.append('<span class="badge b-ok">Vendor namespace</span>')
     if transport == "Remote":
         bits.append('<span class="badge">Remote · HTTP</span>')
@@ -841,7 +864,7 @@ def _access_badges(name, transport, setup):
     elif headers:
         bits.append('<span class="badge b-warn">Auth header</span>')
     elif setup and not setup.get("blocked"):
-        bits.append('<span class="badge b-ok">No auth declared</span>')
+        bits.append('<span class="badge b-ok">No auth</span>')
     else:
         bits.append('<span class="badge">Auth not declared</span>')
     return '<div class="chips badges">' + "".join(bits) + "</div>"
@@ -1064,7 +1087,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         # primary actions
         actions = []
         if repo:
-            actions.append(f'<a class="primary" href="{attr(repo)}" target="_blank" rel="noopener nofollow">View source ↗</a>')
+            actions.append(f'<a class="primary" href="{attr(repo)}" target="_blank" rel="noopener nofollow">Source ↗</a>')
         if web:
             actions.append(f'<a class="ghost" href="{attr(web)}" target="_blank" rel="noopener nofollow">Website ↗</a>')
         actions.append(f'<a class="ghost" href="https://registry.modelcontextprotocol.io/?search={urllib.parse.quote(name, safe="")}" target="_blank" rel="noopener nofollow">Registry entry ↗</a>')
@@ -1076,21 +1099,24 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         if snippet:
             verb_badge = f'<span class="run-verb">{e(verb)}</span>' if verb else ""
             quick = _quick_install(client_setup(s), e, attr)
-            if verb == "remote":
+            note = f'<p class="run-note">{e(snippet_note)}</p>'
+            if quick:
+                install_inner = quick + note
+            elif verb == "remote":
                 install_inner = (
-                    f'{quick}<div class="run-head"><span class="run-label">Connect · {e(reg_label)}</span>{verb_badge}</div>'
+                    f'<div class="run-head"><span class="run-label">Connect · {e(reg_label)}</span>{verb_badge}</div>'
                     f'<pre class="code" data-copy="{attr(snippet)}"><code>{e(snippet)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
-                    f'<p class="run-note">{e(snippet_note)}</p>'
+                    + note
                 )
             else:
                 install_inner = (
-                    f'{quick}<div class="run-head"><span class="run-label">Install · {e(reg_label)}</span>{verb_badge}</div>'
+                    f'<div class="run-head"><span class="run-label">Install · {e(reg_label)}</span>{verb_badge}</div>'
                     f'<pre class="code" data-copy="{attr(snippet)}"><code><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
-                    f'<p class="run-note">{e(snippet_note)}</p>'
+                    + note
                 )
-            install_block = f'<section class="d-card run" id="install"><h2 class="d-h">Install &amp; connect</h2>{install_inner}</section>'
+            install_block = f'<section class="card install-line" id="install"><div class="sec-h" style="margin-bottom:12px"><h2>Install in one line</h2><span class="dim">Pick your AI app</span></div>{install_inner}</section>'
         else:
-            install_block = ('<section class="d-card run" id="install"><h2 class="d-h">Install &amp; connect</h2>'
+            install_block = ('<section class="card install-line" id="install"><div class="sec-h" style="margin-bottom:12px"><h2>Install in one line</h2><span class="dim">Pick your AI app</span></div>'
                              f'<p class="run-note">{e(snippet_note)}</p></section>')
 
         # ── recency lifecycle arc (honest: existence span + freshness) ──
@@ -1236,27 +1262,41 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             )
 
         npm_w = s.get("npm_weekly") if isinstance(s.get("npm_weekly"), int) else None
-        height = 0.55 + 0.45 * min(1.0, max(0.0, (math.log10(npm_w) - 3) / 4)) if npm_w else 0.75
-        figs = "".join(x for x in (
-            f'<div><b>{npm_w:,}</b> npm / week</div>' if npm_w else "",
-            f'<div><b>{gh["stars"]:,}</b> stars · {e(gh.get("fetched") or "")}</div>' if gh and isinstance(gh.get("stars"), int) else "",
-            '<div>summit height = installs (log)</div>' if npm_w else ""))
-        side = setup_block.replace('class="d-card run"', 'class="install run"', 1) if setup_block else install_block.replace('class="d-card run"', 'class="install run"', 1)
+        shown = display_name(title, name)
+        mono = _monogram(shown)
+        ver = s.get("version")
+        ns_line = e(name) + (f" · v{e(ver)}" if ver and ver not in ("—", "-") else "")
+        badges = _access_badges(name, transport, setup)
+        extra_pills = []
+        if _pkg_ident(s, "npm") or "npm" in (s.get("registries") or []):
+            extra_pills.append('<span class="badge">npm</span>')
+        if gh and gh.get("license"):
+            extra_pills.append(f'<span class="badge">{e(gh["license"])}</span>')
+        if extra_pills:
+            badges = badges.replace("</div>", "".join(extra_pills) + "</div>", 1)
+        stat_cards = []
+        if npm_w:
+            stat_cards.append(f'<div class="card stat"><div class="v">{npm_w:,}</div><div class="k">npm / week</div></div>')
+        if gh and isinstance(gh.get("stars"), int):
+            stat_cards.append(f'<div class="card stat"><div class="v">{gh["stars"]:,}</div><div class="k">GitHub stars</div></div>')
+        stats_html = f'<div class="grid g4 m2" style="margin-top:24px">{"".join(stat_cards)}</div>' if stat_cards else ""
+        side = setup_block.replace('class="d-card run"', 'class="install run"', 1) if setup_block else ""
         body = (
-            '<main class="detail">'
-            f'<section class="strip summit">{shell.terrain([(0.7, 0.45, height), (0.9, 0.8, 0.3)])}<div class="wrap strip-in">'
+            '<main class="detail"><div class="wrap">'
             '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span class="sep">/</span>'
-            f'<a href="/categories/">Categories</a><span class="sep">/</span><a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
+            f'<a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
             f'<span>{e(title)}</span></nav>'
-            f'<h1>{e(display_name(title, name))}</h1>'
-            f'{new_badge}{_access_badges(name, transport, setup)}'
-            f'<p class="by">{e(" · ".join(part for part in (health_word, transport if transport and transport.lower() != "unknown" else "", reg_label) if part))} <span class="d-name" data-copy="{attr(name)}" title="Click to copy the registry name"><code>{e(name)}</code> <span class="ncopy copy">copy</span></span></p>'
-            '</div>' + (f'<div class="summit-figs">{figs}</div>' if figs else '') + '</section>'
-            '<div class="wrap d-layout"><div class="d-main">'
-            f'{summary_html}{desc_html}{signals_html}'
-            f'<div class="d-actions">{actions_html}</div>'
+            f'<div class="srv" style="margin-top:20px"><span class="mark">{e(mono)}</span><div style="min-width:0">'
+            f'<h1>{e(shown)}</h1>'
+            f'{new_badge}'
+            f'<div class="mono dim">{ns_line}</div></div></div>'
+            f'{badges}'
+            f'{desc_html}{install_block}'
+            f'<div class="ext"><div class="d-actions">{actions_html}</div></div>'
+            f'{stats_html}'
+            '<div class="d-layout"><div class="d-main">'
+            f'{summary_html}{signals_html}'
             f'{facts}'
-            f'{install_block if setup_block else ""}'
             f'{recency_block}'
             f'{value_html}'
             f'{about_block}'
@@ -1273,7 +1313,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<div>Published · <b>{e(_fmt_date(s.get("published_at")))}</b></div>'
             f'<div>Updated · <b>{e(_fmt_date(s.get("updated_at")))}</b></div>'
             f'<div>Source · <b>official Model Context Protocol registry</b></div>'
-            f'</div></div><aside class="d-side" aria-label="Install">{side}</aside></div></main>'
+            f'</div></div><aside class="d-side" aria-label="Install">{side}</aside></div></div></main>'
         )
 
         page = head_top + head_dyn + head_static + nav + body + footer + theme_js

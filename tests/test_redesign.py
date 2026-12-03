@@ -1,4 +1,4 @@
-"""Contour Signal redesign: one shell everywhere, self-hosted fonts, brand in titles, data-backed terrain."""
+"""Shared shell, self-hosted fonts, brand in titles, Concept D home without a contour map."""
 import json, pathlib, re, tempfile, unittest
 
 import build_data, hubs, release_pipeline, shell
@@ -24,10 +24,11 @@ def home_pages(top):
 
 class Shell(unittest.TestCase):
     def test_header_carries_the_m1_wordmark_and_one_brand_string(self):
-        h = shell.header("/remote/")
+        h = shell.header("/stats/")
         self.assertIn('aria-label="get/mcp/index home"', h)
-        self.assertIn('get<span class="wm-s">/</span><span class="wm-m">mcp</span><span class="wm-s">/</span>index', h)
-        self.assertIn('href="/remote/" aria-current="page"', h)
+        self.assertIn('<span class="mk" aria-hidden="true">/</span>', h)
+        self.assertIn('get<span class="s">/</span>mcp<span class="s">/</span>index', h)
+        self.assertIn('href="/stats/" aria-current="page"', h)
         self.assertEqual(shell.SUFFIX, " | getmcpindex")
 
     def test_no_page_type_loads_google_fonts(self):
@@ -38,33 +39,37 @@ class Shell(unittest.TestCase):
             self.assertIn("/fonts/schibsted-grotesk-latin.woff2", text)
             self.assertIn('<script src="/site.js" defer></script>', text)
 
-    def test_hub_heading_sits_in_a_terrain_strip(self):
+    def test_hub_heading_has_no_contour_strip(self):
         page = hubs.page("T", "d", hubs.SITE + "/stats/", [("Home", hubs.SITE + "/")], "<h1>Stats</h1><p>body</p>")
-        strip = page[page.index('<section class="strip">'):page.index("</section>")]
-        self.assertIn('<canvas class="terrain"', strip)
-        self.assertIn("<h1>Stats</h1>", strip)
-        self.assertIn('aria-current="page"', page)
+        self.assertNotIn('<canvas class="terrain"', page)
+        self.assertIn("<h1>Stats</h1>", page)
+        self.assertIn('href="/stats/" aria-current="page"', page)
+        self.assertIn('class="dock"', page)
 
 
 class Home(unittest.TestCase):
-    def test_ranking_rows_point_at_their_summits_and_copy_real_commands(self):
+    def test_ranking_rows_are_bars_and_copy_real_commands(self):
         home, page2 = home_pages(TOP)
-        self.assertEqual(re.findall(r'data-peak="(\d)"', home), ["0", "1"])
+        self.assertEqual(re.findall(r'data-rank="(\d)"', home), ["0", "1"])
         self.assertIn('data-copy="claude mcp add --transport stdio playwright-mcp -- npx -y @playwright/mcp"', home)
-        self.assertEqual(home.count("Copy install"), 1)  # no command, no button
+        self.assertEqual(home.count(">Install</button>"), 1)
         self.assertIn("9,076,986", home)
-        self.assertIn("Playwright · 9.08M/wk", home)
-        self.assertNotIn("<b>", home.split('id="rank-h"')[1].split("</section>")[0])
-        peaks = json.loads(re.search(r'data-peaks="([^"]+)"', home).group(1))
-        self.assertGreater(peaks[0][2], peaks[1][2])
+        self.assertIn('style="width:100%"', home)
+        self.assertIn('style="width:14%"', home)
+        rank = home.split('id="rank-h"')[1].split("</section>")[0]
+        self.assertIn("&lt;b&gt;", rank)
+        self.assertNotIn("docs <b>", rank)
+        self.assertNotIn('canvas class="terrain"', home)
+        self.assertIn('class="mk"', home)
+        self.assertIn("Context7", home.split("termcard")[1])
         self.assertIn('<a href="/category/browser-automation/">Browser Automation</a>', home)
-        self.assertNotIn('class="strip hero"', page2)
+        self.assertNotIn('id="home-hero"', page2)
         self.assertNotIn('id="rank-h"', page2)
 
     def test_without_signals_the_ranking_is_left_out(self):
         home, _ = home_pages([])
         self.assertNotIn('id="rank-h"', home)
-        self.assertIn('<canvas class="terrain"', home)
+        self.assertNotIn('canvas class="terrain"', home)
 
     def test_top_installed_ranks_by_weekly_npm_downloads(self):
         rows = [{"slug": "a", "name": "io.github.x/a", "title": "A", "npm_weekly": 10, "packages": [{"registryType": "npm", "identifier": "a", "transport": {"type": "stdio"}}]},
