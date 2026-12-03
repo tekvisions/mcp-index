@@ -65,6 +65,12 @@ class Home(unittest.TestCase):
         self.assertIn('<a href="/category/browser-automation/">Browser Automation</a>', home)
         self.assertNotIn('id="home-hero"', page2)
         self.assertNotIn('id="rank-h"', page2)
+        hero = home.split('id="home-hero"')[1].split('id="rank-h"')[0]
+        self.assertIn('<button class="go" type="submit"><svg', hero)
+        css = (ROOT / "style.css").read_text()
+        self.assertIn(".search .go span{display:none}", css)
+        self.assertIn(".termcard .tabs{background:#141312", css)
+        self.assertIn(".termcard .tabs>span.on{background:#23201E;color:#F7F5F0", css)
 
     def test_without_signals_the_ranking_is_left_out(self):
         home, _ = home_pages([])

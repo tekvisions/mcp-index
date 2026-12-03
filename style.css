@@ -222,6 +222,9 @@ a.kbar{color:inherit}
 .search button.go{border:0;cursor:pointer;font:inherit}
 .herog{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:48px;align-items:center}
 .termcard{padding:0;overflow:hidden;background:var(--term);border-color:var(--termline);color:var(--termink)}
+.termcard .tabs{background:#141312;border-color:rgba(255,255,255,.08)}
+.termcard .tabs>span{color:#BDB5AC}
+.termcard .tabs>span.on{background:#23201E;color:#F7F5F0;box-shadow:inset 0 -2px 0 #FF6B2C}
 .srv{display:flex;align-items:center;gap:16px}
 .mark{width:56px;height:56px;border-radius:14px;background:var(--elev);border:1px solid var(--line2);display:grid;place-items:center;font:700 19px var(--mono);color:var(--acc);flex:none}
 .install-line{border-color:var(--accline);margin-top:20px}
