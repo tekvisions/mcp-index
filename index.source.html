@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MCP Server List: Search the Official Registry | getmcpindex</title>
-<meta name="description" content="Search every active server in the official Model Context Protocol registry: install commands, transports and dated updates for each MCP server, refreshed daily.">
-<meta property="og:title" content="getmcpindex: every active server in the official MCP registry">
-<meta property="og:description" content="Search the official MCP registry and copy a one-line install for Claude Code, Cursor, Codex, Gemini CLI, OpenCode and ChatGPT.">
+<title>Searchable Official MCP Registry | getmcpindex</title>
+<meta name="description" content="The searchable official MCP registry. Every active server, with a one-line install for Claude Code, Cursor, Codex, ChatGPT and Gemini, rebuilt daily.">
+<meta property="og:title" content="Searchable Official MCP Registry | getmcpindex">
+<meta property="og:description" content="The searchable official MCP registry. Every active server, with a one-line install for Claude Code, Cursor, Codex, ChatGPT and Gemini, rebuilt daily.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="getmcpindex">
 <meta property="og:image" content="https://getmcpindex.com/og-20261030.png">
 <meta property="og:url" content="https://getmcpindex.com/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="getmcpindex: every active server in the official MCP registry">
-<meta name="twitter:description" content="Search the official MCP registry and copy a one-line install for Claude Code, Cursor, Codex, Gemini CLI, OpenCode and ChatGPT.">
+<meta name="twitter:title" content="Searchable Official MCP Registry | getmcpindex">
+<meta name="twitter:description" content="The searchable official MCP registry. Every active server, with a one-line install for Claude Code, Cursor, Codex, ChatGPT and Gemini, rebuilt daily.">
 <link rel="canonical" href="https://getmcpindex.com/">
 <link rel="alternate" type="text/plain" title="LLM-readable summary" href="/llms.txt">
 <link rel="alternate" type="application/rss+xml" title="getmcpindex: every Model Context Protocol server" href="/rss.xml">
@@ -22,29 +22,46 @@
 {
   "@context":"https://schema.org",
   "@graph":[
-    {"@type":"WebSite","@id":"https://getmcpindex.com/#website","url":"https://getmcpindex.com/","name":"getmcpindex","alternateName":["get/mcp/index","getmcpindex.com"],"description":"A searchable daily snapshot of the official MCP registry, with install commands for every listed server.","inLanguage":"en","publisher":{"@id":"https://kymatalabs.com/#org"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://getmcpindex.com/?q={search_term_string}"},"query-input":"required name=search_term_string"}},
+    {"@type":"WebSite","@id":"https://getmcpindex.com/#website","url":"https://getmcpindex.com/","name":"getmcpindex","alternateName":["get/mcp/index","getmcpindex.com","the searchable official MCP registry"],"description":"The searchable official MCP registry: a daily snapshot with install commands for every listed server.","inLanguage":"en","publisher":{"@id":"https://kymatalabs.com/#org"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://getmcpindex.com/?q={search_term_string}"},"query-input":"required name=search_term_string"}},
     {"@type":"Organization","@id":"https://kymatalabs.com/#org","name":"Kymata Labs","url":"https://kymatalabs.com/"}
   ]
 }
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is getmcpindex?", "acceptedAnswer": {"@type": "Answer", "text": "A searchable daily snapshot of server records from the official Model Context Protocol registry, with install commands for common AI apps. A listing is not a safety, quality, license or availability certification."}}, {"@type": "Question", "name": "How are entries ordered?", "acceptedAnswer": {"@type": "Answer", "text": "The catalog is ordered by the recorded registry update timestamp, newest first. The weekly ranking uses npm downloads for the last full week; neither is a quality rating."}}, {"@type": "Question", "name": "How current is the catalog?", "acceptedAnswer": {"@type": "Answer", "text": "It is rebuilt daily from a complete traversal of the official registry, and the snapshot date is shown on the page."}}, {"@type": "Question", "name": "Who publishes getmcpindex?", "acceptedAnswer": {"@type": "Answer", "text": "Kymata Labs. Related directories are listed at indexes.kymatalabs.com."}}]}
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is getmcpindex?", "acceptedAnswer": {"@type": "Answer", "text": "getmcpindex is the searchable official MCP registry: a daily snapshot of server records from the Model Context Protocol registry, with install commands for common AI apps. A listing is not a safety, quality, license or availability certification."}}, {"@type": "Question", "name": "How are entries ordered?", "acceptedAnswer": {"@type": "Answer", "text": "The catalog is ordered by the recorded registry update timestamp, newest first. The weekly ranking uses npm downloads for the last full week; neither is a quality rating."}}, {"@type": "Question", "name": "How current is the catalog?", "acceptedAnswer": {"@type": "Answer", "text": "It is rebuilt daily from a complete traversal of the official registry, and the snapshot date is shown on the page."}}, {"@type": "Question", "name": "Who publishes getmcpindex?", "acceptedAnswer": {"@type": "Answer", "text": "Kymata Labs. Related directories are listed at indexes.kymatalabs.com."}}]}
 </script>
 </head>
 <body>
 <!--shell:header-->
 
-<section class="strip hero" aria-label="The registry as terrain">
-<!--home:terrain-->
-<!--home:pins-->
-<div class="wrap strip-in">
-  <h1>Pick a server. Paste one line.</h1>
-  <form class="search-line" role="search" action="/" method="get">
-    <label for="hq">search <span id="hcount">the official MCP registry</span> <kbd>⌘K</kbd></label>
-    <input id="hq" name="q" type="search" placeholder="browser, postgres, docs…" autocomplete="off">
-  </form>
+<!--home:top-->
+<section class="wrap ann" id="home-hero" aria-label="Search the official MCP registry" style="padding-top:48px">
+<div class="glow"></div>
+<canvas id="amb" class="hide-m" aria-hidden="true" style="position:absolute;right:-40px;top:-40px;width:560px;height:420px;opacity:.55;pointer-events:none;z-index:-1"></canvas>
+<div class="herog">
+  <div style="min-width:0">
+    <span class="badge b-ok" id="official-pill">Official MCP registry · read daily · <span id="snapday">the latest read</span></span>
+    <h1 style="margin-top:16px">The searchable <em>official</em> MCP registry.</h1>
+    <p class="lead" style="margin-top:16px"><span id="hcount">the official MCP registry</span></p>
+    <form class="search" role="search" action="/" method="get" style="margin-top:24px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input class="q" id="hq" name="q" type="search" placeholder="Search postgres, figma, git, blender…" autocomplete="off" enterkeyhint="search" aria-label="Search servers">
+      <span class="kbd hide-m">⌘K</span>
+      <button class="go" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span></button>
+    </form>
+    <div class="scrollx" style="margin-top:16px">
+      <a class="pill ai" href="/claude-code/">Claude Code</a>
+      <a class="pill ai" href="/cursor/">Cursor</a>
+      <a class="pill ai" href="/codex/">Codex</a>
+      <a class="pill ai" href="/chatgpt/">ChatGPT</a>
+      <a class="pill ai" href="/gemini/">Gemini</a>
+      <a class="pill ai" href="/guides/">Windsurf</a>
+    </div>
+    <span id="liveline" hidden>Official MCP registry snapshot</span>
+    <div class="meta-row" id="metarow" hidden></div>
+  </div>
+  <!--home:terminal-->
 </div>
-<div class="legend"><b>Reading the terrain</b><span id="liveline" hidden>Official MCP registry snapshot</span>each summit is a server<br>height = weekly npm installs (log)<br>search flattens the ones that don't match<div class="meta-row" id="metarow" hidden></div></div>
 </section>
 
 <!--home:ranking-->
@@ -62,7 +79,7 @@
   <div>
   <div class="movers" id="movers" hidden role="region" aria-label="Biggest movers in the index"></div>
   <div class="controls">
-    <label class="search">
+    <label class="catalog-search">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <input id="q" type="search" placeholder="name, description, vendor…" autocomplete="off" spellcheck="false" aria-label="Search servers">
       <span class="clear" id="clear" style="display:none">clear ✕</span>
@@ -84,11 +101,24 @@
   </div>
 </section>
 
+<section class="wrap split" id="stack" aria-labelledby="stack-h">
+  <h2 id="stack-h">Build my MCP stack</h2>
+  <div>
+    <form class="stack-form">
+      <label for="stack-q">What are you building?</label>
+      <input id="stack-q" name="prompt" maxlength="500" autocomplete="off" placeholder="Next.js app with Postgres">
+      <button class="btn-line" type="submit">Build stack</button>
+    </form>
+    <div class="stack-out"><!--home:stack--></div>
+    <p class="note">Picks come only from the official registry and real install counts. Suggestions can be wrong; check each server page before connecting. Set FIREWORKS_API_KEY to ask Fireworks.</p>
+  </div>
+</section>
+
 <section class="geo-about">
   <h2>About getmcpindex</h2>
   <p class="intro">getmcpindex makes the official MCP registry searchable and adds a one-line install for each server. It does not run or test servers, and a listing is not an endorsement.</p>
   <div class="geo-faq">
-<div class="q"><h3>What is getmcpindex?</h3><p>A searchable daily snapshot of server records from the official Model Context Protocol registry, with install commands for common AI apps. A listing is not a safety, quality, license or availability certification.</p></div>
+<div class="q"><h3>What is getmcpindex?</h3><p>getmcpindex is the searchable official MCP registry: a daily snapshot of server records from the Model Context Protocol registry, with install commands for common AI apps. A listing is not a safety, quality, license or availability certification.</p></div>
 <div class="q"><h3>How are entries ordered?</h3><p>The catalog is ordered by the recorded registry update timestamp, newest first. The weekly ranking uses npm downloads for the last full week; neither is a quality rating.</p></div>
 <div class="q"><h3>How current is the catalog?</h3><p>It is rebuilt daily from a complete traversal of the official registry, and the snapshot date is shown on the page.</p></div>
 <div class="q"><h3>Who publishes getmcpindex?</h3><p>Kymata Labs. Related directories are listed at indexes.kymatalabs.com.</p></div>
@@ -98,6 +128,8 @@
 <aside data-portfolio-ad="after-content" aria-label="Advertisement" hidden></aside>
 <!--shell:footer-->
 <!--shell:scripts-->
+<script src="/gl.js" defer></script>
+<script defer>document.addEventListener("DOMContentLoaded",function(){if(window.glAmbient)glAmbient("amb");});</script>
 <script src="app.js"></script>
 <script defer src="/advertising.js" data-host="getmcpindex.com" data-approved="false" data-consent-ready="false" data-slot="6939405217"></script>
 </body>

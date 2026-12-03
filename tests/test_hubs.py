@@ -55,8 +55,10 @@ class Hubs(unittest.TestCase):
             # the FAQ may ask the searched question; answers state namespace facts and never call a server official
             self.assertIn('Is there an official GitHub MCP server?', page)
             self.assertIn("GitHub organization namespace, which the registry grants only to an owner of that organization", page)
-            body = page.lower().replace('official mcp registry', '').replace('official model context protocol registry', '').replace('is there an official github mcp server?', '')
-            self.assertNotRegex(body, r'\bbest\b|\btop \d|\bofficial\b')
+            main = page.lower()
+            main = main[main.index("<main"):main.index("</main>")]
+            main = main.replace('official mcp registry', '').replace('official model context protocol registry', '').replace('is there an official github mcp server?', '')
+            self.assertNotRegex(main, r'\bbest\b|\btop \d|\bofficial\b')
             remote = (pathlib.Path(d) / 'remote/index.html').read_text()
             self.assertIn('As of 2026-12-01, 4 of the 5 listed servers', remote)
 

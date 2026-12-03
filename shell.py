@@ -9,15 +9,19 @@ import html
 
 BRAND = "getmcpindex"
 SUFFIX = " | " + BRAND
-THEME_DARK = "#0B3548"
-THEME_LIGHT = "#EFE8DE"
+THEME_DARK = "#0D0C0B"
+THEME_LIGHT = "#FAFAF8"
 
-NAV = (("Categories", "/categories/"), ("Remote servers", "/remote/"), ("Setup guides", "/guides/"), ("Registry stats", "/stats/"))
+NAV = (("Servers", "/"), ("Best", "/best-mcp-servers/"), ("Categories", "/categories/"), ("Guides", "/guides/"), ("Stats", "/stats/"))
+_SEARCH = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+           'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/>'
+           '<path d="m20 20-3.5-3.5"/></svg>')
+_MENU = ('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>')
 
 
 def wordmark():
-    return ('<span class="wm">get<span class="wm-s">/</span><span class="wm-m">mcp</span>'
-            '<span class="wm-s">/</span>index</span>')
+    return '<span class="mk" aria-hidden="true">/</span><span class="wm">get<span class="s">/</span>mcp<span class="s">/</span>index</span>'
 
 
 def head():
@@ -26,27 +30,37 @@ def head():
         f'<meta name="theme-color" content="{THEME_DARK}">'
         '<link rel="preload" href="/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>'
         '<link rel="icon" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">'
-        '<script>(function(){var d=document.documentElement;try{var t=localStorage.getItem("theme");'
-        'd.dataset.theme=t==="light"?"light":"dark";}catch(e){d.dataset.theme="dark";}d.classList.add("js");})();</script>'
+        '<script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem("theme");}catch(e){}'
+        'if(t!=="light"&&t!=="dark"){try{t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}catch(e){t="dark";}}'
+        'd.dataset.theme=t;d.classList.add("js");})();</script>'
     )
 
 
 def header(active=""):
+    if active in ("", "/"):
+        active = "/"
     links = "".join(
         f'<a href="{u}"' + (' aria-current="page"' if u == active else "") + f'>{html.escape(n)}</a>' for n, u in NAV)
     return (
-        '<header class="site"><div class="wrap site-in">'
-        f'<a class="brand" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
-        f'<nav class="site-nav" aria-label="Primary">{links}</nav>'
-        '<a class="site-search" href="/#index" data-search>Search <kbd>⌘K</kbd></a>'
-        '<button class="theme" type="button" data-theme-toggle aria-label="Theme dark, switch to light"><span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span><span class="theme-name">dark</span></button>'
+        '<header class="hd"><div class="wrap">'
+        f'<a class="logo" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
+        f'<nav class="nav" id="sitenav" aria-label="Primary">{links}</nav>'
+        f'<a class="kbar" href="/#index" data-search>{_SEARCH}<span>Search <span id="kcount">servers</span></span><span class="kbd">⌘K</span></a>'
+        '<div class="tt" role="group" aria-label="Theme">'
+        '<button type="button" class="d" data-theme-toggle data-theme-value="dark" aria-label="Dark theme" aria-pressed="true">'
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>'
+        '<button type="button" class="l" data-theme-toggle data-theme-value="light" aria-label="Light theme" aria-pressed="false">'
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></button>'
+        '</div>'
+        f'<a class="ib s" href="/#index" data-search aria-label="Search">{_SEARCH}</a>'
+        f'<button class="ib" type="button" data-menu aria-label="Menu">{_MENU}</button>'
         '</div></header>'
     )
 
 
 ORG = "Kymata Labs LLC"
 CONTACT = "contact@kymatalabs.com"
-TAGLINE = "Every server in the official MCP registry, read daily, with a one-line install."
+TAGLINE = "The searchable official MCP registry. Every server, read daily, with a one-line install."
 # Sister products, as listed on the other Kymata Labs sites' footers and /ai pages.
 FAMILY = (("Kymata Health", "https://kymatahealth.com", "Evidence-based health publication"),
           ("Keyspoken", "https://keyspoken.com", "On-device dictation for iPhone"),
@@ -54,9 +68,10 @@ FAMILY = (("Kymata Health", "https://kymatahealth.com", "Evidence-based health p
           ("Verse Made Simple", "https://www.versemadesimple.com", "Bible verses in three reading styles"),
           ("PercentEase", "https://www.percentease.com", "Percentage calculator"))
 FOOT_NAV = (
-    ("Browse", (("Search every server", "/#index"), ("Categories", "/categories/"), ("Servers by product", "/servers/"),
-                ("Remote servers", "/remote/"), ("Most installed this week", "/#rank-h"))),
-    ("Learn", (("Setup guides", "/guides/"), ("What is an MCP server", "/guides/what-is-an-mcp-server/"),
+    ("Browse", (("Search every server", "/#index"), ("Best MCP servers", "/best-mcp-servers/"), ("Categories", "/categories/"),
+                ("Servers by product", "/servers/"), ("Remote servers", "/remote/"), ("Most installed this week", "/#rank-h"))),
+    ("Learn", (("Setup guides", "/guides/"), ("Claude Code", "/claude-code/"), ("Cursor", "/cursor/"), ("Codex", "/codex/"),
+               ("ChatGPT", "/chatgpt/"), ("Gemini", "/gemini/"), ("What is an MCP server", "/guides/what-is-an-mcp-server/"),
                ("MCP config JSON", "/guides/mcp-config-json/"), ("Local vs remote", "/guides/local-vs-remote-mcp-servers/"),
                ("Registry stats", "/stats/"))),
     ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
@@ -75,8 +90,13 @@ def footer(year=None):
         for h, links in FOOT_NAV)
     fam = [f'<a href="{u}" title="{html.escape(d)}">{html.escape(n)}</a>' for n, u, d in FAMILY]
     family = ", ".join(fam[:-1]) + " and " + fam[-1]
+    dock = (
+        '<div class="dock" id="mobiledock"><form class="search" action="/" method="get" role="search">'
+        f'{_SEARCH}<input class="q" name="q" type="search" placeholder="Search servers" aria-label="Search servers" enterkeyhint="search">'
+        f'<button class="go" type="submit" aria-label="Search">{_SEARCH}</button></form></div>'
+    )
     return (
-        '<footer class="site-foot"><div class="wrap">'
+        dock + '<footer class="site-foot"><div class="wrap">'
         f'<div class="foot-top"><a class="brand" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
         f'<p class="foot-tag">{html.escape(TAGLINE)}</p></div>'
         f'<nav class="foot-cols" aria-label="Footer">{cols}</nav>'

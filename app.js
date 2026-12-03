@@ -125,6 +125,7 @@
   }
 
   function render(){
+    D.documentElement.classList.toggle("is-searching", !!state.q);
     var filtered=applySort(ALL.filter(matches));
     var shown=filtered.slice(0,limit);
     // animate first paint (all) or only the appended slice on load-more
@@ -322,5 +323,22 @@
       var qi=D.getElementById("q"); if(qi){ev.preventDefault();qi.focus();} load();
     }
   });
+  function qtext(el){ return el && el.value ? String(el.value).trim() : ""; }
+  function markSearching(){
+    var qi=D.getElementById("q"); if(!qi) return;
+    var on=!!qtext(qi);
+    D.documentElement.classList.toggle("is-searching", on);
+    if(!on || ALL.length) return;
+    var c=D.getElementById("count"); if(c) c.textContent="Searching…";
+    var rows=D.getElementById("rows");
+    if(rows && rows.innerHTML.indexOf('href="/s/')>=0) rows.innerHTML='<div class="loading">Searching…</div>';
+    load();
+  }
+  var qLive=D.getElementById("q");
+  if(qLive){
+    qLive.addEventListener("input", markSearching);
+    try{ var initial=new URL(location.href).searchParams.get("q"); if(initial && !qLive.value) qLive.value=initial; }catch(e){}
+    if(qtext(qLive)) markSearching();
+  }
   try{ if(new URL(location.href).searchParams.get("q")) load(); }catch(e){}
 })();
