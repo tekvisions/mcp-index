@@ -252,6 +252,7 @@ time{white-space:nowrap}
 .d-actions a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border:1px solid var(--line2);font-weight:600}
 @media(max-width:1000px){.d-side{order:-1}.d-layout:has(#install) .d-side{order:1}.d-main{display:flex;flex-direction:column}#install{order:-1}}
 @media(max-width:720px){.d-stats{padding-inline:16px}}
+@media(max-width:720px){.d-stats{padding-block:16px}}
 .summit-figs{padding-inline:40px}
 @media(max-width:720px){.summit-figs{margin-inline:16px}}
 @media(max-width:640px){.detail .d-layout{padding-top:8px}}
@@ -282,3 +283,9 @@ pre.code .copy{position:absolute;top:8px;right:8px;min-height:44px;min-width:44p
 .qtab{min-height:44px}
 @media(max-width:640px){.quick-install .tabs,.tabs.tw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.row{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+pre,pre.code,pre.blk{max-width:100%;overflow-x:auto;box-sizing:border-box}
+.new-flag{margin:12px 0 0}
+.new-flag .new,h1 .new:not(.d-move){display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:var(--elev);color:var(--ink2);font:650 12.5px/1 var(--sans);letter-spacing:0;vertical-align:middle}
+h1 .new:not(.d-move){margin-left:12px}
+.decl{color:var(--ink2)}
+.decl code{color:var(--ink)}
