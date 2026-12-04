@@ -35,10 +35,12 @@ def fixture():
               category="Browser Automation", version="0.0.86", npm_weekly=9303866,
               pkg="@playwright/mcp", repository="https://github.com/microsoft/playwright-mcp",
               github={"stars": 40396, "forks": 3526, "pushed_at": "2026-12-01T00:00:00Z", "license": "Apache-2.0", "fetched": "2026-12-02"},
-              claude_code="claude mcp add --transport stdio playwright-mcp -- npx -y @playwright/mcp")
+              claude_code="claude mcp add --transport stdio playwright-mcp -- npx -y @playwright/mcp",
+              no_auth=True)
     chrome = _srv(name="io.github.ChromeDevTools/chrome-devtools-mcp", title="Chrome DevTools MCP", slug="chrome-devtools",
                   description="MCP server for Chrome DevTools", category="Browser Automation", npm_weekly=2615295,
-                  pkg="chrome-devtools-mcp", repository="https://github.com/ChromeDevTools/chrome-devtools-mcp")
+                  pkg="chrome-devtools-mcp", repository="https://github.com/ChromeDevTools/chrome-devtools-mcp",
+                  no_auth=True, claude_code="claude mcp add --transport stdio chrome-devtools-mcp -- npx -y chrome-devtools-mcp")
     pilot = _srv(name="io.github.gAI-ventures/pilotfish", title="pilotfish", slug="pilotfish",
                  description="Hosted browsers", category="Browser Automation", npm_weekly=0, transport="Local",
                  repository="https://github.com/gAI-ventures/pilotfish")
@@ -79,7 +81,15 @@ def fixture():
         "categories": ["Browser Automation", "Docs & Knowledge"],
         "active_count": 35406,
         "category_counts": {"Browser Automation": 328, "Docs & Knowledge": 770},
-        "top": [pw, ctx],
+        "top": [pw, {
+            "title": "Fallow", "name": "io.github.fallow-rs/fallow", "slug": "fallow",
+            "description": "Codebase intelligence for TypeScript and JavaScript, exposed as structured MCP analysis tools.",
+            "transport": "Local", "npm_weekly": 2770914, "npm_fetched": "2026-12-02",
+        }, chrome, {
+            "title": "E2e", "name": "io.github.e2e-inc/e2e", "slug": "e2e",
+            "description": "Open live web and mobile app sessions from an e2e project to inspect the app and try locators.",
+            "transport": "Local", "npm_weekly": 1426772, "npm_fetched": "2026-12-02",
+        }, ctx],
         "query_layout": {"playwright": {"total": 38, "remote": 10, "local": 28, "recent": 24, "hits": hits}},
     }
 

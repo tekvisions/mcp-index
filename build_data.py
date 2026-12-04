@@ -835,7 +835,7 @@ def _quick_install(setup, e, attr):
     tabs = "".join(f'<button type="button" class="qtab{klass}{" on" if i == 0 else ""}" data-qtab="{i}">{e(n)}</button>' for i, (n, _, _, klass) in enumerate(items))
     panels = []
     for i, (n, code, note, _klass) in enumerate(items):
-        prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$ </span>'
+        prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$</span>'
         words = e(code) if ("\n" in code or code[:1] in "{[") else " ".join(f'<span class="w">{e(part)}</span>' for part in code.split(" "))
         panels.append(
             f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><div class="code" data-copy="{attr(code)}">{prompt}<span class="tx">{words}</span>'
@@ -1302,6 +1302,14 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         if gh and gh.get("pushed_at"):
             stat_cards.append(f'<div class="card stat"><div class="v">{e(shell.human_short(gh["pushed_at"]))}</div><div class="k">Last commit</div></div>')
         stats_html = f'<div class="grid g4 m2" style="margin-top:24px">{"".join(stat_cards)}</div>' if stat_cards else ""
+        prov_bits = []
+        if gh and gh.get("fetched"):
+            prov_bits.append(f"GitHub read {shell.human_short(gh['fetched'])}")
+        if isinstance(s.get("npm_weekly"), int) and s.get("npm_fetched"):
+            prov_bits.append(f"npm 7 days to {shell.human_short(s.get('npm_fetched'))}")
+        if s.get("updated_at"):
+            prov_bits.append(f"registry updated {shell.human_short(s.get('updated_at'))}")
+        prov_html = f'<p class="note" style="margin-top:8px">{" · ".join(prov_bits)}.</p>' if prov_bits else ""
         auth_word = "None"
         setup_auth = client_setup(s) or {}
         decl_auth = setup_auth.get("env") or setup_auth.get("headers") or []
@@ -1358,7 +1366,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<div class="chips" style="margin-top:16px">{badges}</div>'
             f'{desc_html}{install_block}'
             f'<div class="ext"><div class="d-actions">{actions_html}</div></div>'
-            f'{stats_html}'
+            f'{stats_html}{prov_html}'
             f'{summary_html}{signals_html}'
             f'{facts}'
             f'{recency_block}'

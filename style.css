@@ -199,6 +199,10 @@ table.t td:first-child{color:var(--ink);font-weight:550}table.t .n,table.t th.n{
 .code{align-items:flex-start}.code .pr{line-height:40px}.code .tx{white-space:pre-wrap;overflow-wrap:anywhere;-webkit-mask-image:none;mask-image:none;padding-top:8px;padding-bottom:6px}
 @media (max-width:640px){.hd .tt{margin-left:auto}.hd .ib.s{margin-left:0}}
 .dock.gone{transform:translateY(120%);opacity:0;pointer-events:none}.dock{transition:transform .2s,opacity .2s}
+.dock .search{min-width:0}
+.search .go{border:0}
+.search input.q{appearance:none;padding:0;background:transparent;border:0}
+.search input.q::placeholder{color:var(--ink3);opacity:1}
 @media (max-width:640px){pre.blk{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px}}
 @media (max-width:640px){.tabs.tw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.tabs.tw>span{justify-content:center;padding:0 6px;font-size:13.5px;white-space:nowrap}
 .tabs.tw3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.tw3>span{justify-content:center;padding:0 6px}}
@@ -219,7 +223,7 @@ canvas.terrain{display:none!important}
 .tt button{width:36px;height:32px;border:0;border-radius:7px;background:transparent;color:var(--ink3);display:grid;place-items:center;cursor:pointer}
 .tt button.on{background:var(--elev);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
 a.kbar{color:inherit}
-.search input.q,.search input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:500 18px var(--sans);outline:none}
+.search input.q,.search input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);outline:none}
 .search button.go{border:0;cursor:pointer;font:inherit}
 .herog{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:48px;align-items:center}
 .termcard{padding:0;overflow:hidden;background:var(--term);border-color:var(--termline);color:var(--termink)}
@@ -229,7 +233,7 @@ a.kbar{color:inherit}
 .srv{display:flex;align-items:center;gap:16px}
 .mark{width:56px;height:56px;border-radius:14px;background:var(--elev);border:1px solid var(--line2);display:grid;place-items:center;font:700 19px var(--mono);color:var(--acc);flex:none}
 .install-line{border-color:var(--accline);margin-top:20px}
-.install-line h2{font:700 16px/1.3 var(--sans);letter-spacing:0}
+.install-line h2{font:700 16px/1.55 var(--sans);letter-spacing:0}
 .install-line .sec-h{flex-direction:row;align-items:center}
 .nav a[aria-current=page]{color:var(--ink);background:var(--elev)}
 .qpanel{display:none}.qpanel.on{display:block;margin-top:12px}
@@ -239,6 +243,11 @@ a.kbar{color:inherit}
 .termbar i{width:10px;height:10px;border-radius:50%;background:#3D3833}
 .termpad{padding:24px;display:grid;gap:16px}
 .termhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.termhead b{font-size:18px}
+.termhead .mono{font-size:12.5px;margin-top:2px}
+.termlog{font-size:13px;line-height:1.8;color:#BDB5AC}
+.termlog .ok{color:#34D399}
+.termlog .pr{color:#FF6B2C}
 .srv h1{font-size:52px}
 @media(max-width:640px){.tt button{width:44px;height:44px}.hd.menu-open .nav{display:flex;flex-direction:column;position:absolute;left:0;right:0;top:60px;background:var(--hd);padding:8px 16px 16px;border-bottom:1px solid var(--line);z-index:30}.srv h1{font-size:40px}}
 time{white-space:nowrap}
@@ -282,6 +291,7 @@ pre.code code{white-space:pre-wrap}
 .rank .hide-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 pre.code .copy{position:absolute;top:8px;right:8px;min-height:44px;min-width:44px}
 .qtab{min-height:44px}
+.tabs>button.qtab{min-height:0;height:36px}
 @media(max-width:640px){.quick-install .tabs,.tabs.tw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.row{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 pre,pre.code,pre.blk{max-width:100%;overflow-x:auto;box-sizing:border-box}
@@ -291,7 +301,7 @@ pre,pre.code,pre.blk{max-width:100%;overflow-x:auto;box-sizing:border-box}
 .termhead .mono.dim,.termcard .mono.dim,.termcard .dim,.term .dim{color:var(--termdim)}
 .tabs>button{flex:none;height:36px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:600 14px var(--sans);white-space:nowrap;cursor:pointer}
 .tabs>button.on{background:var(--card);color:var(--ink);box-shadow:inset 0 -2px 0 var(--btn),0 0 0 1px var(--line)}
-@media(max-width:640px){.tabs.tw>button{justify-content:center;padding:0 6px;font-size:13px;white-space:normal;text-align:center;height:auto;min-height:44px}}
+@media(max-width:640px){.tabs.tw>button{justify-content:center;padding:0 6px;font-size:13.5px;white-space:nowrap;text-align:center;height:auto;min-height:44px}}
 .chips,.ext,.d-actions,.side,.d-main{max-width:100%;min-width:0}
 .badge{max-width:100%}
 @media(max-width:640px){.badge{white-space:normal;height:auto;min-height:26px}.d-grid{grid-template-columns:minmax(0,1fr)}.cell,.cell b,.cell a,.ext a{overflow-wrap:anywhere}}
@@ -307,18 +317,21 @@ table.ai-table td,table.ai-table th{overflow-wrap:anywhere}
 #official-pill,.herog .badge{white-space:normal;height:auto;min-height:26px;max-width:100%}
 .srv,.srv>div{min-width:0}
 .srv h1,.detail .mono{overflow-wrap:anywhere}
-.detail .mono.dim{color:var(--ink2)}
 @media(max-width:640px){.rank .r{white-space:normal;flex-wrap:wrap}}
 @media(max-width:1000px){.side>aside.stack{position:static}}
 @media(max-width:1000px){.side>.d-main{display:block}.side #install{order:0}}
-@media(max-width:640px){.hd .logo .mk{display:grid;width:28px;height:28px;font-size:14px}.srv h1{font-size:52px}}
-.detail .mono.dim{overflow-wrap:normal;word-break:normal}
+@media(max-width:640px){.side #install{margin-top:20px}}
+@media(max-width:640px){.srv h1{font-size:52px}}
+.detail .mono.dim{overflow-wrap:normal;word-break:normal;font-size:13px;margin-top:6px}
+.detail .d-desc{line-height:1.55}
 .detail .mono.dim .slug,.detail .mono.dim .ver{white-space:nowrap}
 .stat .v{white-space:nowrap}
 .quick-install .code{display:flex;align-items:flex-start}
 .quick-install .code .tx{flex:1;min-width:0;white-space:pre-wrap}
-@media(min-width:641px){.quick-install .code .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .quick-install .code .w{white-space:nowrap}
+.ext{margin-top:16px}
+.ext .d-actions{margin-top:0;gap:8px}
+.install-line .dim{font-size:13px}
 .quick-install pre.code .copy,.quick-install .code .copy{position:static}
 html.is-query #home-hero,html.is-query section[aria-labelledby="rank-h"],html.is-query .split,html.is-query .geo-about{display:none}
 html.is-query #qview{display:block}

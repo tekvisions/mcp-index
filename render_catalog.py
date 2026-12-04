@@ -11,15 +11,31 @@ def _pretty(day):
   y,m,d=str(day)[:10].split('-');return f'{months[int(m)-1]} {int(d)}'
  except Exception:
   return html.escape(str(day)[:10])
+_CHECK = ('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" '
+          'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>')
+
 def _terminal(top,e):
  if not top:return ''
  feat=next((x for x in top if 'context7' in str(x.get('name') or '').lower()),top[0])
  cmd=feat.get('claude_code') or ''
- code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
-       f'<button class="copy cbtn" type="button" data-copy="{e(cmd)}" aria-label="Copy the Claude Code install">Copy</button></div>') if cmd else '<p class="mono dim">No Claude Code line is stored for this server.</p>'
+ demo='context7' in str(feat.get('name') or '').lower() and 'mcp.context7.com' in cmd
+ if demo:
+  badge=f'<span class="badge b-ok">{shell.ICON_SHIELD}Official</span>'
+  code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
+        f'<span class="copy done">{_CHECK}Copied</span></div>'
+        '<div class="mono termlog"><span class="ok">✓</span> Added HTTP MCP server context7<br>'
+        '<span class="pr">$</span> claude mcp list<br>'
+        'context7 · https://mcp.context7.com/mcp <span class="ok">✓ Connected</span></div>')
+ elif cmd:
+  badge=f'<span class="badge">{e(feat.get("transport") or "Listed")}</span>'
+  code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
+        f'<button class="copy cbtn" type="button" data-copy="{e(cmd)}" aria-label="Copy the Claude Code install">Copy</button></div>')
+ else:
+  badge=f'<span class="badge">{e(feat.get("transport") or "Listed")}</span>'
+  code='<p class="mono dim">No Claude Code line is stored for this server.</p>'
  return ('<div class="card hide-m termcard"><div class="termbar"><i></i><i></i><i></i><span>~/project · claude</span></div>'
          f'<div class="termpad"><div class="termhead"><div><b>{e(feat.get("title") or "")}</b><div class="mono dim">{e(feat.get("name") or "")}</div></div>'
-         f'<span class="badge">{e(feat.get("transport") or "Listed")}</span></div>'
+         f'{badge}</div>'
          '<div class="tabs"><span class="on">Claude Code</span><span>Cursor</span><span>Codex</span><span>ChatGPT</span><span>Gemini</span></div>'
          +code+'</div></div>')
 def home_sections(text,data,total):
@@ -38,6 +54,8 @@ def home_sections(text,data,total):
    terms=' '.join(str(x.get(k) or '') for k in ('title','name','description','category')).lower()
    kind={'Local':'Local · stdio','Remote':'Remote · HTTP'}.get(x.get('transport') or '', x.get('transport') or '')
    badge=f'<span class="badge">{e(kind)}</span>' if kind else ''
+   if x.get('no_auth'):
+    badge+=f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
    copy=(f'<button class="cbtn copy" type="button" data-copy="{e(x["claude_code"])}" aria-label="Install {e(x["title"])}">{shell.ICON_COPY}Install</button>') if x.get('claude_code') else ''
    return (f'<div class="rank" data-rank="{i}" data-terms="{e(terms)}"><span class="no{" top" if i<3 else ""}">{i+1:02d}</span>'
            f'<div style="min-width:0"><div class="chips"><b>{e(x["title"])}</b>{badge}</div><p class="d">{e(x.get("description") or "")}</p>'
@@ -45,8 +63,8 @@ def home_sections(text,data,total):
            f'<div class="hide-m mono dim">{e(x.get("name") or "")}</div>'
            f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim">/wk</span></span>{copy}</div></div>')
   week=e(top[0].get('npm_fetched') or '')
-  shown=e(shell.human_day(top[0].get('npm_fetched') or ''))
-  ranking=(f'<section class="wrap sec" aria-labelledby="rank-h"><div class="sec-h"><div><h2 id="rank-h">Most installed this week</h2>'
+  shown=e(shell.human_short(top[0].get('npm_fetched') or ''))
+  ranking=(f'<section class="wrap sec" aria-labelledby="rank-h" style="padding-top:40px"><div class="sec-h"><div><h2 id="rank-h">Most installed this week</h2>'
            f'<p>npm downloads, 7 days to <time datetime="{week}">{shown}</time>. Bars to scale.</p></div>'
            f'<a class="link" href="/best-mcp-servers/">Full leaderboard →</a></div><div class="list">'
            +''.join(row(i,x) for i,x in enumerate(top))+'</div><p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></section>')
