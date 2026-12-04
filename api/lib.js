@@ -4,6 +4,7 @@
    call, or an unknown slug falls back to that catalog. */
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 
 const CLIENTS = ["Claude Code", "Cursor", "Codex", "ChatGPT", "Gemini", "Windsurf"];
 const buckets = new Map();
@@ -47,15 +48,22 @@ function readBody(req) {
   });
 }
 
+let catalogCache;
+
 function loadCatalog() {
-  const beside = path.join(__dirname, "catalog.json");
-  if (fs.existsSync(beside)) return JSON.parse(fs.readFileSync(beside, "utf8"));
-  const root = path.join(__dirname, "..", "data.json");
-  if (fs.existsSync(root)) {
-    const data = JSON.parse(fs.readFileSync(root, "utf8"));
-    return data.servers || [];
+  if (catalogCache) return catalogCache;
+  const gz = path.join(__dirname, "catalog.json.gz");
+  if (fs.existsSync(gz)) catalogCache = JSON.parse(zlib.gunzipSync(fs.readFileSync(gz)).toString("utf8"));
+  else {
+    const beside = path.join(__dirname, "catalog.json");
+    if (fs.existsSync(beside)) catalogCache = JSON.parse(fs.readFileSync(beside, "utf8"));
+    else {
+      const root = path.join(__dirname, "..", "data.json");
+      if (fs.existsSync(root)) catalogCache = JSON.parse(fs.readFileSync(root, "utf8")).servers || [];
+      else catalogCache = [];
+    }
   }
-  return [];
+  return catalogCache;
 }
 
 function searchCatalog(catalog, q, limit) {
