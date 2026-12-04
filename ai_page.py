@@ -160,16 +160,15 @@ def _previews(data):
 
 def _privacy():
     body = (
+        '<div class="fold" style="max-width:760px"><div style="margin-top:20px;max-width:860px">'
         '<span class="kicker">Last updated Dec 1, 2026</span><h1>Privacy</h1>'
-        '<p class="lead">Short version: we don\'t track you.</p>'
+        '<p class="lead" style="margin-top:14px">Short version: we don\'t track you.</p></div>'
         '<div class="answer" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Summary</div>'
         '<p>No accounts, no cookies, no third-party requests. Your theme choice is saved in your browser\'s local storage and never leaves your device.</p></div>'
-        '<div class="prose"><h2>What we store</h2><p>One local-storage key, <span class="ic">theme</span>, set to dark or light. Clear it anytime from your browser.</p>'
-        '<h2>Server logs</h2><p>Our host keeps standard request logs (IP, URL, time) for security, for a limited period. '
-        "Hosting and protection services receive technical request data needed to deliver the site. Fonts and scripts are served from getmcpindex.com itself.</p>"
-        '<h2>Ads</h2><p>Advertising is on hold. If it starts, this page will change first, and the ads will be labelled. '
-        "A seller authorization file (ads.txt) does not mean ads are serving.</p>"
-        f'<h2>Contact</h2><p>Questions: <a href="/contact/">the contact page</a>, or <a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>.</p></div>')
+        '<div class="prose" style="margin-top:32px"><h2>What we store</h2><p>One local-storage key, <span class="ic">theme</span>, set to dark or light. Clear it anytime from your browser.</p>'
+        '<h2>Server logs</h2><p>Our host keeps standard request logs (IP, URL, time) for security, for a limited period.</p>'
+        '<h2>Ads</h2><p>Advertising is on hold. If it starts, this page will change first, and the ads will be labelled.</p>'
+        '<h2>Contact</h2><p>Questions: use the contact page.</p></div></div>')
     return hubs.page(
         "Privacy" + shell.SUFFIX,
         "How getmcpindex handles request logs, the theme saved on your device, and advertising. No accounts, no cookies, and no third-party tracking requests.",
@@ -284,9 +283,9 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
             f'<button class="cbtn copy" type="button" data-copy="{esc(sample)}">{shell.ICON_COPY}<span>Copy</span></button></div>'
             f'<pre class="blk" style="margin:0;border:0;border-radius:0">{esc(sample)}</pre></div>')
     return (
-        '<span class="kicker">For AI agents and developers</span><h1>Machine-readable getmcpindex</h1>'
-        '<p class="lead">Every file is public, cached and rebuilt with each snapshot. Live previews below; copy or fetch directly.</p>'
-        f'<div class="grid g2" style="margin-top:32px">{"".join(cards)}</div>'
+        '<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">For AI agents and developers</span><h1>Machine-readable getmcpindex</h1>'
+        '<p class="lead" style="margin-top:14px">Every file is public, cached and rebuilt with each snapshot. Live previews below; copy or fetch directly.</p></div>'
+        f'<div class="grid g2" style="margin-top:32px">{"".join(cards)}</div></div>'
         '<p class="lede">Machine-readable files, JSON-LD types, the site directory, crawl policy and a cite block. '
         'The files below are generated from the registry snapshot on every build and list only indexable pages.</p>'
         f'<p class="ai-meta">For crawlers, agents, and the people who build them · Last updated <time datetime="{esc(data["generated_at"])}">{day}</time> · '

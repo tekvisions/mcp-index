@@ -172,7 +172,7 @@ FOOT_NAV = (
 )
 
 
-def footer(year=None):
+def footer(year=None, late=False):
     import datetime
     year = year or datetime.date.today().year
     phrase = search_phrase()
@@ -196,7 +196,7 @@ def footer(year=None):
     snap = snapshot_label(SNAPSHOT)
     badge = f'<p style="margin-top:14px"><span class="badge b-ok">{ICON_SHIELD}{html.escape(snap)}</span></p>' if snap else ""
     dock = (
-        '<div class="dock" id="mobiledock"><form class="search" action="/" method="get" role="search" aria-label="Search from the page bottom">'
+        f'<div class="dock{" late" if late else ""}" id="mobiledock"><form class="search" action="/" method="get" role="search" aria-label="Search from the page bottom">'
         f'{_SEARCH}<input class="q" name="q" type="search" placeholder="{html.escape(phrase)}" aria-label="{html.escape(phrase)}" enterkeyhint="search">'
         f'<button class="go" type="submit" aria-label="Search">{_SEARCH}</button></form></div>'
     )
@@ -210,6 +210,8 @@ def footer(year=None):
         f'<a href="mailto:{CONTACT}">{CONTACT}</a>'
         '<button type="button" class="link-btn" data-ad-privacy hidden>Advertising privacy choices</button></div>'
         '</div></footer>'
+        + ('<script>(function(){var d=document.querySelector(".dock.late");if(!d)return;'
+           'var f=function(){d.classList.toggle("gone",scrollY<420)};f();addEventListener("scroll",f,{passive:true})})();</script>' if late else '')
     )
 
 

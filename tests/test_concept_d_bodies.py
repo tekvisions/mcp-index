@@ -153,7 +153,7 @@ class UnportedBodies(unittest.TestCase):
         self.assertIn("Dec 4 at 3:00 UTC", stats)
         self.assertNotIn(">2026-12-04T03:00:36", stats)
         self.assertIn("As of 2026-12-04, the official MCP registry holds", stats)
-        self.assertIn("<em>installs</em>", best)
+        self.assertIn("<em>ranked by real installs</em>", best)
         self.assertIn("npm / week", best)
         self.assertNotRegex(best, r"\dnpm")
         self.assertIn("AI apps", claude)

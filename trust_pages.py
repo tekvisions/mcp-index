@@ -64,14 +64,16 @@ def _concept_about(data):
     rec = f"{records:,}" if isinstance(records, int) else "—"
     live = f"{listed:,}" if isinstance(listed, int) else "—"
     body = (
-        '<span class="kicker">About</span><h1>A plain index of the official MCP registry</h1>'
-        '<p class="lead">getmcpindex reads every record in the official Model Context Protocol registry, keeps the ones updated in the last 30 days, and adds a one-line install for each AI app.</p>'
-        f'<div class="grid g3" style="margin-top:24px">{tile(rec, "Records read per snapshot")}{tile(live, "Listed (active, 30 days)")}{tile("Daily", "Refresh target")}</div>'
-        '<div class="prose"><h2>What we do</h2><p>Search, sort and explain. Install counts come from npm\'s public downloads API; stars and commits from GitHub.</p>'
+        '<div class="about-fold" style="max-width:760px">'
+        '<div style="margin-top:20px;max-width:860px"><span class="kicker">About</span>'
+        '<h1>A plain index of the official MCP registry</h1>'
+        '<p class="lead" style="margin-top:14px">getmcpindex reads every record in the official Model Context Protocol registry, keeps the ones updated in the last 30 days, and adds a one-line install for each AI app.</p></div>'
+        f'<div style="margin-top:24px"><div class="grid g3">{tile(rec, "Records read per snapshot")}{tile(live, "Listed (active, 30 days)")}{tile("Daily", "Refresh target")}</div></div>'
+        '<div class="prose" style="margin-top:32px"><h2>What we do</h2><p>Search, sort and explain. Install counts come from npm\'s public downloads API; stars and commits from GitHub.</p>'
         '<h2>What we don\'t do</h2><p>We don\'t run, audit or certify servers. "Official" means the server is published under the vendor\'s own registry namespace, nothing more.</p>'
-        f'<h2>Who runs it</h2><p>getmcpindex is built by {html.escape(shell.ORG)}. By the {TEAM}. No paid placements. Ads, if any, will be labelled. '
-        f'Updated <time datetime="{UPDATED}">{shell.human_day(UPDATED)}</time>.</p></div>'
-        '<div class="ext"><a href="/editorial-policy/">Editorial policy</a><a href="/corrections/">Corrections</a><a href="/contact/">Contact</a></div>')
+        f'<h2>Who runs it</h2><p>getmcpindex is built by {html.escape(shell.ORG)}. No paid placements. Ads, if any, will be labelled. By the {TEAM}.</p></div>'
+        f'<div class="ext" style="margin-top:24px"><a href="/editorial-policy/">Editorial policy {shell.ICON_EXT}</a>'
+        f'<a href="/corrections/">Corrections {shell.ICON_EXT}</a><a href="/contact/">Contact {shell.ICON_EXT}</a></div></div>')
     url = f"{SITE}/about/"
     desc = f"Who publishes getmcpindex, what it covers and how it is built: a daily reading of the official MCP registry by {shell.ORG}."
     org = {"@type": "Organization", "name": shell.ORG, "url": ORG_URL, "email": shell.CONTACT}

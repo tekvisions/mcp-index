@@ -53,7 +53,8 @@ def fixture():
                description="Up-to-date docs for AI agents", category="Docs & Knowledge", transport="Remote",
                npm_weekly=1325440, registries=["hosted"],
                remotes=[{"type": "streamable-http", "url": "https://mcp.context7.com/mcp"}],
-               claude_code="claude mcp add --transport http context7 https://mcp.context7.com/mcp")
+               claude_code="claude mcp add --transport http context7 https://mcp.context7.com/mcp",
+               auth_badge="API key · optional")
     hits = [
         {"title": "Playwright MCP", "name": "io.github.microsoft/playwright-mcp", "slug": "io-github-microsoft-playwright-mcp",
          "description": "Playwright Tools for MCP", "category": "Browser Automation", "transport": "Local", "auth": "none", "official": True, "updated": "2026-11-18"},
@@ -73,24 +74,49 @@ def fixture():
          "description": "AI browser agent: browses, clicks, types, and reads real web pages from plain-English instructions.",
          "category": "Browser Automation", "transport": "Local", "updated": "2026-11-24"},
     ]
-    servers = [pw, chrome, pilot, cloud, ctx]
+    fallow = {"title": "Fallow", "name": "io.github.fallow-rs/fallow", "slug": "fallow",
+              "description": "Codebase intelligence for TypeScript and JavaScript, exposed as structured MCP analysis tools.",
+              "transport": "Local", "npm_weekly": 2770914, "npm_fetched": "2026-12-02", "category": "Developer Tools",
+              "claude_code": "claude mcp add --transport stdio fallow -- npx -y fallow",
+              "updated_at": "2026-11-18T00:00:00Z", "registries": ["npm"]}
+    e2e = {"title": "E2e", "name": "io.github.e2e-inc/e2e", "slug": "e2e",
+           "description": "Open live web and mobile app sessions from an e2e project to inspect the app and try locators.",
+           "transport": "Local", "npm_weekly": 1426772, "npm_fetched": "2026-12-02", "category": "Developer Tools",
+           "claude_code": "claude mcp add --transport stdio e2e -- npx -y e2e",
+           "updated_at": "2026-11-18T00:00:00Z", "registries": ["npm"]}
+    servers = [pw, chrome, pilot, cloud, ctx, fallow, e2e]
+    for i, title in enumerate(("PostgreSQL", "pg-doctor", "pgleash", "Neon", "Supabase")):
+        servers.append(_srv(name=f"io.github.example/postgres-{i}", title=title, slug=f"postgres-{i}",
+                            description="PostgreSQL database tools for MCP", category="Databases",
+                            npm_weekly=1500 - i * 100))
     return {
         "generated_date": "2026-12-03", "generated_at": "2026-12-03T12:07:00+00:00",
         "registry_records": 83269, "server_count": 35406, "servers": servers, "extended": [],
         "deleted_count": 2178, "deprecated_count": 1210, "outside_window_count": 44475, "new_this_week": 10685,
         "categories": ["Browser Automation", "Docs & Knowledge"],
-        "active_count": 35406,
+        "active_count": 35406, "remote_count": 24663, "local_count": 10605,
         "category_counts": {"Browser Automation": 328, "Docs & Knowledge": 770},
         "top": [pw, {
             "title": "Fallow", "name": "io.github.fallow-rs/fallow", "slug": "fallow",
             "description": "Codebase intelligence for TypeScript and JavaScript, exposed as structured MCP analysis tools.",
             "transport": "Local", "npm_weekly": 2770914, "npm_fetched": "2026-12-02",
+            "claude_code": "claude mcp add --transport stdio fallow -- npx -y fallow",
         }, chrome, {
             "title": "E2e", "name": "io.github.e2e-inc/e2e", "slug": "e2e",
             "description": "Open live web and mobile app sessions from an e2e project to inspect the app and try locators.",
             "transport": "Local", "npm_weekly": 1426772, "npm_fetched": "2026-12-02",
+            "claude_code": "claude mcp add --transport stdio e2e -- npx -y e2e",
         }, ctx],
         "query_layout": {"playwright": {"total": 38, "remote": 10, "local": 28, "recent": 24, "hits": hits}},
+        "not_found_query": "postgres-mcp",
+        "not_found_hits": [
+            {"title": "PostgreSQL", "name": "io.github.antonorlov/mcp-postgres-server", "slug": "mcp-postgres",
+             "description": "MCP server for PostgreSQL: local, Docker, RDS, Neon, Supabase, or behind an SSH bastion.",
+             "category": "Databases", "transport": "Local", "updated": "2026-11-29"},
+            {"title": "pg-doctor", "name": "io.github.alaev-dev/pg-doctor", "slug": "pg-doctor",
+             "description": "Read-only PostgreSQL diagnostics for AI agents: slow queries, plans, bloat, vacuum, locks, replicas.",
+             "category": "Databases", "transport": "Local", "updated": "2026-12-02"},
+        ],
     }
 
 

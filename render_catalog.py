@@ -56,12 +56,15 @@ def home_sections(text,data,total):
    badge=f'<span class="badge">{e(kind)}</span>' if kind else ''
    if x.get('no_auth'):
     badge+=f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
+   if x.get('auth_badge'):
+    badge+=('<span class="badge b-warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>'
+            + e(x['auth_badge']) + '</span>')
    copy=(f'<button class="cbtn copy" type="button" data-copy="{e(x["claude_code"])}" aria-label="Install {e(x["title"])}">{shell.ICON_COPY}Install</button>') if x.get('claude_code') else ''
    return (f'<div class="rank" data-rank="{i}" data-terms="{e(terms)}"><span class="no{" top" if i<3 else ""}">{i+1:02d}</span>'
            f'<div style="min-width:0"><div class="chips"><b>{e(x["title"])}</b>{badge}</div><p class="d">{e(x.get("description") or "")}</p>'
            f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
            f'<div class="hide-m mono dim">{e(x.get("name") or "")}</div>'
-           f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim">/wk</span></span>{copy}</div></div>')
+           f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim" style="font-size:13px">/wk</span></span>{copy}</div></div>')
   week=e(top[0].get('npm_fetched') or '')
   shown=e(shell.human_short(top[0].get('npm_fetched') or ''))
   ranking=(f'<section class="wrap sec" aria-labelledby="rank-h" style="padding-top:40px"><div class="sec-h"><div><h2 id="rank-h">Most installed this week</h2>'
@@ -76,8 +79,8 @@ def home_sections(text,data,total):
  cards=''.join(f'<a class="card" href="/s/{e(x["slug"])}"><b>{e(x["title"])}</b><span>{x["npm_weekly"]:,} npm / week</span></a>' for x in top[:3])
  if not cards:cards='<p>No weekly npm counts in this snapshot, so this box does not guess a stack.</p>'
  return text.replace('<!--home:jobs-->',jobs).replace('<!--home:stack-->',cards)
-def shell_parts(text):
- return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer()).replace('<!--shell:scripts-->',shell.scripts())
+def shell_parts(text, late=False):
+ return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer(late=late)).replace('<!--shell:scripts-->',shell.scripts())
 def static_chrome(text,data,part,page,total):
  """Server-render what app.js used to build after downloading the full snapshot."""
  e=lambda v:html.escape(str(v),quote=True)
@@ -128,8 +131,9 @@ def render(root,template):
   window=(data.get('publication_filter') or {}).get('updated_within_days')
   listed=f'only registry-active servers updated within the last {window} days are listed' if window else 'registry-deleted records are excluded from search'
   status=f'Latest-version cursor traversal completed; {listed}. Availability and safety are not independently verified.' if data.get('collection_complete') is True else 'Completeness unverified; refresh paused.'
-  text=static_chrome(text,data,part,page,len(rows));text=shell_parts(home_sections(text,data,len(rows)))
-  text=text.replace('<span id="kcount">servers</span>',f'<span id="kcount">{len(rows):,} servers</span>')
+  listed=data['server_count'] if isinstance(data.get('server_count'),int) else len(rows)
+  text=static_chrome(text,data,part,page,listed);text=shell_parts(home_sections(text,data,listed), late=page==1)
+  text=text.replace('<span id="kcount">servers</span>',f'<span id="kcount">{listed:,} servers</span>')
   if page>1:
    a=text.index('<!--home:top-->');b=text.index('<section id="index"');text=text[:a]+text[b:]
   start=text.index('  <div class="rows" id="rows">');end=text.index('</section>',start)
