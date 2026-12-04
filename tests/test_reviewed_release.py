@@ -1,6 +1,6 @@
 import contextlib,datetime,io,json,pathlib,shutil,subprocess,tempfile,unittest
 from registry_collect import collect,OFFICIAL
-from release_pipeline import build,verify_package,ReleaseError,stable_slugs
+from release_pipeline import build,verify_package,ReleaseError,stable_slugs,MAX_PACKAGE_BYTES
 from build_data import generate_details
 
 SOURCE=pathlib.Path(__file__).resolve().parents[1]
@@ -105,7 +105,7 @@ class ReviewedRelease(unittest.TestCase):
  def test_client_and_static_snapshot_are_bound(self):
   m=self.build();html=(self.out/'.vercel/output/static/index.html').read_text();self.assertIn(m['snapshot']['data_sha256'],html);self.assertIn('cursor traversal completed',html.lower());self.assertNotIn('Completeness unverified; refresh paused',html)
  def test_provider_function_and_package_are_bounded(self):
-  m=self.build();self.assertLess(len(m['files']),1600);self.assertLess(sum(x['bytes'] for x in m['files']),220000000);self.assertEqual(json.loads((self.out/'.vercel/output/functions/details.func/.vc-config.json').read_text())['maxDuration'],5)
+  m=self.build();self.assertLess(len(m['files']),1600);self.assertLess(sum(x['bytes'] for x in m['files']),MAX_PACKAGE_BYTES);self.assertEqual(json.loads((self.out/'.vercel/output/functions/details.func/.vc-config.json').read_text())['maxDuration'],5)
  def test_live_verifier_rejects_noindex_even_when_bytes_match(self):
   import hashlib
   from verify_release import verify

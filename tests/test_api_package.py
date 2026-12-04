@@ -86,6 +86,13 @@ class ApiPackage(unittest.TestCase):
         run = subprocess.run(['node', str(script), str(func)], capture_output=True, text=True, timeout=30)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
+    def test_cap_fits_the_measured_promote(self):
+        # Actions run 47252230312, after the catalog was stored once.
+        self.assertEqual(release_pipeline.MAX_PACKAGE_BYTES, 300_000_000)
+        self.assertEqual(release_pipeline.MAX_FUNCTION_BYTES, 160_000_000)
+        self.assertLess(232_384_367, release_pipeline.MAX_PACKAGE_BYTES - 50_000_000)
+        self.assertLess(137_270_669, release_pipeline.MAX_FUNCTION_BYTES)
+
     def test_budget_error_prints_actual_against_each_cap(self):
         with mock.patch.object(release_pipeline, 'MAX_PACKAGE_BYTES', 1), self.assertRaises(ReleaseError) as caught:
             self.build()
@@ -94,6 +101,14 @@ class ApiPackage(unittest.TestCase):
         self.assertRegex(msg, r'bytes \d+ > 1\b')
         self.assertRegex(msg, rf'files \d+ <= {release_pipeline.MAX_FILES}\b')
         self.assertRegex(msg, rf'function bytes \d+ <= {release_pipeline.MAX_FUNCTION_BYTES}\b')
+        self.assertIn('largest:', msg)
+        listed = msg.split('largest: ', 1)[1].split(', ')
+        self.assertEqual(len(listed), 5)
+        parsed = [(int(part.rsplit(' ', 1)[1].strip('()')), part.rsplit(' ', 1)[0]) for part in listed]
+        self.assertEqual([size for size, _ in parsed], sorted((size for size, _ in parsed), reverse=True))
+        output = self.out / '.vercel/output'
+        on_disk = sorted(((p.stat().st_size, str(p.relative_to(output))) for p in output.rglob('*') if p.is_file()), reverse=True)
+        self.assertEqual([(path, size) for size, path in parsed], [(path, size) for size, path in on_disk[:5]])
 
 
 if __name__ == '__main__':

@@ -28,7 +28,13 @@ HEADROOM_WARNING=0.85
 INDEXABLE_DAYS=120
 MAX_EXTENDED=25000
 MIN_DESCRIPTION=40
-MAX_PACKAGE_BYTES=220_000_000
+# Total Build Output size. Ours, not Vercel's: build output has no total file
+# cap (https://vercel.com/docs/limits). A Node.js function is limited to 250 MB
+# uncompressed, including runtime layers (https://vercel.com/docs/functions/limitations).
+# Promote run 47252230312 measured 232,384,367 package bytes and 137,270,669 in
+# details.func. 300 MB clears that package by about 68 MB. MAX_FUNCTION_BYTES
+# stays at 160 MB, under the 250 MB function limit.
+MAX_PACKAGE_BYTES=300_000_000
 MAX_FUNCTION_BYTES=160_000_000
 MAX_FILES=1600
 # Former production hosts: every path 308s to the same path on the canonical host (site move).
@@ -336,7 +342,8 @@ def build(capture,out,root=ROOT,signals=None):
   if p.is_file():files.append({'path':str(p.relative_to(output)),'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())})
  package_bytes=sum(x['bytes'] for x in files); function_bytes=sum(p.stat().st_size for p in func.iterdir())
  def _against(actual, cap): return f'{actual} > {cap}' if actual>cap else f'{actual} <= {cap}'
- if len(files)>MAX_FILES or package_bytes>MAX_PACKAGE_BYTES or function_bytes>MAX_FUNCTION_BYTES:raise ReleaseError('Deployment file/byte budget exceeded: bytes '+_against(package_bytes, MAX_PACKAGE_BYTES)+'; files '+_against(len(files), MAX_FILES)+'; function bytes '+_against(function_bytes, MAX_FUNCTION_BYTES))
+ largest=', '.join(f"{x['path']} ({x['bytes']})" for x in sorted(files, key=lambda x: (x['bytes'], x['path']), reverse=True)[:5])
+ if len(files)>MAX_FILES or package_bytes>MAX_PACKAGE_BYTES or function_bytes>MAX_FUNCTION_BYTES:raise ReleaseError('Deployment file/byte budget exceeded: bytes '+_against(package_bytes, MAX_PACKAGE_BYTES)+'; files '+_against(len(files), MAX_FILES)+'; function bytes '+_against(function_bytes, MAX_FUNCTION_BYTES)+'; largest: '+largest)
  manifest={'schema_version':1,'created_at':data['generated_at'],'target_host':'getmcpindex.com','target_project':'prj_SAGAzK3ApYyopzV82TdMlS6vNXqO','target_team':'team_L6hpqgg8pEHznOzrnU66JuoW','source_records_sha256':receipt['records_sha256'],'snapshot':snapshot,'historical_routes_before':len(original),'historical_routes_missing':sorted(original-set(pages)),'routes':len(pages),'files':files,'static_pagination':presentation,'source_binding':source_binding(root),'release_status':'candidate_not_deployed'}
  manifest['signals']={'sha256':sig_sha,'generated_at':sig_body.get('generated_at'),'servers_with_github':sum(1 for x in data['servers']+data['extended'] if x.get('github')),'servers_with_npm':sum(1 for x in data['servers']+data['extended'] if 'npm_weekly' in x)} if sig_body else None
  manifest['state_files']={name:{'sha256':sha((out/name).read_bytes()),'bytes':(out/name).stat().st_size} for name in ('route-history.json','.catalog-state.json.gz','previous-route-slugs.json')}
