@@ -24,7 +24,8 @@ class CatalogPages(unittest.TestCase):
 class NotFound(unittest.TestCase):
     def test_404_page_is_branded_and_not_indexable(self):
         page = hubs.not_found()
-        self.assertIn("<h1>Page not found</h1>", page)
+        self.assertIn("<h1>That page isn't in the index</h1>", page)
+        self.assertIn("Page not found", page)
         self.assertIn('<meta name="robots" content="noindex">', page)
         self.assertNotIn('rel="canonical"', page)
         self.assertNotIn('property="og:url"', page)

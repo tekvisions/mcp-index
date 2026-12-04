@@ -66,7 +66,7 @@ class Home(unittest.TestCase):
         self.assertNotIn('id="home-hero"', page2)
         self.assertNotIn('id="rank-h"', page2)
         hero = home.split('id="home-hero"')[1].split('id="rank-h"')[0]
-        self.assertIn('<button class="go" type="submit"><svg', hero)
+        self.assertIn('<button class="go" type="submit" aria-label="Search"><svg', hero)
         css = (ROOT / "style.css").read_text()
         self.assertIn(".search .go span{display:none}", css)
         self.assertIn(".termcard .tabs{background:#141312", css)

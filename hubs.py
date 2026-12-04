@@ -31,13 +31,13 @@ def clamp(text, lo=120, hi=160):
     return text
 
 
-def page(title, desc, canonical, crumbs, body, extra_ld=()):
+def page(title, desc, canonical, crumbs, body, extra_ld=(), late_dock=False, show_crumbs=True):
     """Every hub and guide page: shared shell, a terrain strip holding the crumbs and H1, then the body."""
     graph = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(crumbs)]}] + list(extra_ld)
-    nav = '<nav class="crumbs" aria-label="Breadcrumb">' + '<span class="sep">/</span>'.join(
+    nav = ('<nav class="crumbs" aria-label="Breadcrumb">' + '<span class="sep">/</span>'.join(
         f'<a href="{esc(u.replace(SITE, "") or "/")}">{esc(n)}</a>' if i < len(crumbs) - 1 else f"<span>{esc(n)}</span>"
-        for i, (n, u) in enumerate(crumbs)) + "</nav>"
+        for i, (n, u) in enumerate(crumbs)) + "</nav>") if show_crumbs else ""
     cut = body.find("</h1>")
     heading, rest = (body[:cut + 5], body[cut + 5:]) if body.startswith("<h1>") and cut > 0 else ("", body)
     active = next((u for _, u in shell.NAV if u != "/" and canonical.replace(SITE, "").startswith(u.rstrip("/"))), "")
@@ -47,24 +47,48 @@ def page(title, desc, canonical, crumbs, body, extra_ld=()):
             f"<meta property=\"og:site_name\" content=\"{shell.BRAND}\">"
             f"<meta property=\"og:url\" content=\"{esc(canonical)}\"><meta property=\"og:image\" content=\"{SITE}/og-20261030.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
             f"<script type=\"application/ld+json\">{ld(graph)}</script>{shell.head()}</head><body>{shell.header(active)}"
-            f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{heading}{rest}</div></main>{shell.footer()}{shell.scripts()}</body></html>")
+            f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{heading}{rest}</div></main>{shell.footer(late=late_dock)}{shell.scripts()}</body></html>")
 
 
-def not_found():
+def not_found(data=None):
     """Branded 404 body, shared by static misses and unknown /s/ slugs. Not indexable, no canonical."""
-    body = ('<h1>Page not found</h1><p>Nothing is published at this address. Server pages move only when the official '
-            'registry renames a server; search finds the current one.</p><p><a class="chip" href="/#index">Search every server</a> '
-            '<a class="chip" href="/categories/">Browse categories</a> <a class="chip" href="/remote/">Remote servers</a> '
-            '<a class="chip" href="/guides/">Setup guides</a></p>')
+    if data:
+        shell.bind(data)
+    pool = (data or {}).get("not_found_hits") or sorted((data or {}).get("servers") or [], key=lambda x: -(x.get("npm_weekly") or 0))[:2]
+    matches = ""
+    if pool:
+        def hit(x):
+            kind = "Remote · HTTP" if x.get("transport") == "Remote" else "Local · stdio"
+            when = (x.get("updated") or x.get("updated_at") or "")[:10]
+            cat = f'<div class="meta hide-m">{esc(x.get("category") or "")}</div>' if x.get("category") else ""
+            date = f'<div class="meta r n dim" style="font-size:13px">{esc(when)}</div>' if when else ""
+            return (f'<a class="row" href="/s/{esc(x.get("slug") or "")}"><div class="nm"><b>{esc(x.get("title") or x.get("name"))}</b>'
+                    f'<span class="id">{esc(x.get("name") or "")}</span><p>{esc(x.get("description") or "")}</p></div>'
+                    f'{cat}<div class="meta chips"><span class="badge">{kind}</span></div>{date}</a>')
+        matches = ('<div class="kicker" style="color:var(--ink3)">Closest matches</div><div class="list" style="margin-top:10px">'
+                   + "".join(hit(x) for x in pool) + "</div>")
+    phrase = shell.search_phrase()
+    query = (data or {}).get("not_found_query") or ""
+    body = ('<div class="miss" style="max-width:760px;margin:0 auto;text-align:center;padding-top:24px">'
+            '<div class="mono" style="font-size:15px;color:var(--acc)">404 · not found</div>'
+            "<h1>That page isn't in the index</h1>"
+            '<p class="lead" style="margin:14px auto 0">The server may have been renamed or removed from the registry. Search for it:</p>'
+            f'<form class="search" action="/" method="get" role="search" aria-label="Find a missing page" style="margin-top:24px;height:60px;text-align:left">'
+            f'{shell._SEARCH}<input class="q" name="q" type="search" value="{esc(query)}" placeholder="{esc(phrase)}" aria-label="{esc(phrase)}">'
+            f'<span class="kbd hide-m">⌘K</span><button class="go" type="submit" aria-label="Search">{shell._SEARCH}</button></form></div>'
+            f'<div style="max-width:760px;margin:24px auto 0">{matches}'
+            '<div class="chips" style="justify-content:center;margin-top:24px">'
+            '<a class="btn" href="/">Home</a><a class="btn" href="/best-mcp-servers/">Best MCP servers</a>'
+            '<a class="btn" href="/categories/">Categories</a></div></div>')
     text = page("Page not found" + shell.SUFFIX, "This page does not exist on getmcpindex. Search the official MCP registry snapshot or browse servers by category.",
-                SITE + "/404", [("Home", SITE + "/"), ("Not found", SITE + "/404")], body)
+                SITE + "/404", [("Home", SITE + "/"), ("Not found", SITE + "/404")], body, late_dock=True, show_crumbs=False)
     text = text.replace(f'<link rel="canonical" href="{SITE}/404">', '<meta name="robots" content="noindex">')
     return text.replace(f'<meta property="og:url" content="{SITE}/404">', "")
 
 
 def row(x):
     when = (x.get("updated_at") or "")[:10]
-    stamp = f'Updated <time datetime="{esc(x.get("updated_at"))}">{esc(when)}</time>' if when else "Update date not recorded"
+    stamp = f'Updated <time datetime="{esc(x.get("updated_at"))}">{esc(shell.human_day(when))}</time>' if when else "Update date not recorded"
     return (f'<a class="row" href="/s/{esc(x["slug"])}"><div class="nm"><h3>{esc(x.get("title") or x["name"])}</h3>'
             f'<div class="ns">{esc(x["name"])}</div><p>{esc(x.get("description"))}</p></div>'
             f'<div class="cat">{esc(x.get("transport"))}</div><div class="health">{stamp}</div><div class="cat tcell"></div></a>')
@@ -88,6 +112,7 @@ def category_title(cat, n):
 
 def write(static, data):
     """Write hub pages; return [(url, lastmod)] for the sitemap."""
+    shell.bind(data)
     static = pathlib.Path(static)
     day = data["generated_date"]
     YEAR[0] = day[:4]
@@ -398,6 +423,7 @@ def vendor_row(x, prefixes):
 
 
 def write_topics(static, data):
+    shell.bind(data)
     static = pathlib.Path(static)
     day = data["generated_date"]
     listed_all, ext_all = data["servers"], data.get("extended") or []
@@ -425,7 +451,11 @@ def write_topics(static, data):
         faq = topic_faq(label, slug, day, listed, ext, remote, verified, listed + ext)
         faq_html = ('<section class="d-card" id="faq"><h2 class="d-h">Questions</h2>'
                     + "".join(f'<h3 class="faq-q">{esc(q)}</h3><p class="faq-a">{a_html}</p>' for q, a_html, _ in faq) + "</section>")
-        body = (f'<h1>{esc(label)} MCP servers</h1>{intro}{used_html}'
+        body = (f'<span class="kicker">Product hub</span><h1>{esc(label)} MCP servers</h1>'
+                f'<div class="answer"><div class="lbl"><span class="dot"></span>Quick answer</div>'
+                f'<p>As of {esc(day)}, {n:,} servers in the official MCP registry mention {esc(label)}. '
+                f'{len(listed):,} were updated in the last 30 days and {len(ext):,} in the 31–120 days before that.</p></div>'
+                f'{intro}{used_html}'
                 f'<section class="d-card" id="recent"><h2 class="d-h">Updated in the last 30 days <span class="d-h-n">{len(listed):,}</span></h2>'
                 f'<div class="rows">{"".join(vendor_row(x, vendors) for x in sorted(listed, key=lambda x: (not any((x.get("name") or "").lower().startswith(p) for p in vendors)))[:LISTED_CAP])}</div></section>'
                 + (f'<section class="d-card" id="maintained"><h2 class="d-h">Updated 31–120 days ago <span class="d-h-n">{len(ext):,}</span></h2>'
@@ -472,12 +502,13 @@ def write_topics(static, data):
 def write_stats(static, data):
     """/stats/ and /stats.json: dated counts from the completed registry traversal."""
     import collections
+    shell.bind(data)
     static = pathlib.Path(static)
     day, at = data["generated_date"], data["generated_at"]
     rows, ext = data["servers"], data.get("extended") or []
-    listed = len(rows)
-    remote = sum(1 for x in rows if x.get("transport") == "Remote")
-    local = sum(1 for x in rows if x.get("transport") == "Local")
+    listed = data["server_count"] if isinstance(data.get("server_count"), int) else len(rows)
+    remote = data["remote_count"] if isinstance(data.get("remote_count"), int) else sum(1 for x in rows if x.get("transport") == "Remote")
+    local = data["local_count"] if isinstance(data.get("local_count"), int) else sum(1 for x in rows if x.get("transport") == "Local")
     regs = collections.Counter(r for x in rows for r in (x.get("registries") or []) if r != "hosted")
     ns = collections.Counter("GitHub account (io.github.*)" if (x.get("name") or "").startswith("io.github.") else "Own domain namespace" for x in rows)
     cats = sorted(((c, n) for c, n in (data.get("category_counts") or {}).items()), key=lambda x: -x[1])
@@ -496,18 +527,28 @@ def write_stats(static, data):
     tr = "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td><td>{pct(v, listed)}</td></tr>" for k, v in [("Remote (hosted)", remote), ("Local (stdio)", local), ("Not declared", listed - remote - local)])
     rg = "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td></tr>" for k, v in regs.most_common(8))
     ct = "".join(f'<tr><td><a href="/category/{category_slug(c)}/">{esc(c)}</a></td><td>{n:,}</td><td>{pct(n, listed)}</td></tr>' if c != "Other" else f"<tr><td>{esc(c)}</td><td>{n:,}</td><td>{pct(n, listed)}</td></tr>" for c, n in cats)
-    dd = "".join(f"<tr><td><time datetime=\"{d}\">{d}</time></td><td>{by_day[d]:,}</td></tr>" for d in reversed(days[-14:]))
+    dd = "".join(f"<tr><td><time datetime=\"{d}\">{esc(shell.human_day(d))}</time></td><td>{by_day[d]:,}</td></tr>" for d in reversed(days[-14:]))
     total = data["registry_records"]
     lede = (f"As of {day}, the official MCP registry holds {total:,} latest-version server records. {listed:,} ({pct(listed, total)}) are active and were updated in the last 30 days; "
             f"{data['outside_window_count']:,} are active but quieter, {data['deprecated_count']:,} are deprecated and {data['deleted_count']:,} deleted. "
             f"Of the recently updated servers, {pct(remote, listed)} are remote (hosted) and {data['new_this_week']:,} were first published in the last 7 days.")
     cat_pairs = [[c, n] for c, n in cats if c != "Other"]
-    constellation = ('<div class="gl"><canvas id="eco" width="640" height="440" aria-label="Constellation of listed MCP servers grouped by category"></canvas></div>'
-                     f'<p class="run-note">Each dot is 10 listed servers in that category. Counts are the snapshot, not a drawing of quality.</p>'
+    constellation = ('<div class="sec" style="padding-top:32px"><div class="sec-h"><div><h2>The MCP ecosystem, mapped</h2>'
+                     '<p>Each dot is 10 live servers, clustered by category. Drag to orbit, tap a cluster to open it.</p></div>'
+                     '<span class="badge b-ai hide-m">WebGL · static image fallback</span></div>'
+                     '<div class="gl"><canvas id="eco" aria-label="Constellation of listed MCP servers grouped by category"></canvas></div></div>'
                      f'<script>window.GL_CATS={json.dumps(cat_pairs, separators=(",", ":"))};</script>')
-    body = (f'<h1>State of the MCP registry</h1><p class="d-desc" id="summary"><strong>{esc(lede)}</strong></p>'
-            + constellation
-            + f'<p class="run-note">Snapshot <time datetime="{esc(at)}">{esc(at)}</time>, from a complete cursor traversal of the official registry API. Machine-readable: <a href="/stats.json">/stats.json</a>. Refreshed daily.</p>'
+    tiles = (f'<div style="margin-top:24px"><div class="grid g4 m2">'
+             f'<div class="card stat"><div class="v">{total:,}</div><div class="k">Registry records</div></div>'
+             f'<div class="card stat"><div class="v">{pct(listed, total)}</div><div class="k">Updated in 30 days</div></div>'
+             f'<div class="card stat"><div class="v">{pct(remote, listed)}</div><div class="k">Remote (of live)</div></div>'
+             f'<div class="card stat"><div class="v">{data["new_this_week"]:,}</div><div class="k">New in 7 days</div></div></div></div>')
+    body = (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">State of the MCP registry · {esc(shell.human_day(day))}</span>'
+            f'<h1>{total:,} servers. <em>{listed:,} alive</em> this month.</h1>'
+            f'<p class="lead" style="margin-top:14px">From a complete traversal of the official registry API, finished {esc(shell.human_at(at))}. Machine-readable at <span class="ic">/stats.json</span>.</p></div>'
+            + tiles + constellation
+            + f'<p class="d-desc" id="summary"><strong>{esc(lede)}</strong></p></div>'
+            + f'<p class="run-note">Snapshot <time datetime="{esc(at)}">{esc(shell.human_at(at))}</time>, from a complete cursor traversal of the official registry API. Machine-readable: <a href="/stats.json">/stats.json</a>. Refreshed daily.</p>'
             '<section class="d-card" id="lifecycle"><h2 class="d-h">Registry records by status</h2><table class="stats"><thead><tr><th>Status</th><th>Records</th><th>Share</th></tr></thead><tbody>'
             + "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td><td>{pct(v, total)}</td></tr>" for k, v in [("Active, updated in last 30 days", listed), ("Active, not updated in 30 days", data["outside_window_count"]), ("Deprecated", data["deprecated_count"]), ("Deleted", data["deleted_count"])])
             + '</tbody></table></section>'

@@ -61,7 +61,7 @@ class ReviewedRelease(unittest.TestCase):
   import re,zlib,xml.etree.ElementTree as ET
   self.build();root=self.out/'.vercel/output';static=root/'static'
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-  hub_urls={'https://getmcpindex.com/'+p+'/' for p in ('categories','servers','remote','stats','ai','about','contact','editorial-policy','terms','advertising','corrections','best-mcp-servers','claude-code','cursor','codex','chatgpt','gemini')}
+  hub_urls={'https://getmcpindex.com/'+p+'/' for p in ('categories','servers','remote','stats','ai','about','contact','editorial-policy','terms','advertising','corrections','privacy','best-mcp-servers','claude-code','cursor','codex','chatgpt','gemini')}
   hub_urls|={u for u in urls if '/guides/' in u}
   # Listed servers are in the sitemap even without the high-value tier. Deleted and noindex references stay out.
   self.assertEqual(set(urls),{'https://getmcpindex.com/','https://getmcpindex.com/s/original-current'}|hub_urls)

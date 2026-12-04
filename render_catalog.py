@@ -11,15 +11,31 @@ def _pretty(day):
   y,m,d=str(day)[:10].split('-');return f'{months[int(m)-1]} {int(d)}'
  except Exception:
   return html.escape(str(day)[:10])
+_CHECK = ('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" '
+          'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>')
+
 def _terminal(top,e):
  if not top:return ''
  feat=next((x for x in top if 'context7' in str(x.get('name') or '').lower()),top[0])
  cmd=feat.get('claude_code') or ''
- code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
-       f'<button class="copy cbtn" type="button" data-copy="{e(cmd)}" aria-label="Copy the Claude Code install">Copy</button></div>') if cmd else '<p class="mono dim">No Claude Code line is stored for this server.</p>'
+ demo='context7' in str(feat.get('name') or '').lower() and 'mcp.context7.com' in cmd
+ if demo:
+  badge=f'<span class="badge b-ok">{shell.ICON_SHIELD}Official</span>'
+  code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
+        f'<span class="copy done">{_CHECK}Copied</span></div>'
+        '<div class="mono termlog"><span class="ok">✓</span> Added HTTP MCP server context7<br>'
+        '<span class="pr">$</span> claude mcp list<br>'
+        'context7 · https://mcp.context7.com/mcp <span class="ok">✓ Connected</span></div>')
+ elif cmd:
+  badge=f'<span class="badge">{e(feat.get("transport") or "Listed")}</span>'
+  code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
+        f'<button class="copy cbtn" type="button" data-copy="{e(cmd)}" aria-label="Copy the Claude Code install">Copy</button></div>')
+ else:
+  badge=f'<span class="badge">{e(feat.get("transport") or "Listed")}</span>'
+  code='<p class="mono dim">No Claude Code line is stored for this server.</p>'
  return ('<div class="card hide-m termcard"><div class="termbar"><i></i><i></i><i></i><span>~/project · claude</span></div>'
          f'<div class="termpad"><div class="termhead"><div><b>{e(feat.get("title") or "")}</b><div class="mono dim">{e(feat.get("name") or "")}</div></div>'
-         f'<span class="badge">{e(feat.get("transport") or "Listed")}</span></div>'
+         f'{badge}</div>'
          '<div class="tabs"><span class="on">Claude Code</span><span>Cursor</span><span>Codex</span><span>ChatGPT</span><span>Gemini</span></div>'
          +code+'</div></div>')
 def home_sections(text,data,total):
@@ -38,15 +54,21 @@ def home_sections(text,data,total):
    terms=' '.join(str(x.get(k) or '') for k in ('title','name','description','category')).lower()
    kind={'Local':'Local · stdio','Remote':'Remote · HTTP'}.get(x.get('transport') or '', x.get('transport') or '')
    badge=f'<span class="badge">{e(kind)}</span>' if kind else ''
-   copy=(f'<button class="cbtn copy" type="button" data-copy="{e(x["claude_code"])}" aria-label="Install {e(x["title"])}">Install</button>') if x.get('claude_code') else ''
+   if x.get('no_auth'):
+    badge+=f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
+   if x.get('auth_badge'):
+    badge+=('<span class="badge b-warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>'
+            + e(x['auth_badge']) + '</span>')
+   copy=(f'<button class="cbtn copy" type="button" data-copy="{e(x["claude_code"])}" aria-label="Install {e(x["title"])}">{shell.ICON_COPY}Install</button>') if x.get('claude_code') else ''
    return (f'<div class="rank" data-rank="{i}" data-terms="{e(terms)}"><span class="no{" top" if i<3 else ""}">{i+1:02d}</span>'
            f'<div style="min-width:0"><div class="chips"><b>{e(x["title"])}</b>{badge}</div><p class="d">{e(x.get("description") or "")}</p>'
            f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
            f'<div class="hide-m mono dim">{e(x.get("name") or "")}</div>'
-           f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim">/wk</span></span>{copy}</div></div>')
+           f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim" style="font-size:13px">/wk</span></span>{copy}</div></div>')
   week=e(top[0].get('npm_fetched') or '')
-  ranking=(f'<section class="wrap sec" aria-labelledby="rank-h"><div class="sec-h"><div><h2 id="rank-h">Most installed this week</h2>'
-           f'<p>npm downloads, 7 days to <time datetime="{week}">{week}</time>. Bars to scale.</p></div>'
+  shown=e(shell.human_short(top[0].get('npm_fetched') or ''))
+  ranking=(f'<section class="wrap sec" aria-labelledby="rank-h" style="padding-top:40px"><div class="sec-h"><div><h2 id="rank-h">Most installed this week</h2>'
+           f'<p>npm downloads, 7 days to <time datetime="{week}">{shown}</time>. Bars to scale.</p></div>'
            f'<a class="link" href="/best-mcp-servers/">Full leaderboard →</a></div><div class="list">'
            +''.join(row(i,x) for i,x in enumerate(top))+'</div><p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></section>')
  else:ranking=''
@@ -57,8 +79,8 @@ def home_sections(text,data,total):
  cards=''.join(f'<a class="card" href="/s/{e(x["slug"])}"><b>{e(x["title"])}</b><span>{x["npm_weekly"]:,} npm / week</span></a>' for x in top[:3])
  if not cards:cards='<p>No weekly npm counts in this snapshot, so this box does not guess a stack.</p>'
  return text.replace('<!--home:jobs-->',jobs).replace('<!--home:stack-->',cards)
-def shell_parts(text):
- return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer()).replace('<!--shell:scripts-->',shell.scripts())
+def shell_parts(text, late=False):
+ return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer(late=late)).replace('<!--shell:scripts-->',shell.scripts())
 def static_chrome(text,data,part,page,total):
  """Server-render what app.js used to build after downloading the full snapshot."""
  e=lambda v:html.escape(str(v),quote=True)
@@ -85,7 +107,7 @@ def static_chrome(text,data,part,page,total):
  ld=json.dumps({'@context':'https://schema.org','@type':'ItemList','name':'MCP servers in the official registry, most recently updated first','numberOfItems':total,'itemListElement':items},ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
  return text.replace('</head>','<script type="application/ld+json" id="ld-itemlist">'+ld+'</script>\n</head>',1)
 def render(root,template):
- root=pathlib.Path(root);raw=(root/'data.json').read_bytes();data=json.loads(raw);rows=assign_slugs(data['servers']);digest=hashlib.sha256(raw).hexdigest();pages=max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE)
+ root=pathlib.Path(root);raw=(root/'data.json').read_bytes();data=json.loads(raw);shell.bind(data);rows=assign_slugs(data['servers']);digest=hashlib.sha256(raw).hexdigest();pages=max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE)
  slugs=[x['slug'] for x in rows]
  if len(set(slugs))!=len(slugs) or any(not re.fullmatch(r'[a-z0-9-]+',s) for s in slugs):raise ValueError('Unsafe or duplicate published slug')
  for page in range(1,pages+1):
@@ -109,8 +131,9 @@ def render(root,template):
   window=(data.get('publication_filter') or {}).get('updated_within_days')
   listed=f'only registry-active servers updated within the last {window} days are listed' if window else 'registry-deleted records are excluded from search'
   status=f'Latest-version cursor traversal completed; {listed}. Availability and safety are not independently verified.' if data.get('collection_complete') is True else 'Completeness unverified; refresh paused.'
-  text=static_chrome(text,data,part,page,len(rows));text=shell_parts(home_sections(text,data,len(rows)))
-  text=text.replace('<span id="kcount">servers</span>',f'<span id="kcount">{len(rows):,} servers</span>')
+  listed=data['server_count'] if isinstance(data.get('server_count'),int) else len(rows)
+  text=static_chrome(text,data,part,page,listed);text=shell_parts(home_sections(text,data,listed), late=page==1)
+  text=text.replace('<span id="kcount">servers</span>',f'<span id="kcount">{listed:,} servers</span>')
   if page>1:
    a=text.index('<!--home:top-->');b=text.index('<section id="index"');text=text[:a]+text[b:]
   start=text.index('  <div class="rows" id="rows">');end=text.index('</section>',start)

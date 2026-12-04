@@ -787,7 +787,7 @@ def _answer_summary(s, title, name, transport, version, setup=None):
             summary += f", distributed as the {pkg_label or 'published'} package {coord}"
         summary += "."
     if version and version != "—" and upd:
-        summary += f" Version {version} was last updated in the registry on {upd}."
+        summary += f" Version {version} was last updated in the registry on {shell.human_day(upd)}."
     decl = (setup or {}).get("env") or (setup or {}).get("headers") or []
     if decl:
         secret = sum(1 for x in decl if x.get("isSecret"))
@@ -795,17 +795,18 @@ def _answer_summary(s, title, name, transport, version, setup=None):
         summary += f" It declares {len(decl)} {what}{'s' if len(decl) != 1 else ''}" + (f", {secret} marked secret" if secret else "") + "."
     gh = s.get("github") if isinstance(s.get("github"), dict) else None
     if gh and isinstance(gh.get("stars"), int):
-        summary += f" Its GitHub repository has {gh['stars']:,} stars" + (f" and was last pushed on {gh['pushed_at']}" if gh.get("pushed_at") else "") + "."
+        summary += f" Its GitHub repository has {gh['stars']:,} stars" + (f" and was last pushed on {shell.human_day(gh['pushed_at'])}" if gh.get("pushed_at") else "") + "."
     return summary
 
 
 QUICK_APPS = (
-    ("Claude Code", ("Claude Code",)),
-    ("Cursor", ("Claude Desktop / Cursor (mcpServers JSON)", "Cursor (mcpServers JSON)")),
-    ("Codex", ("Codex CLI", "Codex (~/.codex/config.toml)")),
-    ("ChatGPT", ("ChatGPT",)),
-    ("Gemini", ("Gemini CLI",)),
-    ("Windsurf", ()),
+    ("Claude Code", ("Claude Code",), ""),
+    ("Cursor", ("Claude Desktop / Cursor (mcpServers JSON)", "Cursor (mcpServers JSON)"), ""),
+    ("Codex", ("Codex CLI", "Codex (~/.codex/config.toml)"), ""),
+    ("ChatGPT", ("ChatGPT",), ""),
+    ("Gemini", ("Gemini CLI",), ""),
+    ("Windsurf", (), ""),
+    ("Claude Desktop", ("Claude Desktop / Cursor (mcpServers JSON)",), " hide-m"),
 )
 
 
@@ -821,24 +822,25 @@ def _quick_install(setup, e, attr):
 
     cursor = pick(("Claude Desktop / Cursor (mcpServers JSON)", "Cursor (mcpServers JSON)"))
     items = []
-    for name, labels in QUICK_APPS:
+    for name, labels, klass in QUICK_APPS:
         if name == "Windsurf":
             if cursor:
-                items.append((name, cursor, "Windsurf reads mcp_config.json. The registry publishes no separate Windsurf command; this is the mcpServers JSON from the same declaration."))
+                items.append((name, cursor, "Windsurf reads mcp_config.json. The registry publishes no separate Windsurf command; this is the mcpServers JSON from the same declaration.", klass))
             continue
         code = pick(labels)
         if code:
-            items.append((name, code, ""))
+            items.append((name, code, "", klass))
     if not items:
         return ""
-    tabs = "".join(f'<button type="button" class="qtab{" on" if i == 0 else ""}" data-qtab="{i}">{e(n)}</button>' for i, (n, _, _) in enumerate(items))
+    tabs = "".join(f'<button type="button" class="qtab{klass}{" on" if i == 0 else ""}" data-qtab="{i}">{e(n)}</button>' for i, (n, _, _, klass) in enumerate(items))
     panels = []
-    for i, (n, code, note) in enumerate(items):
-        prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$ </span>'
+    for i, (n, code, note, _klass) in enumerate(items):
+        prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$</span>'
+        words = e(code) if ("\n" in code or code[:1] in "{[") else " ".join(f'<span class="w">{e(part)}</span>' for part in code.split(" "))
         panels.append(
-            f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><pre class="code" data-copy="{attr(code)}"><code>{prompt}{e(code)}</code>'
-            f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">copy</button></pre>'
-            + (f'<p class="run-note">{e(note)}</p>' if note else "") + "</div>")
+            f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><div class="code" data-copy="{attr(code)}">{prompt}<span class="tx">{words}</span>'
+            f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">{shell.ICON_COPY}<span class="hide-m">Copy</span></button></div>'
+            + (f'<p class="note">{e(note)}</p>' if note else "") + "</div>")
     panels = "".join(panels)
     return f'<div class="quick-install"><div class="tabs tw" role="group" aria-label="Install by AI app">{tabs}</div>{panels}</div>'
 
@@ -848,9 +850,9 @@ def _access_badges(name, transport, setup):
     owner, _kind = owner_of(name)
     if owner:
         shown_owner = owner[:1].upper() + owner[1:] if owner else owner
-        bits.append(f'<span class="badge b-ok">{html.escape(shown_owner)} namespace</span>')
+        bits.append(f'<span class="badge b-ok">{shell.ICON_SHIELD}Official · {html.escape(shown_owner)} namespace</span>')
     elif name and not name.startswith("io.github."):
-        bits.append('<span class="badge b-ok">Vendor namespace</span>')
+        bits.append(f'<span class="badge b-ok">{shell.ICON_SHIELD}Official · Vendor namespace</span>')
     if transport == "Remote":
         bits.append('<span class="badge">Remote · HTTP</span>')
     elif transport == "Local":
@@ -864,7 +866,7 @@ def _access_badges(name, transport, setup):
     elif headers:
         bits.append('<span class="badge b-warn">Auth header</span>')
     elif setup and not setup.get("blocked"):
-        bits.append('<span class="badge b-ok">No auth</span>')
+        bits.append(f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>')
     else:
         bits.append('<span class="badge">Auth not declared</span>')
     return '<div class="chips badges">' + "".join(bits) + "</div>"
@@ -897,6 +899,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
     servers that actually have a /badge/<slug>.svg (the capped set).
     """
     out_dir = out_dir or HERE
+    shell.bind(data)
     badge_slugs = badge_slugs if badge_slugs is not None else set()
     servers = assign_slugs(data.get("servers", []))
 
@@ -991,6 +994,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             ],
         }
         value = indexable(s)
+        alts = []
         if value:
             setup_v = client_setup(s)
             alts = server_value.alternatives(s, alt_pool.get(cat, []))
@@ -1087,31 +1091,41 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         # primary actions
         actions = []
         if repo:
-            actions.append(f'<a class="primary" href="{attr(repo)}" target="_blank" rel="noopener nofollow">Source ↗</a>')
+            parsed = urllib.parse.urlsplit(repo)
+            hostpath = ((parsed.hostname or "") + parsed.path).strip("/")
+            actions.append(f'<a class="primary" href="{attr(repo)}" target="_blank" rel="noopener nofollow">Source <span class="hide-m">{e(hostpath)}</span>{shell.ICON_EXT}</a>')
         if web:
             actions.append(f'<a class="ghost" href="{attr(web)}" target="_blank" rel="noopener nofollow">Website ↗</a>')
-        actions.append(f'<a class="ghost" href="https://registry.modelcontextprotocol.io/?search={urllib.parse.quote(name, safe="")}" target="_blank" rel="noopener nofollow">Registry entry ↗</a>')
+        actions.append(f'<a class="ghost" href="https://registry.modelcontextprotocol.io/?search={urllib.parse.quote(name, safe="")}" target="_blank" rel="noopener nofollow">Registry entry {shell.ICON_EXT}</a>')
+        npm_pkg = _pkg_ident(s, "npm")
+        if npm_pkg:
+            actions.append(f'<a class="ghost" href="https://www.npmjs.com/package/{urllib.parse.quote(npm_pkg)}" target="_blank" rel="noopener nofollow">npm {shell.ICON_EXT}</a>')
         actions_html = "".join(actions)
 
-        desc_html = f'<p class="d-desc">{e(desc)}</p>' if desc else ""
+        lead = s.get("blurb") or desc
+        desc_html = f'<p class="lead d-desc" style="margin-top:16px;font-size:17px">{e(lead)}</p>' if lead else ""
 
         # ── install / connect panel ──
         if snippet:
             verb_badge = f'<span class="run-verb">{e(verb)}</span>' if verb else ""
             quick = _quick_install(client_setup(s), e, attr)
-            note = f'<p class="run-note">{e(snippet_note)}</p>'
+            setup_now = client_setup(s)
+            decl_now = (setup_now or {}).get("env") or (setup_now or {}).get("headers") or []
+            needs_secret = any(isinstance(x, dict) and (x.get("isSecret") or x.get("isRequired")) for x in decl_now)
+            foot = "Needs Node 18+. No keys or headers declared in the registry." if verb == "npx" and not needs_secret else snippet_note
+            note = f'<p class="note" style="margin-top:10px">{e(foot)}</p>'
             if quick:
                 install_inner = quick + note
             elif verb == "remote":
                 install_inner = (
                     f'<div class="run-head"><span class="run-label">Connect · {e(reg_label)}</span>{verb_badge}</div>'
-                    f'<pre class="code" data-copy="{attr(snippet)}"><code>{e(snippet)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
+                    f'<pre class="code" data-copy="{attr(snippet)}"><code>{e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                     + note
                 )
             else:
                 install_inner = (
                     f'<div class="run-head"><span class="run-label">Install · {e(reg_label)}</span>{verb_badge}</div>'
-                    f'<pre class="code" data-copy="{attr(snippet)}"><code><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
+                    f'<pre class="code" data-copy="{attr(snippet)}"><code><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                     + note
                 )
             install_block = f'<section class="card install-line" id="install"><div class="sec-h" style="margin-bottom:12px"><h2>Install in one line</h2><span class="dim">Pick your AI app</span></div>{install_inner}</section>'
@@ -1158,7 +1172,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             panels = "".join(
                 f'<div class="tabpanel{" on" if i == 0 else ""}" role="tabpanel" id="panel-{i}" aria-labelledby="tab-{i}">'
                 + "".join(f'<div class="run-head"><span class="run-label">{e(label)}</span></div>'
-                          f'<pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">copy</button></pre>'
+                          f'<pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                           for label, code in items) + '</div>'
                 for i, (_, items) in enumerate(groups))
             blocks = f'<div class="tabs" role="tablist" aria-label="MCP client">{tabs_html}</div>{panels}'
@@ -1254,9 +1268,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
                 f'<p style="margin-top:14px"><img src="{attr(badge_url)}" alt="getmcpindex rank badge for {attr(title)}" style="vertical-align:middle"></p>'
                 '<div style="margin-top:14px">'
                 '<div class="run-head"><span class="run-label">Markdown</span></div>'
-                f'<pre class="code" data-copy="{attr(embed_md)}"><code>{e(embed_md)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
+                f'<pre class="code" data-copy="{attr(embed_md)}"><code>{e(embed_md)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                 '<div class="run-head" style="margin-top:14px"><span class="run-label">HTML</span></div>'
-                f'<pre class="code" data-copy="{attr(embed_html)}"><code>{e(embed_html)}</code><button class="copy" type="button" aria-label="Copy">copy</button></pre>'
+                f'<pre class="code" data-copy="{attr(embed_html)}"><code>{e(embed_html)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                 '</div>'
                 '</section>'
             )
@@ -1265,7 +1279,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         shown = display_name(title, name)
         mono = _monogram(shown)
         ver = s.get("version")
-        ns_line = e(name) + (f" · v{e(ver)}" if ver and ver not in ("—", "-") else "")
+        ns_line = f'<span class="slug">{e(name)}</span>' + (f'<span class="sep"> · </span><span class="ver">v{e(ver)}</span>' if ver and ver not in ("—", "-") else "")
         badges = _access_badges(name, transport, setup)
         extra_pills = []
         if _pkg_ident(s, "npm") or "npm" in (s.get("registries") or []):
@@ -1274,27 +1288,85 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             extra_pills.append(f'<span class="badge">{e(gh["license"])}</span>')
         if extra_pills:
             badges = badges.replace("</div>", "".join(extra_pills) + "</div>", 1)
+        def short_count(n):
+            n = int(n)
+            if abs(n) >= 1_000_000:
+                return f"{n / 1_000_000:.2f}M"
+            return f"{n:,}"
         stat_cards = []
         if npm_w:
-            stat_cards.append(f'<div class="card stat"><div class="v">{npm_w:,}</div><div class="k">npm / week</div></div>')
+            stat_cards.append(f'<div class="card stat"><div class="v">{short_count(npm_w)}</div><div class="k">npm / week</div></div>')
         if gh and isinstance(gh.get("stars"), int):
             stat_cards.append(f'<div class="card stat"><div class="v">{gh["stars"]:,}</div><div class="k">GitHub stars</div></div>')
+            stat_cards.append(f'<div class="card stat"><div class="v">{int(gh.get("forks") or 0):,}</div><div class="k">Forks</div></div>')
+        if gh and gh.get("pushed_at"):
+            stat_cards.append(f'<div class="card stat"><div class="v">{e(shell.human_short(gh["pushed_at"]))}</div><div class="k">Last commit</div></div>')
         stats_html = f'<div class="grid g4 m2" style="margin-top:24px">{"".join(stat_cards)}</div>' if stat_cards else ""
-        side = setup_block.replace('class="d-card run"', 'class="install run"', 1) if setup_block else ""
+        prov_bits = []
+        if gh and gh.get("fetched"):
+            prov_bits.append(f"GitHub read {shell.human_short(gh['fetched'])}")
+        if isinstance(s.get("npm_weekly"), int) and s.get("npm_fetched"):
+            prov_bits.append(f"npm 7 days to {shell.human_short(s.get('npm_fetched'))}")
+        if s.get("updated_at"):
+            prov_bits.append(f"registry updated {shell.human_short(s.get('updated_at'))}")
+        prov_html = f'<p class="note" style="margin-top:8px">{" · ".join(prov_bits)}.</p>' if prov_bits else ""
+        auth_word = "None"
+        setup_auth = client_setup(s) or {}
+        decl_auth = setup_auth.get("env") or setup_auth.get("headers") or []
+        if any(isinstance(x, dict) and x.get("isSecret") for x in decl_auth):
+            auth_word = "API key"
+        elif setup_auth.get("headers"):
+            auth_word = "Auth header"
+        transport_word = {"Local": "stdio", "Remote": "HTTP"}.get(transport, transport or "—")
+        trust = ["<dt>Registry</dt><dd><span class=\"badge b-ok\">" + shell.ICON_SHIELD + "Verified</span></dd>",
+                 f"<dt>Publisher</dt><dd>{e(owner or '—')}</dd>",
+                 f"<dt>Auth</dt><dd>{e(auth_word)}</dd>",
+                 f"<dt>Transport</dt><dd>{e(transport_word)}</dd>"]
+        if gh and gh.get("license"):
+            trust.append(f"<dt>License</dt><dd>{e(gh['license'])}</dd>")
+        trust.append(f"<dt>Version</dt><dd class=\"n\">{e(version)}</dd>")
+        trust.append(f"<dt>Category</dt><dd>{e(cat)}</dd>")
+        npm_order = sorted((x for x in servers if isinstance(x.get("npm_weekly"), int)), key=lambda x: -x["npm_weekly"])
+        place = next((i for i, x in enumerate(npm_order, 1) if x.get("name") == name), None)
+        listed_n = data.get("server_count") if isinstance(data.get("server_count"), int) else len(servers)
+        momentum = ""
+        if npm_w:
+            rank_bit = f" · #{place} of {listed_n:,}" if place else ""
+            momentum = (f'<div class="card"><b>Momentum</b><div class="n" style="font-size:28px;margin-top:10px">{npm_w:,}</div>'
+                        f'<p class="muted" style="font-size:14px">npm installs, last 7 days{rank_bit}</p><div class="bar"><i style="width:100%"></i></div></div>')
+
+        def alt_metric(x):
+            weekly = x.get("npm_weekly")
+            if isinstance(weekly, int) and weekly >= 1_000_000:
+                return f"{weekly / 1_000_000:.2f}M/wk"
+            if isinstance(weekly, int) and weekly > 0:
+                return f"{weekly:,}/wk"
+            return "Remote" if x.get("transport") == "Remote" else "Local"
+
+        alt_rows = "".join(
+            f'<a href="/s/{e(x["slug"])}" style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--line)">'
+            f'<span style="min-width:0"><b style="display:block;font-size:15px">{e(x.get("title") or x.get("name"))}</b>'
+            f'<span class="mono dim" style="display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{e(x.get("name") or "")}</span></span>'
+            f'<span class="n muted" style="font-size:13.5px;flex:none">{e(alt_metric(x))}</span></a>'
+            for x in (alts or [])[:3])
+        alt_card = f'<div class="card"><b>Alternatives</b><div style="margin-top:8px">{alt_rows}</div></div>'
+        aside = ('<aside class="stack" aria-label="Trust and access" style="position:sticky;top:84px">'
+                 f'<div class="card"><b>Trust &amp; access</b><dl class="kv" style="margin-top:14px">{"".join(trust)}</dl></div>'
+                 f'{momentum}{alt_card}</aside>')
         body = (
             '<main class="detail"><div class="wrap">'
             '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span class="sep">/</span>'
             f'<a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
             f'<span>{e(title)}</span></nav>'
-            f'<div class="srv" style="margin-top:20px"><span class="mark">{e(mono)}</span><div style="min-width:0">'
+            '<div class="side" style="margin-top:20px"><div class="d-main" style="min-width:0">'
+            f'<div class="srv"><span class="mark">{e(mono)}</span><div style="min-width:0">'
             f'<h1>{e(shown)}</h1>'
             f'{new_badge}'
             f'<div class="mono dim">{ns_line}</div></div></div>'
-            f'{badges}'
+            f'<div class="chips" style="margin-top:16px">{badges}</div>'
             f'{desc_html}{install_block}'
             f'<div class="ext"><div class="d-actions">{actions_html}</div></div>'
-            f'{stats_html}'
-            '<div class="d-layout"><div class="d-main">'
+            f'{stats_html}{prov_html}'
             f'{summary_html}{signals_html}'
             f'{facts}'
             f'{recency_block}'
@@ -1306,14 +1378,15 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<form class="ai-config" data-slug="{attr(slug)}"><label for="ai-note-{attr(slug)}">Your setup</label>'
             f'<input id="ai-note-{attr(slug)}" name="note" maxlength="300" autocomplete="off" placeholder="Cursor on Windows, no API keys">'
             f'<button class="btn-line" type="submit">Generate</button></form><div class="ai-out" hidden></div></section>'
-            f'{alts_html or peers_block}'
+            f'{setup_block}'
+            f'{alts_html or ""}'
             f'{faq_html}'
             f'{embed_block}'
             '<div class="d-meta">'
-            f'<div>Published · <b>{e(_fmt_date(s.get("published_at")))}</b></div>'
-            f'<div>Updated · <b>{e(_fmt_date(s.get("updated_at")))}</b></div>'
+            f'<div>Published · <b>{e(shell.human_day(s.get("published_at") or ""))}</b></div>'
+            f'<div>Updated · <b>{e(shell.human_day(s.get("updated_at") or ""))}</b></div>'
             f'<div>Source · <b>official Model Context Protocol registry</b></div>'
-            f'</div></div><aside class="d-side" aria-label="Install">{side}</aside></div></div></main>'
+            f'</div></div>{aside}</div></div></main>'
         )
 
         page = head_top + head_dyn + head_static + nav + body + footer + theme_js
