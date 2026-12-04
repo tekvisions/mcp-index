@@ -77,6 +77,44 @@ test('askGLM calls Fireworks chat completions and honors base and model override
   }
 });
 
+test('a missing Fireworks key logs a warning and still falls back', async () => {
+  const previous = process.env.FIREWORKS_API_KEY;
+  delete process.env.FIREWORKS_API_KEY;
+  const warnings = [];
+  const orig = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    assert.equal(await lib.askGLM('system', 'user'), null);
+    assert.match(warnings.join('\n'), /FIREWORKS_API_KEY is unset/);
+    assert.doesNotMatch(warnings.join('\n'), /Bearer|fw-/);
+  } finally {
+    console.warn = orig;
+    if (previous === undefined) delete process.env.FIREWORKS_API_KEY;
+    else process.env.FIREWORKS_API_KEY = previous;
+  }
+});
+
+test('a failed Fireworks call logs a warning without the key', async () => {
+  const saved = process.env.FIREWORKS_API_KEY;
+  process.env.FIREWORKS_API_KEY = 'fw-secret-value';
+  const real = global.fetch;
+  const warnings = [];
+  const orig = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  global.fetch = async () => { throw new Error('timeout talking to fw-secret-value'); };
+  try {
+    assert.equal(await lib.askGLM('system', 'user'), null);
+    const text = warnings.join('\n');
+    assert.match(text, /catalog fallback/);
+    assert.doesNotMatch(text, /fw-secret-value/);
+  } finally {
+    global.fetch = real;
+    console.warn = orig;
+    if (saved === undefined) delete process.env.FIREWORKS_API_KEY;
+    else process.env.FIREWORKS_API_KEY = saved;
+  }
+});
+
 test('the helpers rate-limit a noisy client', () => {
   const req = {headers: {'x-forwarded-for': '203.0.113.9'}, socket: {}};
   let blocked = false;

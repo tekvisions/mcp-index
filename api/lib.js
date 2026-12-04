@@ -203,7 +203,10 @@ function fireworksBase() {
 
 async function askGLM(system, user) {
   const key = process.env.FIREWORKS_API_KEY;
-  if (!key) return null;
+  if (!key) {
+    console.warn("FIREWORKS_API_KEY is unset; using the catalog fallback");
+    return null;
+  }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 12000);
   try {
@@ -217,10 +220,14 @@ async function askGLM(system, user) {
       }),
       signal: ctl.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn("Fireworks request failed (HTTP " + res.status + "); using the catalog fallback");
+      return null;
+    }
     const data = await res.json();
     return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || null;
   } catch (e) {
+    console.warn("Fireworks request failed (" + ((e && e.name) || "error") + "); using the catalog fallback");
     return null;
   } finally {
     clearTimeout(timer);

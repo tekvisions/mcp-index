@@ -76,6 +76,7 @@ def ld_types(static, extra=("SoftwareApplication",)):
 
 
 def write(static, data, hub_urls, recency_days, indexable_days, min_description):
+    shell.bind(data)
     static = pathlib.Path(static)
     day, at = data["generated_date"], data["generated_at"]
     c = _counts(data)
@@ -122,7 +123,10 @@ def write(static, data, hub_urls, recency_days, indexable_days, min_description)
         "positioning": "the searchable official MCP registry",
         "aiPage": SITE + "/ai/"}, indent=2) + "\n")
     (static / "ai.json").write_text((static / ".well-known/ai.json").read_text())
-    (static / "privacy.html").write_text(_privacy())
+    privacy = _privacy()
+    (static / "privacy.html").write_text(privacy)
+    (static / "privacy").mkdir(exist_ok=True)
+    (static / "privacy" / "index.html").write_text(privacy)
     body = _page(data, c, cats, guides, products, listed, ld_types(static), recency_days, indexable_days, min_description, describe)
     (static / "ai").mkdir(exist_ok=True)
     (static / "ai/index.html").write_text(hubs.page(
@@ -132,40 +136,44 @@ def write(static, data, hub_urls, recency_days, indexable_days, min_description)
         extra_ld=[{"@context": "https://schema.org", "@type": "WebPage", "name": "AI & developer access", "url": SITE + "/ai/",
                    "dateModified": day, "isPartOf": {"@type": "WebSite", "name": shell.BRAND, "url": SITE + "/"},
                    "publisher": {"@type": "Organization", "name": shell.ORG, "url": "https://www.kymatalabs.com"}}]))
-    return [(SITE + "/ai/", day)]
+    return [(SITE + "/ai/", day), (SITE + "/privacy/", day)]
 
 
 PRIVACY_UPDATED = "2 December 2026"
 
 
+def _previews(data):
+    day = data.get("generated_date") or ""
+    listed = data.get("server_count")
+    if not isinstance(listed, int):
+        rows = data.get("servers")
+        listed = len(rows) if isinstance(rows, list) else 0
+    records = data.get("registry_records") or listed
+    return (
+        ("/llms.txt", "text/plain", "# getmcpindex\n> Searchable index of the official MCP registry.\n> "
+         f"{listed:,} active servers · snapshot {day}\n\n## Key pages\n- /best-mcp-servers/: ranked by npm installs\n- /stats/: registry state\n- /s/{{slug}}/: one page per server"),
+        ("/llms-full.txt", "text/plain", "# getmcpindex: full\n## Playwright MCP\nid: io.github.microsoft/playwright-mcp\nruns: local (stdio)\ninstall: npx -y @playwright/mcp"),
+        ("/ai.json", "application/json", '{\n  "name": "getmcpindex",\n  "servers": ' + f"{listed}" + f',\n  "snapshot": "{data.get("generated_at") or day}"\n}}'),
+        ("/openapi.yaml", "application/yaml", "openapi: 3.1.0\ninfo:\n  title: getmcpindex\npaths:\n  /api/search:\n    get:"),
+    )
+
+
 def _privacy():
     body = (
-        "<h1>Privacy and advertising choices</h1>"
-        f'<p class="lede">Updated {PRIVACY_UPDATED}. Operated by {shell.ORG}. This notice covers getmcpindex.com. '
-        "It does not replace the separate notices for other Kymata products.</p>"
-        '<section class="d-card"><h2 class="d-h">Reading and filtering this index</h2>'
-        "<p>Hosting and protection services receive technical request data such as IP address, requested URL and browser "
-        "information needed to deliver and protect the site. Typing in the search box filters a copy of the data in your browser "
-        "and makes no request to us or to an advertising service. Fonts and scripts are served from getmcpindex.com itself; "
-        "no third-party font, analytics or tracking request is made. Your light or dark theme choice is kept in your browser's "
-        "local storage and never sent anywhere. Links to other sites take you to services with their own privacy practices.</p></section>"
-        '<section class="d-card"><h2 class="d-h">Advertising status and choices</h2>'
-        "<p>Ad requests are currently held while site approval and consent configuration are incomplete. A seller authorization "
-        "file (ads.txt) does not mean ads are serving. If advertising is released, labeled Google AdSense placements may process "
-        "cookies, device identifiers, IP addresses and page context for delivery, measurement and fraud prevention. Consent and "
-        "opt-out choices are handled through Google's published privacy message where applicable. Advertising is kept separate "
-        "from the index's ranking and inclusion logic; sponsorship does not buy a place or a rank.</p>"
-        "<p>The advertising privacy choices control appears in the footer when Google's message API is available. It reopens the "
-        "consent message. Where applicable, Google's separate Do Not Sell or Share link handles US opt-out choices. Browser "
-        "controls can clear stored choices; clearing a record does not delete data already received by a provider.</p>"
-        '<p><a href="https://policies.google.com/technologies/partner-sites">How Google uses data from partner sites</a> · '
-        '<a href="https://myadcenter.google.com/">Google ad personalization controls</a></p></section>'
-        '<section class="d-card"><h2 class="d-h">Contact and rights</h2>'
-        f'<p>For access, correction, deletion or privacy questions, contact <a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>. '
-        "Applicable rights depend on your location. Send only information needed to describe your request.</p></section>")
-    return hubs.page("Privacy and advertising choices" + shell.SUFFIX,
-                     "How getmcpindex handles request data, search, theme choice and the held advertising integration, and how to contact Kymata Labs LLC.",
-                     SITE + "/privacy.html", [("Home", SITE + "/"), ("Privacy", SITE + "/privacy.html")], body)
+        '<span class="kicker">Last updated Dec 1, 2026</span><h1>Privacy</h1>'
+        '<p class="lead">Short version: we don\'t track you.</p>'
+        '<div class="answer" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Summary</div>'
+        '<p>No accounts, no cookies, no third-party requests. Your theme choice is saved in your browser\'s local storage and never leaves your device.</p></div>'
+        '<div class="prose"><h2>What we store</h2><p>One local-storage key, <span class="ic">theme</span>, set to dark or light. Clear it anytime from your browser.</p>'
+        '<h2>Server logs</h2><p>Our host keeps standard request logs (IP, URL, time) for security, for a limited period. '
+        "Hosting and protection services receive technical request data needed to deliver the site. Fonts and scripts are served from getmcpindex.com itself.</p>"
+        '<h2>Ads</h2><p>Advertising is on hold. If it starts, this page will change first, and the ads will be labelled. '
+        "A seller authorization file (ads.txt) does not mean ads are serving.</p>"
+        f'<h2>Contact</h2><p>Questions: <a href="/contact/">the contact page</a>, or <a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>.</p></div>')
+    return hubs.page(
+        "Privacy" + shell.SUFFIX,
+        "How getmcpindex handles request logs, the theme saved on your device, and advertising. No accounts, no cookies, and no third-party tracking requests.",
+        SITE + "/privacy/", [("Home", SITE + "/"), ("Privacy", SITE + "/privacy/")], body)
 
 
 def _robots():
@@ -179,7 +187,10 @@ def _robots():
 
 def _llms_split(static, data, day):
     """llms-full.txt, one file per category, plus an index with sizes."""
-    full = (static / "llms-full.txt").read_text().splitlines()
+    full_path = static / "llms-full.txt"
+    if not full_path.is_file():
+        return
+    full = full_path.read_text().splitlines()
     by = {}
     names = {x["name"]: x.get("category") or "Other" for x in data["servers"]}
     for line in full:
@@ -240,10 +251,10 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
     chapters = ("Identity", "Method", "Features", "Directory", "Files", "JSON-LD", "Tool suite", "Privacy", "Disclosure", "Contact", "Cite")
     ids = ("identity", "method", "features", "directory", "files", "jsonld", "suite", "privacy", "disclosure", "contact", "cite")
     toc = ('<nav class="ai-toc" aria-label="Chapters"><ol>' +
-           "".join(f'<li><a href="#{i}"><span>{n:02d}</span>{t}</a></li>' for n, (t, i) in enumerate(zip(chapters, ids), 1)) + "</ol></nav>")
+           "".join(f'<li><a href="#{i}"><span>{n:02d}</span> {t}</a></li>' for n, (t, i) in enumerate(zip(chapters, ids), 1)) + "</ol></nav>")
 
     def sec(n, title, inner):
-        return f'<section class="ai-sec" id="{ids[n - 1]}" aria-labelledby="{ids[n - 1]}-h"><h2 id="{ids[n - 1]}-h"><span>{n:02d}</span>{title}</h2>{inner}</section>'
+        return f'<section class="ai-sec" id="{ids[n - 1]}" aria-labelledby="{ids[n - 1]}-h"><h2 id="{ids[n - 1]}-h"><span>{n:02d}</span> {title}</h2>{inner}</section>'
 
     def ul(items):
         return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
@@ -253,20 +264,29 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
     directory = (
         '<div class="ai-dir">'
         f'<div><h3>Core</h3>{ul([link("/", "Home and search"), link("/best-mcp-servers/", "Best MCP servers"), link("/claude-code/", "Claude Code"), link("/cursor/", "Cursor"), link("/codex/", "Codex"), link("/chatgpt/", "ChatGPT"), link("/gemini/", "Gemini"), link("/categories/", "Categories"), link("/servers/", "Servers by product"), link("/remote/", "Remote servers"), link("/stats/", "Registry stats"), link("/guides/", "Setup guides"), link("/ai/", "AI & developer access (this page)"), link("/api/search?q=postgres", "Search API")])}</div>'
-        f'<div><h3>Trust</h3>{ul([link("/about/", "About"), link("/editorial-policy/", "Editorial and listing policy"), link("/corrections/", "Corrections log"), link("/advertising/", "Advertising disclosure"), link("/terms/", "Terms of use"), link("/contact/", "Contact"), link("/privacy.html", "Privacy")])}</div>'
+        f'<div><h3>Trust</h3>{ul([link("/about/", "About"), link("/editorial-policy/", "Editorial and listing policy"), link("/corrections/", "Corrections log"), link("/advertising/", "Advertising disclosure"), link("/terms/", "Terms of use"), link("/contact/", "Contact"), link("/privacy/", "Privacy")])}</div>'
         f'<div><h3>Categories ({len(cats)})</h3>{ul([link(f"/category/{category_slug(k)}/", f"{k} ({n:,})") for k, n in cats])}</div>'
         f'<div><h3>Guides ({len(guides)})</h3>{ul([link(f"/guides/{g}/", title(g)) for g in guides])}</div>'
         f'<div><h3>Servers by product ({len(products)})</h3>{ul([link(f"/servers/{p}/", title(p)) for p in products])}</div>'
         "</div>")
     filetable = ('<div class="ai-files">' + "".join(
         f'<div class="ai-file"><code>{link(p, p) if "{" not in p else esc(p)}</code><p>{esc(d)}</p></div>' for p, d in listed) + "</div>")
-    suite = ('<table class="ai-table"><caption class="sr">Kymata Labs LLC tool suite</caption><thead><tr><th scope="col">Tool</th><th scope="col">URL</th><th scope="col">Job</th></tr></thead><tbody>' +
-             "".join(f'<tr><td>{esc(n)}</td><td><a href="https://{esc(u)}">{esc(u)}</a></td><td>{esc(j)}</td></tr>' for n, u, j in SUITE) + "</tbody></table>")
+    suite = ('<div class="ai-table-wrap"><table class="ai-table"><caption class="sr">Kymata Labs LLC tool suite</caption><thead><tr><th scope="col">Tool</th><th scope="col">URL</th><th scope="col">Job</th></tr></thead><tbody>' +
+             "".join(f'<tr><td>{esc(n)}</td><td><a href="https://{esc(u)}">{esc(u)}</a></td><td>{esc(j)}</td></tr>' for n, u, j in SUITE) + "</tbody></table></div>")
     cite = (f'<div class="ai-cite"><p><b>{shell.BRAND}</b>: {esc(shell.TAGLINE)}</p><p><a href="{SITE}/">{SITE}</a></p><p>{shell.ORG}</p></div>'
             "<p>Cite the page of the specific server (https://getmcpindex.com/s/&lt;slug&gt;), its registry name, and the snapshot date the page shows. "
             "Say that the listing is what the publisher declares in the official registry.</p>")
+    cards = []
+    for path, mime, sample in _previews(data):
+        cards.append(
+            '<div class="card file-card" style="padding:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line)">'
+            f'<span style="min-width:0"><b class="mono" style="font-size:15px">{esc(path)}</b> <span class="dim mono hide-m" style="font-size:12px">{esc(mime)}</span></span>'
+            f'<button class="cbtn copy" type="button" data-copy="{esc(sample)}">{shell.ICON_COPY}<span>Copy</span></button></div>'
+            f'<pre class="blk" style="margin:0;border:0;border-radius:0">{esc(sample)}</pre></div>')
     return (
-        '<h1>AI &amp; developer access</h1>'
+        '<span class="kicker">For AI agents and developers</span><h1>Machine-readable getmcpindex</h1>'
+        '<p class="lead">Every file is public, cached and rebuilt with each snapshot. Live previews below; copy or fetch directly.</p>'
+        f'<div class="grid g2" style="margin-top:32px">{"".join(cards)}</div>'
         '<p class="lede">Machine-readable files, JSON-LD types, the site directory, crawl policy and a cite block. '
         'The files below are generated from the registry snapshot on every build and list only indexable pages.</p>'
         f'<p class="ai-meta">For crawlers, agents, and the people who build them · Last updated <time datetime="{esc(data["generated_at"])}">{day}</time> · '

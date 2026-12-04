@@ -60,17 +60,20 @@ def _faq(pairs):
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pairs]}
 
 
-def _write(static, rel, title, desc, h1, body, crumb, extra=()):
+def _write(static, rel, title, desc, h1, body, crumb, extra=(), html_h1=False):
     url = f"{SITE}/{rel}"
     dest = pathlib.Path(static) / rel / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
     crumbs = [("Home", SITE + "/"), ("Guides", SITE + "/guides/")] + ([(crumb, url)] if rel != "guides/" else [])
-    dest.write_text(page(title, desc, url, crumbs, f"<h1>{esc(h1)}</h1>{body}", list(extra)))
+    shown = "" if h1 is None else f"<h1>{h1 if html_h1 else esc(h1)}</h1>"
+    dest.write_text(page(title, desc, url, crumbs, shown + body, list(extra)))
     return url
 
 
 def write(static, data):
     """Write /guides/ and its pages; return [(url, lastmod)]."""
+    import shell
+    shell.bind(data)
     day = data["generated_date"]
     rows = {x["name"]: x for x in data["servers"] + (data.get("extended") or [])}
     local, remote = rows.get(LOCAL_EXAMPLE), rows.get(REMOTE_EXAMPLE)
@@ -87,10 +90,12 @@ def write(static, data):
                 examples += (f'<h3 class="d-h" style="margin-top:18px">Example: {esc(display_name(ex.get("title"), ex["name"]))} ({kind})</h3>'
                              + "".join(_code(l, cd) for l, cd in blocks)
                              + f'<p class="run-note">From the <a href="/s/{esc(ex["slug"])}#setup">{esc(display_name(ex.get("title"), ex["name"]))} server page</a>.</p>')
-        answer = (f"To add an MCP server to {c['name']}, " + c["steps"][0][0].lower() + c["steps"][0][1:])
-        body = (f'<p class="d-desc" id="summary"><strong>{answer}</strong></p>'
-                f'<section class="d-card" id="steps"><h2 class="d-h">Steps</h2><ol class="steps">{"".join(f"<li>{s}</li>" for s in c["steps"])}</ol>'
-                f'<p class="run-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED}.</p></section>'
+        answer = " ".join(c["steps"])
+        steps = "".join(f'<div class="step"><b>{i}</b><div><p>{s}</p></div></div>' for i, s in enumerate(c["steps"], 1))
+        body = (f'<span class="kicker">Guide · checked {shell.human_day(CHECKED)}</span>'
+                f'<div class="answer" id="summary"><div class="lbl"><span class="dot"></span>Short answer</div><p>{answer}</p></div>'
+                f'<section id="steps">{steps}'
+                f'<p class="run-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED} ({shell.human_day(CHECKED)}).</p></section>'
                 + (f'<section class="d-card" id="examples"><h2 class="d-h">Copy-paste examples</h2>{examples}</section>' if examples else "")
                 + '<section class="d-card"><h2 class="d-h">Find a server</h2><p>Every server page on getmcpindex has a ready-made setup for '
                   f'{esc(c["name"])} under <strong>Set up in your MCP client</strong>. <a href="/#index">Search all servers</a>, browse <a href="/categories/">categories</a> or <a href="/remote/">remote servers</a>.</p></section>')
@@ -115,12 +120,15 @@ def write(static, data):
     listed = data["servers"]
     rem = sum(1 for x in listed if x.get("transport") == "Remote")
     loc = sum(1 for x in listed if x.get("transport") == "Local")
-    what = (f'<p class="d-desc" id="summary"><strong>An MCP server is a program that gives AI applications such as Claude, ChatGPT, Cursor or Codex access to tools and data through the open '
-            f'<a href="https://modelcontextprotocol.io/" rel="noopener">Model Context Protocol</a>.</strong> The AI app is the client; the server exposes capabilities such as tools, resources and prompts.</p>'
+    what = ('<div class="side3"><nav class="toc" aria-label="On this page"><a href="#one">In one sentence</a><a href="#how">How it works</a><a href="#count">How many are there?</a></nav><div>'
+            '<div class="answer" id="one"><div class="lbl"><span class="dot"></span>In one sentence</div>'
+            '<p>An MCP server exposes tools, prompts and resources over the Model Context Protocol, so any compatible AI app can use them without custom glue code.</p></div>'
+            f'<div class="prose" id="how"><h2>How it works</h2><p>An MCP server is a program that gives AI applications such as Claude, ChatGPT, Cursor or Codex access to tools and data through the open '
+            f'<a href="https://modelcontextprotocol.io/" rel="noopener">Model Context Protocol</a>. The AI app is the client; the server exposes capabilities such as tools, resources and prompts.</p></div>'
             f'<section class="d-card"><h2 class="d-h">How many are there?</h2><p>As of {esc(day)}, the official MCP registry lists {data["registry_records"]:,} server records; {len(listed):,} are active and were updated in the last 30 days. '
             f'Of those, {rem:,} are remote (hosted, reached by URL) and {loc:,} run locally (installed as a package and started over stdio). See <a href="/stats/">registry statistics</a>.</p></section>'
             '<section class="d-card"><h2 class="d-h">Does ChatGPT use MCP?</h2><p>Yes. ChatGPT can add MCP servers under Settings → MCP servers, as STDIO commands or Streamable HTTP URLs (<a href="https://learn.chatgpt.com/docs/extend/mcp" rel="noopener">OpenAI docs</a>, checked ' + CHECKED + '). See <a href="/guides/add-mcp-server-to-chatgpt/">the ChatGPT guide</a>.</p></section>'
-            '<section class="d-card"><h2 class="d-h">How do I add one?</h2><ul class="steps">' + "".join(f'<li><a href="{u}">{esc(t)}</a></li>' for u, t in index_links) + '</ul></section>')
+            '<section class="d-card"><h2 class="d-h">How do I add one?</h2><ul class="steps">' + "".join(f'<li><a href="{u}">{esc(t)}</a></li>' for u, t in index_links) + '</ul></section></div></div>')
     faq = _faq([("What is an MCP server?", "A program that gives AI applications access to tools and data through the open Model Context Protocol."),
                 ("Does ChatGPT use MCP?", "Yes. ChatGPT can add MCP servers under Settings, MCP servers, as STDIO commands or Streamable HTTP URLs."),
                 ("How many MCP servers are there?", f"As of {day}, the official MCP registry lists {data['registry_records']:,} server records, {len(listed):,} of them active and updated in the last 30 days.")])
@@ -157,8 +165,26 @@ def write(static, data):
                         "MCP servers with no API key required", body, "No API key"), day))
     index_links.append(("/guides/free-mcp-servers/", "MCP servers with no API key"))
 
-    links = "".join(f'<li><a href="{u}">{esc(t)}</a></li>' for u, t in index_links)
+    hints = {"claude-code": "claude mcp add", "cursor": "~/.cursor/mcp.json", "codex": "codex mcp add",
+             "chatgpt": "Settings → Connectors", "gemini-cli": "gemini mcp add", "claude-desktop": "claude_desktop_config.json",
+             "opencode": "opencode.json"}
+    shown = [c for c in CLIENTS if c["slug"] in ("claude-code", "cursor", "codex", "chatgpt", "gemini-cli")]
+    cards = "".join(
+        f'<a class="card" href="/guides/add-mcp-server-to-{c["slug"]}/"><span class="pill ai">{esc(c["name"])}</span>'
+        f'<h3 style="margin-top:14px">How to add an MCP server to {esc(c["name"])}</h3>'
+        f'<div class="mono dim" style="font-size:13px;margin-top:10px">{esc(hints[c["slug"]])}</div>'
+        f'<span class="link">Read guide →</span></a>' for c in shown)
+    cards += ('<a class="card" href="/guides/mcp-config-json/"><span class="pill ai">Windsurf</span>'
+              '<h3 style="margin-top:14px">How to add an MCP server to Windsurf</h3>'
+              '<div class="mono dim" style="font-size:13px;margin-top:10px">mcp_config.json</div><span class="link">Read guide →</span></a>')
+    rows = "".join(
+        f'<a class="row" href="{u}" style="grid-template-columns:minmax(0,1fr) auto"><div class="nm"><b>{esc(t)}</b></div></a>'
+        for u, t in index_links)
+    guide_body = (f'<span class="kicker">Setup guides</span><h1>Add any MCP server to <em>your</em> AI app</h1>'
+                  f'<p class="lead">Step-by-step, copy-paste setup for each AI app, plus short explainers. Checked against each app\'s docs on {shell.human_day(CHECKED)}.</p>'
+                  f'<div class="sec"><h2>By AI app</h2><div class="grid g3" style="margin-top:16px">{cards}</div></div>'
+                  f'<div class="sec"><h2>Explainers</h2><div class="list" style="margin-top:16px">{rows}</div></div>')
     urls.append((_write(static, "guides/", "MCP Server Guides: Install, Config & Basics" + SUFFIX,
                         clamp(f"How to add MCP servers to Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode and ChatGPT, plus config JSON and MCP basics. Checked {CHECKED}."),
-                        "MCP server guides", f'<section class="d-card"><ul class="steps">{links}</ul></section>', "Guides"), day))
+                        None, guide_body, "Guides"), day))
     return urls

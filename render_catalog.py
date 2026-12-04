@@ -38,15 +38,16 @@ def home_sections(text,data,total):
    terms=' '.join(str(x.get(k) or '') for k in ('title','name','description','category')).lower()
    kind={'Local':'Local · stdio','Remote':'Remote · HTTP'}.get(x.get('transport') or '', x.get('transport') or '')
    badge=f'<span class="badge">{e(kind)}</span>' if kind else ''
-   copy=(f'<button class="cbtn copy" type="button" data-copy="{e(x["claude_code"])}" aria-label="Install {e(x["title"])}">Install</button>') if x.get('claude_code') else ''
+   copy=(f'<button class="cbtn copy" type="button" data-copy="{e(x["claude_code"])}" aria-label="Install {e(x["title"])}">{shell.ICON_COPY}Install</button>') if x.get('claude_code') else ''
    return (f'<div class="rank" data-rank="{i}" data-terms="{e(terms)}"><span class="no{" top" if i<3 else ""}">{i+1:02d}</span>'
            f'<div style="min-width:0"><div class="chips"><b>{e(x["title"])}</b>{badge}</div><p class="d">{e(x.get("description") or "")}</p>'
            f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
            f'<div class="hide-m mono dim">{e(x.get("name") or "")}</div>'
            f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim">/wk</span></span>{copy}</div></div>')
   week=e(top[0].get('npm_fetched') or '')
+  shown=e(shell.human_day(top[0].get('npm_fetched') or ''))
   ranking=(f'<section class="wrap sec" aria-labelledby="rank-h"><div class="sec-h"><div><h2 id="rank-h">Most installed this week</h2>'
-           f'<p>npm downloads, 7 days to <time datetime="{week}">{week}</time>. Bars to scale.</p></div>'
+           f'<p>npm downloads, 7 days to <time datetime="{week}">{shown}</time>. Bars to scale.</p></div>'
            f'<a class="link" href="/best-mcp-servers/">Full leaderboard →</a></div><div class="list">'
            +''.join(row(i,x) for i,x in enumerate(top))+'</div><p id="rank-empty" class="note" hidden>None of this week\'s five match. Press Enter to search them all.</p></section>')
  else:ranking=''
@@ -85,7 +86,7 @@ def static_chrome(text,data,part,page,total):
  ld=json.dumps({'@context':'https://schema.org','@type':'ItemList','name':'MCP servers in the official registry, most recently updated first','numberOfItems':total,'itemListElement':items},ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
  return text.replace('</head>','<script type="application/ld+json" id="ld-itemlist">'+ld+'</script>\n</head>',1)
 def render(root,template):
- root=pathlib.Path(root);raw=(root/'data.json').read_bytes();data=json.loads(raw);rows=assign_slugs(data['servers']);digest=hashlib.sha256(raw).hexdigest();pages=max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE)
+ root=pathlib.Path(root);raw=(root/'data.json').read_bytes();data=json.loads(raw);shell.bind(data);rows=assign_slugs(data['servers']);digest=hashlib.sha256(raw).hexdigest();pages=max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE)
  slugs=[x['slug'] for x in rows]
  if len(set(slugs))!=len(slugs) or any(not re.fullmatch(r'[a-z0-9-]+',s) for s in slugs):raise ValueError('Unsafe or duplicate published slug')
  for page in range(1,pages+1):

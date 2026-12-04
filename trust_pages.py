@@ -51,35 +51,41 @@ def _ul(*xs):
     return "<ul>" + "".join(f"<li>{x}</li>" for x in xs) + "</ul>"
 
 
+def _concept_about(data):
+    shell.bind(data)
+    records, listed = data.get("registry_records"), data.get("server_count")
+    if not isinstance(listed, int):
+        rows = data.get("servers")
+        listed = len(rows) if isinstance(rows, list) else None
+
+    def tile(v, k):
+        return f'<div class="card stat"><div class="v">{html.escape(str(v))}</div><div class="k">{html.escape(k)}</div></div>'
+
+    rec = f"{records:,}" if isinstance(records, int) else "—"
+    live = f"{listed:,}" if isinstance(listed, int) else "—"
+    body = (
+        '<span class="kicker">About</span><h1>A plain index of the official MCP registry</h1>'
+        '<p class="lead">getmcpindex reads every record in the official Model Context Protocol registry, keeps the ones updated in the last 30 days, and adds a one-line install for each AI app.</p>'
+        f'<div class="grid g3" style="margin-top:24px">{tile(rec, "Records read per snapshot")}{tile(live, "Listed (active, 30 days)")}{tile("Daily", "Refresh target")}</div>'
+        '<div class="prose"><h2>What we do</h2><p>Search, sort and explain. Install counts come from npm\'s public downloads API; stars and commits from GitHub.</p>'
+        '<h2>What we don\'t do</h2><p>We don\'t run, audit or certify servers. "Official" means the server is published under the vendor\'s own registry namespace, nothing more.</p>'
+        f'<h2>Who runs it</h2><p>getmcpindex is built by {html.escape(shell.ORG)}. By the {TEAM}. No paid placements. Ads, if any, will be labelled. '
+        f'Updated <time datetime="{UPDATED}">{shell.human_day(UPDATED)}</time>.</p></div>'
+        '<div class="ext"><a href="/editorial-policy/">Editorial policy</a><a href="/corrections/">Corrections</a><a href="/contact/">Contact</a></div>')
+    url = f"{SITE}/about/"
+    desc = f"Who publishes getmcpindex, what it covers and how it is built: a daily reading of the official MCP registry by {shell.ORG}."
+    org = {"@type": "Organization", "name": shell.ORG, "url": ORG_URL, "email": shell.CONTACT}
+    ld = {"@context": "https://schema.org", "@type": "AboutPage", "name": "A plain index of the official MCP registry", "url": url,
+          "dateModified": UPDATED, "author": {"@type": "Organization", "name": TEAM, "parentOrganization": org}, "publisher": org}
+    return url, hubs.page("About getmcpindex" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("About", url)], body, extra_ld=[ld])
+
+
 def build(data, recency_days, indexable_days, min_description):
     mail = f'<a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>'
     reg = '<a href="https://registry.modelcontextprotocol.io/">official MCP registry</a>'
     day = data["generated_date"]
     out = []
-    out.append(("about", *_page(
-        "about", "About getmcpindex",
-        f"Who publishes getmcpindex, what it covers and how it is built: a daily reading of the official MCP registry by {shell.ORG}.",
-        "About getmcpindex",
-        f"getmcpindex is a directory of Model Context Protocol (MCP) servers, published by {shell.ORG}. It reads every record "
-        f"in the {reg} each day and turns it into a searchable page with install steps for common AI apps.",
-        (("what", "What it is", _p(
-            "The index covers what server publishers declare in the official registry: names, descriptions, transports, "
-            "packages, remote endpoints and versions. It adds public signals where they exist: GitHub stars, forks, last commit "
-            "and license, and npm weekly downloads. Each figure carries the date it was read.",
-            f"The current snapshot is dated <time datetime=\"{day}\">{day}</time>.")),
-         ("who", "Who runs it", _p(
-             f"getmcpindex is run by the {TEAM} at {shell.ORG}, the publisher of "
-             + _and([f'<a href="{u}">{html.escape(n)}</a>' for n, u, _ in shell.FAMILY]) + ".",
-             f"The team writes the guides, sets the listing and ranking rules on the <a href=\"/editorial-policy/\">editorial policy</a> page "
-             f"and answers corrections at {mail}.")),
-         ("not", "What it is not", _p(
-             "getmcpindex does not run, test, audit or certify servers. A listing records what a publisher declared; it is not a "
-             "safety review or an endorsement. Read a server's source and permissions before you connect it to an AI app.")),
-         ("data", "Data and machine access", _p(
-             'The same data is available as <a href="/llms.txt">llms.txt</a>, <a href="/llms-full.txt">llms-full.txt</a>, '
-             '<a href="/feed.json">a JSON feed</a> and <a href="/stats.json">registry statistics</a>. The '
-             '<a href="/ai/">AI &amp; developer access</a> page lists every machine-readable file.'))),
-        "AboutPage")))
+    out.append(("about", *_concept_about(data)))
     out.append(("contact", *_page(
         "contact", "Contact getmcpindex",
         f"How to reach the {TEAM}: corrections, listing questions, takedown requests, privacy and security reports for getmcpindex.",
@@ -90,7 +96,7 @@ def build(data, recency_days, indexable_days, min_description):
             "<strong>Listing questions</strong>: listings come from the official registry. To change a name, description or package, "
             "update the record in the registry; the next daily read picks it up.",
             "<strong>Removal or takedown</strong>: the page URL and the reason. See <a href=\"/terms/#takedown\">takedown requests</a>.",
-            "<strong>Privacy</strong>: see the <a href=\"/privacy.html\">privacy notice</a> for what to include.",
+            "<strong>Privacy</strong>: see the <a href=\"/privacy/\">privacy notice</a> for what to include.",
             '<strong>Security</strong>: the contact in <a href="/.well-known/security.txt">security.txt</a>.')),
          ("reply", "What happens next", _p(
              "The editorial team reads every message. Confirmed data errors are fixed in the build and listed on the "
@@ -176,7 +182,7 @@ def build(data, recency_days, indexable_days, min_description):
              "Ads come only from Google AdSense, and every ad is labeled as advertising.",
              "No ad appears inside a list, ranking, search result or install instruction.",
              "No sponsored listings, paid placements or paid reviews. Inclusion and ranking follow the <a href=\"/editorial-policy/\">editorial policy</a> only.",
-             "Consent and privacy choices are handled as described in the <a href=\"/privacy.html\">privacy notice</a>.")),
+             "Consent and privacy choices are handled as described in the <a href=\"/privacy/\">privacy notice</a>.")),
          ("affiliate", "Affiliate links", _p("getmcpindex uses no affiliate links."))),
         "WebPage")))
     rows = "".join(f'<tr><td><time datetime="{d}">{d}</time></td><td>{html.escape(w)}</td><td>{html.escape(f)}</td></tr>'
