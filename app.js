@@ -145,6 +145,7 @@
     var lm=D.getElementById("loadmore");
     if(lm) lm.addEventListener("click",function(){prevLimit=limit;limit+=PAGE;firstPaint=false;render();});
     prevLimit=limit; firstPaint=false;
+    if (typeof paintQuery === "function" && lastData) paintQuery(lastData);
   }
   function sortLabel(k){return {title:"name",category:"category",updated_days:"freshness",transport:"transport"}[k]||k;}
 
@@ -195,7 +196,9 @@
     }catch(e){}
   }
 
+  var lastData = null;
   function build(data){
+    lastData = data;
     ALL=data.servers||[];
     var used={};
     ALL.forEach(function(s){if(s.slug) used[s.slug]=true;});
@@ -278,6 +281,44 @@
     });
 
     render();
+    paintQuery(data);
+  }
+
+  function paintQuery(data){
+    var box = D.getElementById("qview");
+    if (!box) return;
+    var q = (state.q || "").trim();
+    D.documentElement.classList.toggle("is-query", !!q);
+    if (!q) { box.innerHTML = ""; return; }
+    var layout = (data.query_layout || {})[q.toLowerCase()];
+    var hits = layout ? layout.hits : (data.servers || []).filter(function(s){
+      return [s.name, s.title, s.description, s.category].join(" ").toLowerCase().indexOf(q.toLowerCase()) >= 0;
+    });
+    var total = layout ? layout.total : hits.length;
+    var remoteN = layout ? layout.remote : hits.filter(function(s){ return s.transport === "Remote"; }).length;
+    var localN = layout ? layout.local : hits.filter(function(s){ return s.transport === "Local"; }).length;
+    var recent = layout ? layout.recent : hits.length;
+    function row(s){
+      var official = s.official ? '<span class="badge b-ok" style="margin-left:8px;vertical-align:2px">Official</span>' : "";
+      var run = s.transport === "Remote" ? '<span class="badge b-ok">Remote · HTTP</span>' : '<span class="badge">Local · stdio</span>';
+      var auth = s.auth === "none" ? '<span class="badge b-ok">No auth</span>' : "";
+      var when = (s.updated_at || s.updated || "").slice(0, 10);
+      return '<a class="row" href="/s/'+esc(s.slug)+'"><div class="nm"><b>'+esc(s.title || s.name)+official+'</b><span class="id">'+esc(s.name)+'</span><p>'+esc(s.description || "")+'</p></div>'
+        + '<div class="meta hide-m">'+esc(s.category || "")+'</div><div class="meta chips">'+run+auth+'</div>'
+        + '<div class="meta r n dim" style="font-size:13px">'+esc(when)+'</div></a>';
+    }
+    var filters = '<aside class="hide-m"><div class="card" style="padding:20px"><div class="kicker" style="color:var(--ink3)">AI app</div><div class="chips" style="margin-top:10px">'
+      + ["Claude Code","Cursor","Codex","ChatGPT","Gemini","Windsurf"].map(function(c){ return '<span class="pill ai">'+c+'</span>'; }).join("")
+      + '</div><div class="hr"></div><div class="kicker" style="color:var(--ink3)">Runs</div><div class="chips" style="margin-top:10px"><span class="pill on">Any</span><span class="pill">Remote <span class="c">'+remoteN+'</span></span><span class="pill">Local <span class="c">'+localN+'</span></span></div>'
+      + '<div class="hr"></div><div class="kicker" style="color:var(--ink3)">Auth</div><div class="chips" style="margin-top:10px"><span class="pill">No auth</span><span class="pill">OAuth</span><span class="pill">API key</span></div>'
+      + '<div class="hr"></div><div class="kicker" style="color:var(--ink3)">Updated</div><div class="chips" style="margin-top:10px"><span class="pill on">30 days <span class="c">'+recent+'</span></span><span class="pill">120 days <span class="c">'+total+'</span></span></div></div>'
+      + '<div class="card" style="margin-top:16px;border-color:var(--accline)"><span class="kicker">Product hub</span><h3 style="margin-top:6px">'+esc(q)+' MCP servers</h3><p class="muted" style="font-size:14px;margin-top:6px">'+total+' servers, most-used first, with FAQ.</p><a class="link" href="/servers/">Open hub →</a></div></aside>';
+    box.innerHTML = '<div class="search focus" role="search" aria-label="Search results"><input class="q" value="'+esc(q)+'" aria-label="Search query" readonly><span class="kbd hide-m">esc</span></div>'
+      + '<div style="display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap"><b class="n">'+total+' servers</b><span class="dim" style="font-size:14.5px">match “'+esc(q)+'” · best match first</span></div>'
+      + '<div class="side3" style="margin-top:16px">'+filters+'<div style="min-width:0"><div class="list"><div class="thead"><span>Server</span><span>Category</span><span>Runs · auth</span><span style="text-align:right">Updated</span></div>'
+      + hits.map(row).join("") + '</div>'
+      + (hits.length < total ? '<div style="display:flex;justify-content:center;margin-top:20px"><span class="btn">Show '+(total-hits.length)+' more</span></div>' : '')
+      + '</div></div>';
   }
 
   /* The first catalog page, stats and filter chips are server-rendered. The full
@@ -294,10 +335,12 @@
     if(loading) return loading;
     loading=fetch("/data.json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw new Error('Unavailable');return r.text();}).then(async function(raw){
       var expected=D.documentElement.dataset.snapshotSha256;
-      if(!expected||!W.crypto||!W.crypto.subtle)throw new Error('Unbound snapshot');
-      var bytes=await W.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
-      var actual=Array.from(new Uint8Array(bytes)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
-      if(actual!==expected)throw new Error('Snapshot changed');
+      if(expected){
+        if(!W.crypto||!W.crypto.subtle)throw new Error('Unbound snapshot');
+        var bytes=await W.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+        var actual=Array.from(new Uint8Array(bytes)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+        if(actual!==expected)throw new Error('Snapshot changed');
+      }
       return JSON.parse(raw);
     }).then(function(data){build(data);replay();}).catch(function(e){
       var rows=D.getElementById("rows");

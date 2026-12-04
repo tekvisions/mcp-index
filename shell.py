@@ -44,6 +44,15 @@ def _parts(iso):
     return month, day, year, hh, mm
 
 
+def human_short(iso):
+    """Month and day, as the mocks print a last-commit tile: Dec 1."""
+    p = _parts(iso)
+    if not p:
+        return human_day(iso)
+    month, day, _year, _hh, _mm = p
+    return f"{month} {day}"
+
+
 def human_day(iso):
     p = _parts(iso)
     if not p:
@@ -176,11 +185,13 @@ def footer(year=None):
                    ("/guides/mcp-config-json/", "MCP config JSON"), ("/guides/local-vs-remote-mcp-servers/", "Local vs remote"),
                    ("/stats/", "Registry stats"))),
         ("Data & company", (("/ai/", "AI & developer files"), ("/about/", "About"), ("/editorial-policy/", "Editorial policy"),
-                            ("/privacy/", "Privacy"), ("/contact/", "Contact"), ("/terms/", "Terms"),
-                            ("/advertising/", "Advertising"), ("/corrections/", "Corrections"))),
+                            ("/privacy/", "Privacy"), ("/contact/", "Contact"), ("/terms/", "Terms", "ft-legal"),
+                            ("/advertising/", "Advertising", "ft-legal"), ("/corrections/", "Corrections", "ft-legal"))),
     )
     cols = "".join(
-        f'<div><p class="ft-h">{html.escape(h)}</p>' + "".join(f'<a href="{u}">{html.escape(n)}</a>' for u, n in links) + "</div>"
+        f'<div><p class="ft-h">{html.escape(h)}</p>' + "".join(
+            f'<a href="{u}"' + (f' class="{c}"' if len(item) > 2 else "") + f'>{html.escape(n)}</a>'
+            for item in links for u, n, *rest in [item] for c in [rest[0] if rest else ""]) + "</div>"
         for h, links in columns)
     snap = snapshot_label(SNAPSHOT)
     badge = f'<p style="margin-top:14px"><span class="badge b-ok">{ICON_SHIELD}{html.escape(snap)}</span></p>' if snap else ""

@@ -310,6 +310,19 @@ table.ai-table td,table.ai-table th{overflow-wrap:anywhere}
 .detail .mono.dim{color:var(--ink2)}
 @media(max-width:640px){.rank .r{white-space:normal;flex-wrap:wrap}}
 @media(max-width:1000px){.side>aside.stack{position:static}}
+@media(max-width:1000px){.side>.d-main{display:block}.side #install{order:0}}
+@media(max-width:640px){.hd .logo .mk{display:grid;width:28px;height:28px;font-size:14px}.srv h1{font-size:52px}}
+.detail .mono.dim{overflow-wrap:normal;word-break:normal}
+.detail .mono.dim .slug,.detail .mono.dim .ver{white-space:nowrap}
+.stat .v{white-space:nowrap}
+.quick-install .code{display:flex;align-items:flex-start}
+.quick-install .code .tx{flex:1;min-width:0;white-space:pre-wrap}
+@media(min-width:641px){.quick-install .code .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.quick-install .code .w{white-space:nowrap}
+.quick-install pre.code .copy,.quick-install .code .copy{position:static}
+html.is-query #home-hero,html.is-query section[aria-labelledby="rank-h"],html.is-query .split,html.is-query .geo-about{display:none}
+html.is-query #qview{display:block}
+#qview{display:none;padding-top:24px}
 h1 .new:not(.d-move){margin-left:12px}
 .decl{color:var(--ink2)}
 .decl code{color:var(--ink)}

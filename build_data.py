@@ -787,7 +787,7 @@ def _answer_summary(s, title, name, transport, version, setup=None):
             summary += f", distributed as the {pkg_label or 'published'} package {coord}"
         summary += "."
     if version and version != "—" and upd:
-        summary += f" Version {version} was last updated in the registry on {upd}."
+        summary += f" Version {version} was last updated in the registry on {shell.human_day(upd)}."
     decl = (setup or {}).get("env") or (setup or {}).get("headers") or []
     if decl:
         secret = sum(1 for x in decl if x.get("isSecret"))
@@ -795,7 +795,7 @@ def _answer_summary(s, title, name, transport, version, setup=None):
         summary += f" It declares {len(decl)} {what}{'s' if len(decl) != 1 else ''}" + (f", {secret} marked secret" if secret else "") + "."
     gh = s.get("github") if isinstance(s.get("github"), dict) else None
     if gh and isinstance(gh.get("stars"), int):
-        summary += f" Its GitHub repository has {gh['stars']:,} stars" + (f" and was last pushed on {gh['pushed_at']}" if gh.get("pushed_at") else "") + "."
+        summary += f" Its GitHub repository has {gh['stars']:,} stars" + (f" and was last pushed on {shell.human_day(gh['pushed_at'])}" if gh.get("pushed_at") else "") + "."
     return summary
 
 
@@ -836,10 +836,11 @@ def _quick_install(setup, e, attr):
     panels = []
     for i, (n, code, note, _klass) in enumerate(items):
         prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$ </span>'
+        words = e(code) if ("\n" in code or code[:1] in "{[") else " ".join(f'<span class="w">{e(part)}</span>' for part in code.split(" "))
         panels.append(
-            f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><pre class="code" data-copy="{attr(code)}"><code>{prompt}{e(code)}</code>'
-            f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">{shell.ICON_COPY}<span>Copy</span></button></pre>'
-            + (f'<p class="run-note">{e(note)}</p>' if note else "") + "</div>")
+            f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><div class="code" data-copy="{attr(code)}">{prompt}<span class="tx">{words}</span>'
+            f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">{shell.ICON_COPY}<span class="hide-m">Copy</span></button></div>'
+            + (f'<p class="note">{e(note)}</p>' if note else "") + "</div>")
     panels = "".join(panels)
     return f'<div class="quick-install"><div class="tabs tw" role="group" aria-label="Install by AI app">{tabs}</div>{panels}</div>'
 
@@ -1090,19 +1091,29 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         # primary actions
         actions = []
         if repo:
-            actions.append(f'<a class="primary" href="{attr(repo)}" target="_blank" rel="noopener nofollow">Source ↗</a>')
+            parsed = urllib.parse.urlsplit(repo)
+            hostpath = ((parsed.hostname or "") + parsed.path).strip("/")
+            actions.append(f'<a class="primary" href="{attr(repo)}" target="_blank" rel="noopener nofollow">Source <span class="hide-m">{e(hostpath)}</span>{shell.ICON_EXT}</a>')
         if web:
             actions.append(f'<a class="ghost" href="{attr(web)}" target="_blank" rel="noopener nofollow">Website ↗</a>')
-        actions.append(f'<a class="ghost" href="https://registry.modelcontextprotocol.io/?search={urllib.parse.quote(name, safe="")}" target="_blank" rel="noopener nofollow">Registry entry ↗</a>')
+        actions.append(f'<a class="ghost" href="https://registry.modelcontextprotocol.io/?search={urllib.parse.quote(name, safe="")}" target="_blank" rel="noopener nofollow">Registry entry {shell.ICON_EXT}</a>')
+        npm_pkg = _pkg_ident(s, "npm")
+        if npm_pkg:
+            actions.append(f'<a class="ghost" href="https://www.npmjs.com/package/{urllib.parse.quote(npm_pkg)}" target="_blank" rel="noopener nofollow">npm {shell.ICON_EXT}</a>')
         actions_html = "".join(actions)
 
-        desc_html = f'<p class="d-desc">{e(desc)}</p>' if desc else ""
+        lead = s.get("blurb") or desc
+        desc_html = f'<p class="lead d-desc" style="margin-top:16px;font-size:17px">{e(lead)}</p>' if lead else ""
 
         # ── install / connect panel ──
         if snippet:
             verb_badge = f'<span class="run-verb">{e(verb)}</span>' if verb else ""
             quick = _quick_install(client_setup(s), e, attr)
-            note = f'<p class="run-note">{e(snippet_note)}</p>'
+            setup_now = client_setup(s)
+            decl_now = (setup_now or {}).get("env") or (setup_now or {}).get("headers") or []
+            needs_secret = any(isinstance(x, dict) and (x.get("isSecret") or x.get("isRequired")) for x in decl_now)
+            foot = "Needs Node 18+. No keys or headers declared in the registry." if verb == "npx" and not needs_secret else snippet_note
+            note = f'<p class="note" style="margin-top:10px">{e(foot)}</p>'
             if quick:
                 install_inner = quick + note
             elif verb == "remote":
@@ -1268,7 +1279,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         shown = display_name(title, name)
         mono = _monogram(shown)
         ver = s.get("version")
-        ns_line = e(name) + (f" · v{e(ver)}" if ver and ver not in ("—", "-") else "")
+        ns_line = f'<span class="slug">{e(name)}</span>' + (f'<span class="sep"> · </span><span class="ver">v{e(ver)}</span>' if ver and ver not in ("—", "-") else "")
         badges = _access_badges(name, transport, setup)
         extra_pills = []
         if _pkg_ident(s, "npm") or "npm" in (s.get("registries") or []):
@@ -1289,23 +1300,48 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             stat_cards.append(f'<div class="card stat"><div class="v">{gh["stars"]:,}</div><div class="k">GitHub stars</div></div>')
             stat_cards.append(f'<div class="card stat"><div class="v">{int(gh.get("forks") or 0):,}</div><div class="k">Forks</div></div>')
         if gh and gh.get("pushed_at"):
-            stat_cards.append(f'<div class="card stat"><div class="v">{e(shell.human_day(gh["pushed_at"]))}</div><div class="k">Last commit</div></div>')
+            stat_cards.append(f'<div class="card stat"><div class="v">{e(shell.human_short(gh["pushed_at"]))}</div><div class="k">Last commit</div></div>')
         stats_html = f'<div class="grid g4 m2" style="margin-top:24px">{"".join(stat_cards)}</div>' if stat_cards else ""
-        trust = ["<dt>Registry</dt><dd>" + shell.ICON_SHIELD + "Verified</dd>",
+        auth_word = "None"
+        setup_auth = client_setup(s) or {}
+        decl_auth = setup_auth.get("env") or setup_auth.get("headers") or []
+        if any(isinstance(x, dict) and x.get("isSecret") for x in decl_auth):
+            auth_word = "API key"
+        elif setup_auth.get("headers"):
+            auth_word = "Auth header"
+        transport_word = {"Local": "stdio", "Remote": "HTTP"}.get(transport, transport or "—")
+        trust = ["<dt>Registry</dt><dd><span class=\"badge b-ok\">" + shell.ICON_SHIELD + "Verified</span></dd>",
                  f"<dt>Publisher</dt><dd>{e(owner or '—')}</dd>",
-                 f"<dt>Transport</dt><dd>{e(transport)}</dd>",
-                 f"<dt>Version</dt><dd class=\"n\">{e(version)}</dd>",
-                 f"<dt>Category</dt><dd>{e(cat)}</dd>"]
+                 f"<dt>Auth</dt><dd>{e(auth_word)}</dd>",
+                 f"<dt>Transport</dt><dd>{e(transport_word)}</dd>"]
         if gh and gh.get("license"):
             trust.append(f"<dt>License</dt><dd>{e(gh['license'])}</dd>")
+        trust.append(f"<dt>Version</dt><dd class=\"n\">{e(version)}</dd>")
+        trust.append(f"<dt>Category</dt><dd>{e(cat)}</dd>")
+        npm_order = sorted((x for x in servers if isinstance(x.get("npm_weekly"), int)), key=lambda x: -x["npm_weekly"])
+        place = next((i for i, x in enumerate(npm_order, 1) if x.get("name") == name), None)
+        listed_n = data.get("server_count") if isinstance(data.get("server_count"), int) else len(servers)
         momentum = ""
         if npm_w:
+            rank_bit = f" · #{place} of {listed_n:,}" if place else ""
             momentum = (f'<div class="card"><b>Momentum</b><div class="n" style="font-size:28px;margin-top:10px">{npm_w:,}</div>'
-                        f'<p class="muted" style="font-size:14px">npm installs, last 7 days</p><div class="bar"><i style="width:100%"></i></div></div>')
+                        f'<p class="muted" style="font-size:14px">npm installs, last 7 days{rank_bit}</p><div class="bar"><i style="width:100%"></i></div></div>')
+
+        def alt_metric(x):
+            weekly = x.get("npm_weekly")
+            if isinstance(weekly, int) and weekly >= 1_000_000:
+                return f"{weekly / 1_000_000:.2f}M/wk"
+            if isinstance(weekly, int) and weekly > 0:
+                return f"{weekly:,}/wk"
+            return "Remote" if x.get("transport") == "Remote" else "Local"
+
         alt_rows = "".join(
-            f'<a href="/s/{e(x["slug"])}" style="display:flex;justify-content:space-between;gap:12px;min-height:52px;align-items:center;border-top:1px solid var(--line)">'
-            f'<b style="font-size:15px">{e(x.get("title") or x.get("name"))}</b></a>' for x in (alts or [])[:3])
-        alt_card = f'<div class="card"><b>Alternatives</b><div style="margin-top:8px">{alt_rows or peers_block}</div></div>'
+            f'<a href="/s/{e(x["slug"])}" style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--line)">'
+            f'<span style="min-width:0"><b style="display:block;font-size:15px">{e(x.get("title") or x.get("name"))}</b>'
+            f'<span class="mono dim" style="display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{e(x.get("name") or "")}</span></span>'
+            f'<span class="n muted" style="font-size:13.5px;flex:none">{e(alt_metric(x))}</span></a>'
+            for x in (alts or [])[:3])
+        alt_card = f'<div class="card"><b>Alternatives</b><div style="margin-top:8px">{alt_rows}</div></div>'
         aside = ('<aside class="stack" aria-label="Trust and access" style="position:sticky;top:84px">'
                  f'<div class="card"><b>Trust &amp; access</b><dl class="kv" style="margin-top:14px">{"".join(trust)}</dl></div>'
                  f'{momentum}{alt_card}</aside>')
