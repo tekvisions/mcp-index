@@ -13,6 +13,95 @@ THEME_DARK = "#0D0C0B"
 THEME_LIGHT = "#FAFAF8"
 
 NAV = (("Servers", "/"), ("Best", "/best-mcp-servers/"), ("Categories", "/categories/"), ("Guides", "/guides/"), ("Stats", "/stats/"))
+_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+SEARCH_COUNT = None
+SNAPSHOT = None
+ICON_SHIELD = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+               'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>'
+               '<path d="m9 12 2 2 4-4"/></svg>')
+ICON_LOCK = ('<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+             'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/>'
+             '<path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>')
+ICON_COPY = ('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+             'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/>'
+             '<path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>')
+ICON_EXT = ('<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>')
+
+
+def _parts(iso):
+    text = str(iso or "")
+    if len(text) < 10 or text[4] != "-" or text[7] != "-":
+        return None
+    try:
+        month = _MONTHS[int(text[5:7]) - 1]
+        day, year = int(text[8:10]), int(text[0:4])
+    except (ValueError, IndexError):
+        return None
+    hh = mm = None
+    if len(text) >= 16 and text[10] in "T " and text[11:13].isdigit() and text[14:16].isdigit():
+        hh, mm = int(text[11:13]), text[14:16]
+    return month, day, year, hh, mm
+
+
+def human_short(iso):
+    """Month and day, as the mocks print a last-commit tile: Dec 1."""
+    p = _parts(iso)
+    if not p:
+        return human_day(iso)
+    month, day, _year, _hh, _mm = p
+    return f"{month} {day}"
+
+
+def human_day(iso):
+    p = _parts(iso)
+    if not p:
+        return str(iso or "")[:10]
+    month, day, year, _hh, _mm = p
+    return f"{month} {day}, {year}"
+
+
+def human_at(iso):
+    p = _parts(iso)
+    if not p:
+        return human_day(iso)
+    month, day, year, hh, mm = p
+    if hh is None:
+        return f"{month} {day}, {year}"
+    return f"{month} {day} at {hh}:{mm} UTC"
+
+
+def snapshot_label(iso):
+    p = _parts(iso)
+    if not p:
+        return ""
+    month, day, year, hh, mm = p
+    if hh is None:
+        return f"Snapshot {month} {day}, {year}"
+    return f"Snapshot {month} {day}, {year} · {hh}:{mm} UTC"
+
+
+def bind(data):
+    """Remember the snapshot's listed count and capture time for the shared chrome."""
+    global SEARCH_COUNT, SNAPSHOT
+    if not isinstance(data, dict):
+        return
+    n = data.get("server_count")
+    if not isinstance(n, int):
+        rows = data.get("servers")
+        n = len(rows) if isinstance(rows, list) else None
+    SEARCH_COUNT = n
+    SNAPSHOT = data.get("generated_at") or data.get("generated_date")
+
+
+def search_phrase():
+    if isinstance(SEARCH_COUNT, int):
+        return f"Search {SEARCH_COUNT:,} servers"
+    return "Search servers"
+
+
+def copy_button(label="Copy", attrs=""):
+    return f'<button class="copy" type="button" {attrs}>{ICON_COPY}<span>{html.escape(label)}</span></button>'
 _SEARCH = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/>'
            '<path d="m20 20-3.5-3.5"/></svg>')
@@ -36,16 +125,18 @@ def head():
     )
 
 
-def header(active=""):
-    if active in ("", "/"):
-        active = "/"
+def header(active="/"):
+    # An explicit "/" (the default) marks Servers. An empty string marks nothing,
+    # so About, Privacy, 404 and the AI-app hubs do not light up Servers.
     links = "".join(
-        f'<a href="{u}"' + (' aria-current="page"' if u == active else "") + f'>{html.escape(n)}</a>' for n, u in NAV)
+        f'<a href="{u}"' + (' aria-current="page" class="on"' if u == active else "") + f'>{html.escape(n)}</a>'
+        for n, u in NAV)
+    count = f"{SEARCH_COUNT:,} servers" if isinstance(SEARCH_COUNT, int) else "servers"
     return (
         '<header class="hd"><div class="wrap">'
         f'<a class="logo" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
         f'<nav class="nav" id="sitenav" aria-label="Primary">{links}</nav>'
-        f'<a class="kbar" href="/#index" data-search>{_SEARCH}<span>Search <span id="kcount">servers</span></span><span class="kbd">⌘K</span></a>'
+        f'<a class="kbar" href="/#index" data-search>{_SEARCH}<span>Search <span id="kcount">{count}</span></span><span class="kbd">⌘K</span></a>'
         '<div class="tt" role="group" aria-label="Theme">'
         '<button type="button" class="d" data-theme-toggle data-theme-value="dark" aria-label="Dark theme" aria-pressed="true">'
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>'
@@ -53,7 +144,7 @@ def header(active=""):
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></button>'
         '</div>'
         f'<a class="ib s" href="/#index" data-search aria-label="Search">{_SEARCH}</a>'
-        f'<button class="ib" type="button" data-menu aria-label="Menu">{_MENU}</button>'
+        f'<button class="ib" type="button" data-menu aria-label="Menu" aria-expanded="false" aria-controls="sitenav">{_MENU}</button>'
         '</div></header>'
     )
 
@@ -77,37 +168,43 @@ FOOT_NAV = (
     ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
               ("JSON feed", "/feed.json"), ("RSS", "/rss.xml"), ("Sitemap", "/sitemap.xml"))),
     ("Company", (("About", "/about/"), ("Editorial policy", "/editorial-policy/"), ("Corrections", "/corrections/"),
-                 ("Advertising", "/advertising/"), ("Terms", "/terms/"), ("Privacy", "/privacy.html"), ("Contact", "/contact/"))),
+                 ("Advertising", "/advertising/"), ("Terms", "/terms/"), ("Privacy", "/privacy/"), ("Contact", "/contact/"))),
 )
 
 
-def footer(year=None):
+def footer(year=None, late=False):
     import datetime
     year = year or datetime.date.today().year
+    phrase = search_phrase()
     cols = "".join(
-        f'<div class="foot-col"><h2>{html.escape(h)}</h2><ul>'
-        + "".join(f'<li><a href="{u}">{html.escape(n)}</a></li>' for n, u in links) + "</ul></div>"
+        f'<div><h2 class="ft-h">{html.escape(h)}</h2><div class="ft-list">'
+        + "".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in links) + "</div></div>"
         for h, links in FOOT_NAV)
-    fam = [f'<a href="{u}" title="{html.escape(d)}">{html.escape(n)}</a>' for n, u, d in FAMILY]
-    family = ", ".join(fam[:-1]) + " and " + fam[-1]
+    snap = snapshot_label(SNAPSHOT)
+    badge = f'<p class="ft-snap"><span class="badge b-ok">{ICON_SHIELD}{html.escape(snap)}</span></p>' if snap else ""
+    family = ", ".join(f'<a href="{u}" title="{html.escape(t)}">{html.escape(n)}</a>' for n, u, t in FAMILY[:-1])
+    family += f' and <a href="{FAMILY[-1][1]}" title="{html.escape(FAMILY[-1][2])}">{html.escape(FAMILY[-1][0])}</a>'
+    trust = "".join(f"<span>{ICON_SHIELD}{html.escape(t)}</span>" for t in (
+        "Read from the official MCP registry every day", "Every count carries its snapshot date",
+        "Listings are publisher declarations, not safety checks"))
     dock = (
-        '<div class="dock" id="mobiledock"><form class="search" action="/" method="get" role="search">'
-        f'{_SEARCH}<input class="q" name="q" type="search" placeholder="Search servers" aria-label="Search servers" enterkeyhint="search">'
+        f'<div class="dock{" late" if late else ""}" id="mobiledock"><form class="search" action="/" method="get" role="search" aria-label="Search from the page bottom">'
+        f'{_SEARCH}<input class="q" name="q" type="search" placeholder="{html.escape(phrase)}" aria-label="{html.escape(phrase)}" enterkeyhint="search">'
         f'<button class="go" type="submit" aria-label="Search">{_SEARCH}</button></form></div>'
     )
     return (
-        dock + '<footer class="site-foot"><div class="wrap">'
-        f'<div class="foot-top"><a class="brand" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
-        f'<p class="foot-tag">{html.escape(TAGLINE)}</p></div>'
-        f'<nav class="foot-cols" aria-label="Footer">{cols}</nav>'
-        '<ul class="foot-trust" aria-label="How we work"><li>Read from the official MCP registry every day</li>'
-        '<li>Every count carries its snapshot date</li><li>Listings are publisher declarations, not safety checks</li></ul>'
-        '<div class="foot-base">'
-        f'<p>More from {ORG}: {family}.</p>'
-        f'<p class="foot-legal"><span>© {year} {BRAND}, published by {ORG}</span>'
-        f'<a href="mailto:{CONTACT}">{CONTACT}</a><span id="footgen">Rebuilt daily from the MCP registry</span>'
-        '<button type="button" class="link-btn" data-ad-privacy hidden>Advertising privacy choices</button></p>'
-        '</div></div></footer>'
+        dock + '<footer class="ft"><div class="wrap">'
+        f'<div class="ft-top"><div class="ft-brand"><a class="logo" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
+        f'<p class="ft-tag">{html.escape(TAGLINE)}</p>{badge}</div>'
+        f'<nav class="ft-cols" aria-label="Footer">{cols}</nav></div>'
+        f'<p class="ft-trust">{trust}</p>'
+        f'<div class="ft-fine"><p>More from {ORG}: {family}.</p>'
+        f'<p class="ft-base"><span>© {year} {BRAND}, published by {ORG}</span>'
+        f'<a href="mailto:{CONTACT}">{CONTACT}</a><span>Rebuilt daily from the official MCP registry</span>'
+        '<button type="button" class="ft-btn" data-ad-privacy hidden>Advertising privacy choices</button></p></div>'
+        '</div></footer>'
+        + ('<script>(function(){var d=document.querySelector(".dock.late");if(!d)return;'
+           'var f=function(){d.classList.toggle("gone",scrollY<420)};f();addEventListener("scroll",f,{passive:true})})();</script>' if late else '')
     )
 
 

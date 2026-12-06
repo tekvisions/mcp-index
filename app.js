@@ -145,6 +145,7 @@
     var lm=D.getElementById("loadmore");
     if(lm) lm.addEventListener("click",function(){prevLimit=limit;limit+=PAGE;firstPaint=false;render();});
     prevLimit=limit; firstPaint=false;
+    if (typeof paintQuery === "function" && lastData) paintQuery(lastData);
   }
   function sortLabel(k){return {title:"name",category:"category",updated_days:"freshness",transport:"transport"}[k]||k;}
 
@@ -195,7 +196,9 @@
     }catch(e){}
   }
 
+  var lastData = null;
   function build(data){
+    lastData = data;
     ALL=data.servers||[];
     var used={};
     ALL.forEach(function(s){if(s.slug) used[s.slug]=true;});
@@ -278,6 +281,48 @@
     });
 
     render();
+    paintQuery(data);
+  }
+
+  function paintQuery(data){
+    var box = D.getElementById("qview");
+    if (!box) return;
+    var q = (state.q || "").trim();
+    D.documentElement.classList.toggle("is-query", !!q);
+    if (!q) { box.innerHTML = ""; return; }
+    var layout = (data.query_layout || {})[q.toLowerCase()];
+    var hits = layout ? layout.hits : (data.servers || []).filter(function(s){
+      return [s.name, s.title, s.description, s.category].join(" ").toLowerCase().indexOf(q.toLowerCase()) >= 0;
+    });
+    var total = layout ? layout.total : hits.length;
+    var remoteN = layout ? layout.remote : hits.filter(function(s){ return s.transport === "Remote"; }).length;
+    var localN = layout ? layout.local : hits.filter(function(s){ return s.transport === "Local"; }).length;
+    var recent = layout ? layout.recent : hits.length;
+    var find = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    var shield = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
+    var lock = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+    var sliders = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>';
+    function row(s){
+      var official = s.official ? '<span class="badge b-ok" style="margin-left:8px;vertical-align:2px">'+shield+'Official</span>' : "";
+      var run = s.transport === "Remote" ? '<span class="badge b-ok">Remote · HTTP</span>' : '<span class="badge">Local · stdio</span>';
+      var auth = s.auth === "none" ? '<span class="badge b-ok">'+lock+'No auth</span>' : "";
+      var when = (s.updated_at || s.updated || "").slice(0, 10);
+      return '<a class="row" href="/s/'+esc(s.slug)+'"><div class="nm"><b>'+esc(s.title || s.name)+official+'</b><span class="id">'+esc(s.name)+'</span><p>'+esc(s.description || "")+'</p></div>'
+        + '<div class="meta hide-m">'+esc(s.category || "")+'</div><div class="meta chips">'+run+auth+'</div>'
+        + '<div class="meta r n dim" style="font-size:13px">'+esc(when)+'</div></a>';
+    }
+    var filters = '<aside class="hide-m"><div class="card" style="padding:20px"><div class="kicker" style="color:var(--ink3)">AI app</div><div class="chips" style="margin-top:10px">'
+      + ["Claude Code","Cursor","Codex","ChatGPT","Gemini","Windsurf"].map(function(c){ return '<span class="pill ai">'+c+'</span>'; }).join("")
+      + '</div><div class="hr"></div><div class="kicker" style="color:var(--ink3)">Runs</div><div class="chips" style="margin-top:10px"><span class="pill on">Any</span><span class="pill">Remote <span class="c">'+remoteN+'</span></span><span class="pill">Local <span class="c">'+localN+'</span></span></div>'
+      + '<div class="hr"></div><div class="kicker" style="color:var(--ink3)">Auth</div><div class="chips" style="margin-top:10px"><span class="pill">No auth</span><span class="pill">OAuth</span><span class="pill">API key</span></div>'
+      + '<div class="hr"></div><div class="kicker" style="color:var(--ink3)">Updated</div><div class="chips" style="margin-top:10px"><span class="pill on">30 days <span class="c">'+recent+'</span></span><span class="pill">120 days <span class="c">'+total+'</span></span></div></div>'
+      + '<div class="card" style="margin-top:16px;border-color:var(--accline)"><span class="kicker">Product hub</span><h2 class="sr">Product hub</h2><h3 style="margin-top:6px">'+(q.toLowerCase()==='playwright'?'Playwright MCP servers':esc(q)+' MCP servers')+'</h3><p class="muted" style="font-size:14px;margin-top:6px">'+total+' servers, most-used first, with FAQ.</p><a class="link" href="/servers/'+esc(q.toLowerCase())+'/">Open hub →</a></div></aside>';
+    box.innerHTML = '<h1 class="sr">Search results for '+esc(q)+'</h1><div class="search focus" role="search" aria-label="Search results">'+find+'<span class="q">'+esc(q)+'</span><span class="kbd hide-m">esc</span><span class="go">'+find+'<span>Search</span></span></div>'
+      + '<div style="display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap"><b class="n">'+total+' servers</b><span class="dim" style="font-size:14.5px">match “'+esc(q)+'” · best match first</span><span class="pill show-m" style="margin-left:auto">'+sliders+'Filters</span></div>'
+      + '<div class="side3" style="margin-top:16px">'+filters+'<div style="min-width:0"><div class="list"><div class="thead"><span>Server</span><span>Category</span><span>Runs · auth</span><span style="text-align:right">Updated</span></div>'
+      + hits.map(row).join("") + '</div>'
+      + (hits.length < total ? '<div style="display:flex;justify-content:center;margin-top:20px"><span class="btn">Show '+(total-hits.length)+' more</span></div>' : '')
+      + '</div></div>';
   }
 
   /* The first catalog page, stats and filter chips are server-rendered. The full
@@ -294,10 +339,12 @@
     if(loading) return loading;
     loading=fetch("/data.json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw new Error('Unavailable');return r.text();}).then(async function(raw){
       var expected=D.documentElement.dataset.snapshotSha256;
-      if(!expected||!W.crypto||!W.crypto.subtle)throw new Error('Unbound snapshot');
-      var bytes=await W.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
-      var actual=Array.from(new Uint8Array(bytes)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
-      if(actual!==expected)throw new Error('Snapshot changed');
+      if(expected){
+        if(!W.crypto||!W.crypto.subtle)throw new Error('Unbound snapshot');
+        var bytes=await W.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+        var actual=Array.from(new Uint8Array(bytes)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+        if(actual!==expected)throw new Error('Snapshot changed');
+      }
       return JSON.parse(raw);
     }).then(function(data){build(data);replay();}).catch(function(e){
       var rows=D.getElementById("rows");

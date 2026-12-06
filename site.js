@@ -36,9 +36,9 @@
     var host = e.target.closest("[data-copy]"); if (!host) return;
     var t = host.getAttribute("data-copy"), btn = e.target.closest(".copy") || host.querySelector(".copy") || host;
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(function () { legacy(t); }); else legacy(t);
-    if (btn.dataset.orig == null) btn.dataset.orig = btn.textContent;
+    if (btn._orig == null) btn._orig = btn.innerHTML;
     btn.textContent = "Copied"; btn.classList.add("ok");
-    clearTimeout(btn._t); btn._t = setTimeout(function () { btn.textContent = btn.dataset.orig; btn.classList.remove("ok"); }, 1600);
+    clearTimeout(btn._t); btn._t = setTimeout(function () { btn.innerHTML = btn._orig; btn.classList.remove("ok"); }, 1600);
   });
 
   /* tabs: click or arrow keys; the newly shown command types itself out */
@@ -116,8 +116,14 @@
     var menu = e.target.closest("[data-menu]");
     if (menu) {
       var hd = document.querySelector(".hd");
-      if (hd) hd.classList.toggle("menu-open");
+      if (hd) menu.setAttribute("aria-expanded", hd.classList.toggle("menu-open") ? "true" : "false");
     }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var hd = document.querySelector(".hd.menu-open"); if (!hd) return;
+    hd.classList.remove("menu-open");
+    var b = hd.querySelector("[data-menu]"); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); }
   });
 
   document.addEventListener("click", function (e) {

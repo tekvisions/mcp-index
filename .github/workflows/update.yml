@@ -1,7 +1,12 @@
 name: Update MCP Index
 on:
   schedule:
+    # 09:32 UTC = 1:32 AM PT in winter (PST). GitHub's scheduler for this
+    # repo is routinely 4–13 hours late (median ~8h) and has dropped days
+    # entirely (e.g. the 2026-12-02 09:32 UTC slot never ran). Keep the
+    # primary slot; add a late-morning fallback with a freshness gate.
     - cron: "32 9 * * *"
+    - cron: "47 18 * * *"  # 10:47 AM PT (PST); odd minute to dodge hourly load
   workflow_dispatch:
     inputs:
       promote:
@@ -16,7 +21,44 @@ concurrency:
   group: update
   cancel-in-progress: false
 jobs:
+  should-refresh:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+    steps:
+      - id: gate
+        name: Skip a scheduled run if today's 09:32 UTC refresh already published
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "schedule" ]; then
+            echo "Manual dispatch; always run."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          captured="$(curl -fsSL https://getmcpindex.com/snapshot.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["captured_at"])')"
+          export CAPTURED="$captured"
+          python3 - <<'PY'
+          import os
+          from datetime import datetime, timedelta, timezone
+          cap = datetime.fromisoformat(os.environ["CAPTURED"].replace("Z", "+00:00"))
+          now = datetime.now(timezone.utc)
+          cutoff = now.replace(hour=9, minute=32, second=0, microsecond=0)
+          if now < cutoff:
+              cutoff -= timedelta(days=1)
+          fresh = cap >= cutoff
+          print(f"captured_at={cap.isoformat()} cutoff={cutoff.isoformat()} fresh={fresh} schedule={os.environ.get('SCHEDULE', '')}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("go=" + ("false" if fresh else "true") + "\n")
+          PY
+
   refresh:
+    needs: should-refresh
+    if: needs.should-refresh.outputs.go == 'true'
     timeout-minutes: 55
     runs-on: ubuntu-latest
     env:

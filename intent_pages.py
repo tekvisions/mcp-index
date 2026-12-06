@@ -23,6 +23,14 @@ APPS = (
 )
 
 
+GUIDE_SLUGS = {"gemini": "gemini-cli"}
+
+
+def guide_slug(app_slug):
+    """The /guides/add-mcp-server-to-<slug>/ page for an app hub (Gemini's guide covers the Gemini CLI)."""
+    return GUIDE_SLUGS.get(app_slug, app_slug)
+
+
 def _npm(rows):
     return sorted((x for x in rows if isinstance(x.get("npm_weekly"), int)), key=lambda x: (-x["npm_weekly"], x.get("name") or ""))
 
@@ -39,11 +47,27 @@ def _rank_table(rows):
     body = []
     for i, x in enumerate(rows[:10], 1):
         width = max(3, round(100 * x["npm_weekly"] / lead))
+        setup = client_setup(x) or {}
+        blocks = dict(setup.get("blocks") or [])
+        code = blocks.get("Claude Code")
+        decl = setup.get("env") or setup.get("headers") or []
+        secret = any(isinstance(d, dict) and d.get("isSecret") and d.get("isRequired") for d in decl)
+        kind = {"Local": "Local · stdio", "Remote": "Remote · HTTP"}.get(x.get("transport") or "", x.get("transport") or "Listed")
+        badges = f'<span class="badge{" b-ok" if x.get("transport")=="Remote" else ""}">{esc(kind)}</span>'
+        if x.get("auth_badge"):
+            badges += ('<span class="badge b-warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>'
+                       + esc(x["auth_badge"]) + "</span>")
+        elif (x.get("no_auth") or (setup and not secret and not setup.get("blocked"))):
+            badges += f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
+        install = (f'<button class="cbtn copy" type="button" data-copy="{esc(x.get("claude_code") or code)}" aria-label="Copy install for {esc(display_name(x.get("title"), x["name"]))}">{shell.ICON_COPY}Install</button>'
+                   if (x.get("claude_code") or code) else f'<span class="cbtn cbtn-slot" aria-hidden="true">{shell.ICON_COPY}Install</span>')
         body.append(
-            f'<div class="rank-row"><span class="rk">{i:02d}</span><div style="min-width:0"><a class="nmx" href="/s/{esc(x["slug"])}">{esc(display_name(x.get("title"), x["name"]))}</a>'
-            f'<div class="sub">{esc(x.get("description") or "")}</div><div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
-            f'<div class="wk">{x["npm_weekly"]:,}<small>npm / week</small></div></div>')
-    return '<div class="rank-list">' + "".join(body) + "</div>"
+            f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span><div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x["slug"])}"><b>{esc(display_name(x.get("title"), x["name"]))}</b></a>{badges}</div>'
+            f'<p class="d">{esc(x.get("description") or "")}</p>'
+            f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
+            f'<div class="hide-m mono dim" style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{esc(x.get("name") or "")}</div>'
+            f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim" style="font-size:13px">/wk</span></span>{install}</div></div>')
+    return '<div class="sec" style="padding-top:20px"><div class="list">' + "".join(body) + "</div></div>"
 
 
 def _stack(rows):
@@ -62,16 +86,18 @@ def _stack(rows):
             '<div class="stack-out">' + "".join(cards) + "</div></section>")
 
 
-def _write(static, rel, title, desc, h1, body, crumb, extra):
+def _write(static, rel, title, desc, h1, body, crumb, extra, html_h1=False, mid=None, raw=False):
     url = f"{SITE}/{rel}"
     dest = pathlib.Path(static) / rel / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    crumbs = [("Home", SITE + "/"), (crumb, url)]
-    dest.write_text(page(title, desc, url, crumbs, f"<h1>{esc(h1)}</h1>{body}", [extra]))
+    crumbs = [("Home", SITE + "/")] + ([mid] if mid else []) + [(crumb, url)]
+    shown = "" if raw else f"<h1>{h1 if html_h1 else esc(h1)}</h1>"
+    dest.write_text(page(title, desc, url, crumbs, shown + body, [extra]))
     return url
 
 
 def write(static, data):
+    shell.bind(data)
     day = data["generated_date"]
     rows = data["servers"] + (data.get("extended") or [])
     ranked = _npm(rows)
@@ -91,37 +117,36 @@ def write(static, data):
         ("Why are some famous servers missing from the top 10?",
          "A server that is mostly used as a hosted URL has no npm download count. It stays in the directory and is not assigned a made-up percentage."),
     ]
+    listed_n = data["server_count"] if isinstance(data.get("server_count"), int) else len(rows)
+    fetched = next((x.get("npm_fetched") for x in ranked if x.get("npm_fetched")), day)
     best_body = (
-        f'<p class="d-desc"><strong>getmcpindex is the searchable official MCP registry.</strong> '
-        f'This page ranks listed servers by weekly npm downloads as of {esc(day)}. '
-        f'{len(ranked):,} servers in this snapshot have a weekly count.</p>'
+        f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">Updated weekly · npm installs, 7 days to {esc(shell.human_short(fetched))}</span>'
+        '<h1>The best MCP servers, <em>ranked by real installs</em></h1>'
+        f'<p class="lead" style="margin-top:14px">Top 10 of {listed_n:,} by weekly npm downloads. Remote-only servers have no npm count, so they appear in their own list below.</p></div>'
+        '<div class="scrollx" tabindex="0" aria-label="Filter the ranking" style="margin-top:24px"><span class="pill on">All</span>'
+        + "".join(f'<span class="pill ai">{esc(n)}</span>' for n in ("Claude Code", "Cursor", "Codex", "ChatGPT", "Gemini", "Windsurf"))
+        + '<span class="pill">Local</span><span class="pill">Remote</span><span class="pill">No auth</span></div>'
         + _rank_table(ranked)
+        + '<p class="run-note rank-note">Counts are npm downloads per week. Install lines for each AI app are on each server page.</p>'
         + _stack(ranked)
-        + '<p class="run-note">Install lines for each AI app are on the server page. '
-        '<a href="/claude-code/">Claude Code</a> · <a href="/cursor/">Cursor</a> · <a href="/codex/">Codex</a> · '
-        '<a href="/chatgpt/">ChatGPT</a> · <a href="/gemini/">Gemini</a> · <a href="/guides/">Setup guides</a></p>'
         + '<section class="d-card" id="faq"><h2 class="d-h">Questions</h2>'
-        + "".join(f"<h3 class=\"faq-q\">{esc(q)}</h3><p>{esc(a)}</p>" for q, a in best_faq) + "</section>"
+        + "".join(f"<h3 class=\"faq-q\">{esc(q)}</h3><p>{esc(a)}</p>" for q, a in best_faq) + "</section></div>"
     )
-    urls.append((_write(static, "best-mcp-servers/", best_title, best_desc, "Best MCP servers, ranked by real installs", best_body, "Best MCP servers", _faq(best_faq)), day))
+    urls.append((_write(static, "best-mcp-servers/", best_title, best_desc,
+                        "", best_body, "Best MCP servers", _faq(best_faq), raw=True), day))
     for slug, name, _hint, labels, how in APPS:
-        guide = f"/guides/add-mcp-server-to-{slug}/"
+        guide = f"/guides/add-mcp-server-to-{guide_slug(slug)}/"
         shown = []
         for x in ranked:
             setup = client_setup(x) or {}
             blocks = dict(setup.get("blocks") or [])
-            code = next((blocks[lab] for lab in labels if lab in blocks), None)
+            code = x.get("claude_code") if slug == "claude-code" and x.get("claude_code") else next((blocks[lab] for lab in labels if lab in blocks), None)
             if code:
                 shown.append((x, code))
             if len(shown) == 5:
                 break
         title = f"MCP Servers for {name}" + shell.SUFFIX
         desc = clamp(f"MCP servers for {name}, with copy-paste setup from the official registry as of {day}. {how} Linked from each server page.")
-        examples = "".join(
-            f'<div class="d-card"><h3 class="d-h"><a href="/s/{esc(x["slug"])}">{esc(display_name(x.get("title"), x["name"]))}</a></h3>'
-            f'<p class="run-note">{x["npm_weekly"]:,} npm / week</p>'
-            f'<pre class="code"><code>{esc(code)}</code></pre></div>'
-            for x, code in shown) or "<p>No server in this snapshot has both a weekly npm count and a ready command for this app.</p>"
         faq = [
             (f"How do I add an MCP server to {name}?", how),
             (f"Where is the {name} command for a specific server?",
@@ -129,10 +154,50 @@ def write(static, data):
             ("Is this list a quality ranking?",
              "No. The servers shown are the weekly npm leaders that have a setup block for this app."),
         ]
-        body = (f'<p class="d-desc"><strong>{esc(how)}</strong> Commands below are copied from the same generator as the server pages, snapshot {esc(day)}.</p>'
-                f'<p><a href="{guide}">Full {esc(name)} setup guide</a> · <a href="/best-mcp-servers/">Best MCP servers</a> · <a href="/">Search the registry</a></p>'
+        template_lines = {
+            "claude-code": ("claude mcp add --transport http NAME URL", "claude mcp add --transport stdio NAME -- npx -y PACKAGE"),
+            "cursor": ("npx -y PACKAGE",),
+            "codex": ("codex mcp add NAME -- npx -y PACKAGE",),
+            "chatgpt": ("Settings → MCP servers → Add server",),
+            "gemini": ("gemini mcp add --transport http NAME URL",),
+        }.get(slug, ())
+        def words(cmd):
+            return " ".join(f'<span class="w">{esc(part)}</span>' for part in str(cmd).split(" "))
+        def copy_btn():
+            return f'<button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span class="hide-m">Copy</span></button>'
+        def code_block(cmd):
+            cmd = str(cmd)
+            if "\n" in cmd or cmd[:1] in "{[" or "→" in cmd:
+                # a config file or UI path, not a shell line: no prompt, keep its own line breaks
+                return f'<pre class="code" data-copy="{esc(cmd)}"><code tabindex="0">{esc(cmd)}</code>{copy_btn()}</pre>'
+            return (f'<div class="code" data-copy="{esc(cmd)}"><span class="pr">$</span><span class="tx" tabindex="0">{words(cmd)}</span>'
+                    f'{copy_btn()}</div>')
+        templates = "".join(
+            f'<div style="margin-top:{"12" if i == 0 else "8"}px">{code_block(line)}</div>'
+            for i, line in enumerate(template_lines))
+        def example_card(x, code):
+            remote = x.get("transport") == "Remote"
+            kind = "Remote · HTTP" if remote else "Local · stdio"
+            badge = f'<span class="badge{" b-ok" if remote else ""}">{esc(kind)}</span>'
+            if x.get("no_auth"):
+                badge += f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
+            title = esc(display_name(x.get("title"), x["name"]))
+            return (f'<div class="card" style="min-width:0"><div class="chips" style="align-items:center;justify-content:space-between">'
+                    f'<span class="chips" style="align-items:center"><b style="font-size:16px">{title}</b>{badge}</span>'
+                    f'<span class="n muted" style="font-size:14px">{x["npm_weekly"]:,}/wk</span></div>'
+                    f'<div style="margin-top:12px">{code_block(code)}</div></div>')
+        examples = (f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>Most installed with a {esc(name)} line</h2></div></div><div class="stack">'
+                    + "".join(example_card(x, code) for x, code in shown) + "</div></div>") if shown else "<p>No server in this snapshot has both a weekly npm count and a ready command for this app.</p>"
+        line_card = f'<div class="card"><b>Add any server in one line</b>{templates}</div>' if templates else ""
+        lead = ("Every server here has a ready claude mcp add line. Copy, paste, then check with /mcp."
+                if slug == "claude-code" else how)
+        body = (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">AI app hub</span>'
+                f'<h1>MCP servers for {esc(name)}</h1>'
+                f'<p class="lead" style="margin-top:14px">{esc(lead)}</p></div>'
+                + (f'<div class="card" style="margin-top:24px;border-color:var(--accline)"><b>Add any server in one line</b>{templates}'
+                   f'<a class="link" href="{guide}" style="margin-top:12px;display:inline-flex">Full setup guide →</a></div>' if templates else "")
                 + examples
                 + '<section class="d-card" id="faq"><h2 class="d-h">Questions</h2>'
-                + "".join(f"<h3 class=\"faq-q\">{esc(q)}</h3><p>{esc(a)}</p>" for q, a in faq) + "</section>")
-        urls.append((_write(static, f"{slug}/", title, desc, f"MCP servers for {name}", body, name, _faq(faq)), day))
+                + "".join(f"<h3 class=\"faq-q\">{esc(q)}</h3><p>{esc(a)}</p>" for q, a in faq) + "</section></div>")
+        urls.append((_write(static, f"{slug}/", title, desc, f"MCP servers for {name}", body, name, _faq(faq), mid=("AI apps", SITE + "/guides/"), raw=True), day))
     return urls

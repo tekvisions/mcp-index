@@ -6,3 +6,4 @@ __pycache__/
 .venv/
 .signals-cache.json.gz
 .review/
+node_modules/

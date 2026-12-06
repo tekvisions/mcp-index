@@ -83,7 +83,7 @@ def maintenance(s, day):
         if gh.get("archived"):
             out.append(("Source repository", "Archived by its owner (read-only)", "warn"))
         elif gh.get("pushed_at"):
-            pushed = gh["pushed_at"]
+            pushed = str(gh["pushed_at"])[:10]
             try:
                 stale = (datetime.date.fromisoformat(day) - datetime.date.fromisoformat(pushed)).days > 180
             except ValueError:
@@ -175,7 +175,7 @@ def faq(s, display, summary, setup, alts):
         if gh.get("archived"):
             a += " Its GitHub repository is archived (read-only)."
         elif gh.get("pushed_at"):
-            a += f" Its GitHub repository was last pushed on {gh['pushed_at']}."
+            a += f" Its GitHub repository was last pushed on {str(gh['pushed_at'])[:10]}."
         out.append((f"Is {display} still maintained?", a))
     use = []
     if isinstance(s.get("npm_weekly"), int):

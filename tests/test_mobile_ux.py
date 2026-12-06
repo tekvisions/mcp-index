@@ -84,7 +84,7 @@ class MobileSearch(unittest.TestCase):
         self.assertNotIn("Point at a row", page)
         self.assertIn("Bars to scale.", page)
         self.assertNotIn("canvas class=\"terrain\"", page)
-        self.assertIn('class="dock"', page)
+        self.assertIn('class="dock late"', page)
         self.assertIn('<time datetime="2026-12-02">2026-12-02</time>', page)
         text = css()
         self.assertIn("time{white-space:nowrap}", text)
