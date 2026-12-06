@@ -154,3 +154,14 @@ class LayoutRules(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TabularNumsOnlyOnNumbersTest(unittest.TestCase):
+    def test_tabular_figures_are_not_set_on_whole_tables_or_text(self):
+        # Tabular figures give the comma a full figure width, so "Active, updated"
+        # reads as "Active , updated". Only number selectors may turn them on.
+        css = (ROOT / "style.css").read_text()
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*tabular-nums[^{}]*)\}", css):
+            for s in sel.split(","):
+                s = s.strip()
+                self.assertNotRegex(s, r"^(table|td|th|p|li|main|body)(\.[\w-]+)*$", f"{s}: tabular-nums on prose-bearing element")
