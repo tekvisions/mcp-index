@@ -7,7 +7,7 @@ glued inline text, centred table headers) leak onto the page.
 Runs against the fixture preview build. Set LAYOUT_SITE=/path/to/built/site to
 run the same rules against a full real-data build.
 """
-import os
+import json, os
 import pathlib
 import re
 import sys
@@ -106,6 +106,9 @@ class LayoutRules(unittest.TestCase):
         for p in self.site.rglob("index.html"):
             rel = "/" + str(p.parent.relative_to(self.site)).strip(".") + "/"
             sections[rel.replace("//", "/")] = True
+        # A Vercel build serves /s/<slug> from functions/details.func/pages.json, not from static files.
+        packed = self.site.parent / "functions" / "details.func" / "pages.json"
+        details = set(json.loads(packed.read_text())) if packed.exists() else set()
         bad = set()
         for path, html in self.pages.items():
             for href in re.findall(r'href="(/[^"#?]*)', html):
@@ -113,6 +116,8 @@ class LayoutRules(unittest.TestCase):
                     continue
                 if href.startswith(("/s/", "/catalog/")) and not os.environ.get("LAYOUT_SITE"):
                     continue  # fixture build writes only a few detail and catalog pages
+                if href.startswith("/s/") and href[3:].strip("/") in details:
+                    continue
                 if href.endswith("/") and href not in sections:
                     bad.add(f"{path} -> {href}")
                 elif not href.endswith("/") and not (self.site / href.lstrip("/")).exists():

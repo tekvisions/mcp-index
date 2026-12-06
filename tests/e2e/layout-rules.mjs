@@ -64,7 +64,11 @@ const CHECK = () => {
     if (prev && prev.parentElement !== n.parentElement && !prev.parentElement.closest("mark") && !n.parentElement.closest("mark")) {
       const a = prev.nodeValue, b = n.nodeValue;
       const ca = a[a.length - 1], cb = b[0];
-      if (!/\s/.test(ca) && !/\s/.test(cb) && /[\p{L}\p{N}).%:]/u.test(ca) && /[\p{L}\p{N}(]/u.test(cb)) {
+      // text truncated with an ellipsis ends at the ellipsis, not at its last (clipped) character
+      // the same holds for a one-line box that clips or scrolls its overflow (install lines fade out under a mask)
+      let truncated = false;
+      for (let pe = prev.parentElement, k = 0; pe && k < 3 && !truncated; pe = pe.parentElement, k++) { const pcs = getComputedStyle(pe); truncated = (pcs.textOverflow === "ellipsis" || /hidden|auto|scroll|clip/.test(pcs.overflowX)) && pe.scrollWidth > pe.clientWidth + 1; }
+      if (!truncated && !/\s/.test(ca) && !/\s/.test(cb) && /[\p{L}\p{N}).%:]/u.test(ca) && /[\p{L}\p{N}(]/u.test(cb)) {
         const ra = document.createRange(); ra.setStart(prev, a.length - 1); ra.setEnd(prev, a.length);
         const rb = document.createRange(); rb.setStart(n, 0); rb.setEnd(n, 1);
         const A = ra.getBoundingClientRect(), B = rb.getBoundingClientRect();
