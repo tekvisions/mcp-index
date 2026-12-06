@@ -209,6 +209,24 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.unlinkedRows) failures.push(`${at}: listed server row has no link to its page (${c})`);
       for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
+      // keyboard focus: the first 30 tab stops must each show a visible indicator
+      await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press('Tab');
+        const f = await page.evaluate(() => {
+          const el = document.activeElement; if (!el || el === document.body) return null;
+          const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+          const shows = (c) => (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || (c.boxShadow && c.boxShadow !== 'none');
+          // a text field may draw its ring on the field box that wraps it (form/label with :focus-within)
+          const box = el.matches('input,textarea,select') ? el.closest('form,label') : null;
+          const ring = shows(cs) || (box && shows(getComputedStyle(box)));
+          let s = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '');
+          return {ring, sel: s, text: (el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30), zero: !r.width || !r.height};
+        });
+        if (!f) break;
+        if (f.zero) failures.push(`${at}: keyboard focus lands on an invisible element (${f.sel})`);
+        else if (!f.ring) failures.push(`${at}: no visible focus indicator on ${f.sel} "${f.text}"`);
+      }
     }
     await ctx.close();
   }
