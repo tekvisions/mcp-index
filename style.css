@@ -609,3 +609,6 @@ button.btn{cursor:pointer;font-family:var(--sans)}
 /* install blocks on a phone: the command wraps instead of hiding behind a sideways scroll */
 @media(max-width:640px){pre.code>code,pre.code code{white-space:pre-wrap;overflow-wrap:break-word;overflow-x:visible}}
 pre.code+.run-head,pre.code+.note+.run-head{margin-top:16px}.run-head+pre.code{margin-top:8px}
+
+/* long URL tokens in a command may break on a phone; flags stay nowrap via .w */
+@media(max-width:640px){.w.br{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;max-width:100%}}

@@ -578,6 +578,15 @@ def client_setup(server):
     return None
 
 
+def install_command(server):
+    """The one-line Install command for a list row: claude_code if present, otherwise the Claude Code block from client_setup."""
+    cmd = (server.get("claude_code") or "").strip()
+    if cmd:
+        return cmd
+    setup = client_setup(server) or {}
+    return (dict(setup.get("blocks") or {}).get("Claude Code") or "").strip()
+
+
 # A small, HONEST recency timeline. The registry exposes a single publish moment
 # (published_at == updated_at), so we render a lifecycle arc: how long the server
 # has existed and how fresh it is — not fabricated commit history.
@@ -836,7 +845,7 @@ def _quick_install(setup, e, attr):
     panels = []
     for i, (n, code, note, _klass) in enumerate(items):
         prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$</span>'
-        words = e(code) if ("\n" in code or code[:1] in "{[") else " ".join(f'<span class="w">{e(part)}</span>' for part in code.split(" "))
+        words = e(code) if ("\n" in code or code[:1] in "{[") else shell.code_words(code)
         panels.append(
             f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><div class="code" data-copy="{attr(code)}">{prompt}<span class="tx" tabindex="0">{words}</span>'
             f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">{shell.ICON_COPY}<span class="hide-m">Copy</span></button></div>'

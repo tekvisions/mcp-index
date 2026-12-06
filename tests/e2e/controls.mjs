@@ -223,7 +223,18 @@ async function checkMovers(ctx, fail, where, w) {
     const page = await ctx.newPage(); page.setDefaultTimeout(8000); page.setDefaultNavigationTimeout(60000);
     await withData(ctx, page, movers);
     await page.goto(BASE + '/', {waitUntil: 'load'});
-    await page.locator('#q').focus(); await page.waitForTimeout(label === 'data' ? 400 : 1500);
+    const dataJson = page.waitForResponse((r) => /\/data\.json(\?|$)/.test(r.url()) && r.ok(), {timeout: 20000});
+    await page.locator('#q').focus();
+    await dataJson.catch(() => {});
+    if (label === 'data') {
+      await page.waitForFunction(() => {
+        const m = document.getElementById('movers');
+        return m && !m.hidden && m.getBoundingClientRect().height > 40 && m.querySelectorAll('.mover').length > 0;
+      }, null, {timeout: 15000}).catch(() => {});
+    } else {
+      // data.json has been applied; the empty strip must stay hidden
+      await page.waitForTimeout(50);
+    }
     const el = await page.evaluate(() => { const m = document.getElementById('movers'); if (!m) return null; const r = m.getBoundingClientRect(); const cs = getComputedStyle(m); return {display: cs.display, h: Math.round(r.height), text: m.innerText}; });
     if (!el) { fail(`${where} movers ${label}: #movers is missing`); await page.close(); continue; }
     if (label === 'no-data') {

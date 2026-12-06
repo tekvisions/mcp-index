@@ -1,6 +1,6 @@
 """Offline presentation candidate. Does not collect data or release the publication hold."""
 import hashlib,html,json,pathlib,re
-from build_data import assign_slugs
+from build_data import assign_slugs, install_command, client_setup
 import shell
 from shell import SUFFIX
 PAGE_SIZE=120
@@ -59,7 +59,7 @@ def home_sections(text,data,total):
    if x.get('auth_badge'):
     badge+=('<span class="badge b-warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>'
             + e(x['auth_badge']) + '</span>')
-   copy=(f'<button class="cbtn copy" type="button" data-copy="{e(x["claude_code"])}" aria-label="Install {e(x["title"])}">{shell.ICON_COPY}Install</button>') if x.get('claude_code') else ''
+   cmd=install_command(x); copy=(f'<button class="cbtn copy" type="button" data-copy="{e(cmd)}" aria-label="Install {e(x["title"])}">{shell.ICON_COPY}Install</button>') if cmd else ''
    return (f'<div class="rank" data-rank="{i}" data-terms="{e(terms)}"><span class="no{" top" if i<3 else ""}">{i+1:02d}</span>'
            f'<div style="min-width:0"><div class="chips">{(f'<a class="rk-name" href="/s/{e(x["slug"])}">{e(x["title"])}</a>' if x.get("slug") else f'<b>{e(x["title"])}</b>')}{badge}</div><p class="d">{e(x.get("description") or "")}</p>'
            f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'

@@ -7,6 +7,7 @@ page can never disagree.
 """
 import json, pathlib, re
 from build_data import client_setup, display_name
+import shell
 from shell import SUFFIX
 from hubs import SITE, esc, ld, clamp, page, row
 
@@ -14,7 +15,7 @@ CHECKED = "2026-12-01"
 
 
 def _words(cmd):
-    return " ".join(f'<span class="w">{esc(part)}</span>' for part in cmd.split(" "))
+    return shell.code_words(cmd)
 
 
 def _cmd(cmd, prompt="$"):
