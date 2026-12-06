@@ -181,7 +181,7 @@ class UnportedBodies(unittest.TestCase):
         self.assertIn("Claude Desktop", page)
         self.assertIn("Dec 1, 2026", page)
         self.assertIn("GitHub read Dec 2 · npm 7 days to Dec 2 · registry updated Nov 18.", page)
-        self.assertIn("GitHub data fetched 2026-12-02", page)
+        self.assertIn("GitHub data fetched Dec 2, 2026", page)
         self.assertNotIn(">copy</button>", page)
 
 

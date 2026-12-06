@@ -101,6 +101,19 @@ class LayoutRules(unittest.TestCase):
             self.assertNotIn(gone, html)
         self.assertEqual(html.count('class="lede"'), 1, "the page states its lede once")
 
+    def test_server_pages_write_dates_for_people(self):
+        """Prose says "Dec 2", never 2026-12-02 (which also breaks across lines at its hyphens)."""
+        bad = []
+        for rel, html in self.pages.items():
+            if not rel.startswith("s/"):
+                continue
+            body = re.search(r"<main.*?</main>", html, flags=re.S)
+            main = re.sub(r'<p class="faq-a">.*?</p>', "", body.group(0), flags=re.S) if body else ""  # FAQ answers keep ISO dates for machines
+            text = _visible_text(main)
+            for m in re.findall(r"\b20\d\d-\d\d-\d\d\b", text):
+                bad.append(f"{rel}: {m}")
+        self.assertEqual(bad[:5], [])
+
     def test_every_class_in_markup_has_a_css_rule(self):
         defined = _defined_classes(self.css)
         missing = {}

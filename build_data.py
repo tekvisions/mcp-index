@@ -1203,7 +1203,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             place = npm_rank.get(name)
             rank_txt = f' · #{place} of {len(npm_order)} with a weekly npm count' if place else ""
             chips.append(f'<span class="stat"><b>{s["npm_weekly"]:,}</b> npm downloads / week{rank_txt}</span>')
-        notes = ([f'GitHub data fetched {e(gh.get("fetched") or "")}'] if gh else []) + ([f'npm: 7 days to {e(s.get("npm_fetched") or "")}'] if isinstance(s.get("npm_weekly"), int) else [])
+        notes = ([f'GitHub data fetched {e(shell.human_day(gh.get("fetched") or ""))}'] if gh else []) + ([f'npm: 7 days to {e(shell.human_day(s.get("npm_fetched") or ""))}'] if isinstance(s.get("npm_weekly"), int) else [])
         signals_html = (f'<div class="d-stats" id="popularity">{"".join(chips)}</div><p class="run-note">{" · ".join(notes)}.</p>') if chips else ""
 
         # ── facts grid (exactly 6 cells → clean 3×2; "Last updated" lives in the

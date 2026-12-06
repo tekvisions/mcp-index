@@ -162,7 +162,7 @@ class BuildIntegration(unittest.TestCase):
             slug = next(k for k, v in pages.items() if v['identity'] == 'org.example/star')
             text = body(slug)
             self.assertIn('40,141', text); self.assertIn('3,497', text); self.assertIn('Apache-2.0', text); self.assertIn('9,076,986', text)
-            self.assertIn('GitHub data fetched 2026-12-01', text)
+            self.assertIn('GitHub data fetched Dec 1, 2026', text)
             self.assertIn('Its GitHub repository has 40,141 stars', text)
             data = json.loads((out / '.vercel/output/static/data.json').read_text())
             self.assertEqual(data['servers'][0]['stars'], 40141)
