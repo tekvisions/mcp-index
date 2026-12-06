@@ -269,7 +269,7 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
 
     core = [("/", "Home and search"), ("/best-mcp-servers/", "Best MCP servers"), ("/claude-code/", "Claude Code"), ("/cursor/", "Cursor"), ("/codex/", "Codex"),
             ("/chatgpt/", "ChatGPT"), ("/gemini/", "Gemini"), ("/categories/", "Categories"), ("/servers/", "Servers by product"), ("/remote/", "Remote servers"),
-            ("/guides/", "Guides"), ("/stats/", "Registry stats")]
+            ("/stats/", "Registry stats"), ("/guides/", "Setup guides"), ("/ai/", "AI & developer access (this page)"), ("/api/search?q=postgres", "Search API")]
     trust = [("/about/", "About"), ("/editorial-policy/", "Editorial and listing policy"), ("/corrections/", "Corrections log"), ("/advertising/", "Advertising disclosure"),
              ("/terms/", "Terms of use"), ("/contact/", "Contact"), ("/privacy/", "Privacy")]
     links = lambda items: '<div class="tp-links ai-wide">' + "".join(link(u, t) for u, t in items) + "</div>"
