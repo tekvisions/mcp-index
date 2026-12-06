@@ -611,5 +611,5 @@ button.btn{cursor:pointer;font-family:var(--sans)}
 pre.code+.run-head,pre.code+.note+.run-head{margin-top:16px}.run-head+pre.code{margin-top:8px}
 
 /* long URL tokens in a command may break on a phone; flags stay nowrap via .w */
-@media(max-width:640px){.w.br{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;max-width:100%}}
+@media(max-width:640px){.w.br,.quick-install .code .w.br,.code .tx .w.br,pre.code .w.br{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;max-width:100%}}
 button.copy.cbtn,button.cbtn.copy{min-width:6em} /* wide enough for the Copied label so the button does not jump */
