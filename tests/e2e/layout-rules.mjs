@@ -189,6 +189,19 @@ const CHECK = () => {
     const d = dot.getBoundingClientRect();
     if (d.bottom <= first.top || d.top >= first.bottom) out.orphanDots.push(n.data.trim().slice(0, 40));
   }
+  // a block with side padding but no box (background, border, shadow) reads as a stray indent
+  out.unboxedInset = [];
+  const boxed = (c) => (c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== 'transparent') || c.backgroundImage !== 'none' || parseFloat(c.borderLeftWidth) > 0 || parseFloat(c.borderTopWidth) > 0 || (c.boxShadow && c.boxShadow !== 'none');
+  for (const el of document.querySelectorAll('main div, main section, main p')) {
+    if (!vis(el) || el.closest('ul,ol,dl,table,pre,blockquote,button,a,form,label')) continue;
+    const c = getComputedStyle(el); if (c.display !== 'block' && c.display !== 'flex' && c.display !== 'grid') continue;
+    const pl = parseFloat(c.paddingLeft); if (pl < 8 || boxed(c)) continue;
+    const sib = [...el.parentElement.children].find((x) => x !== el && x.matches('p,h2,h3') && vis(x));
+    if (!sib) continue;
+    const sl = sib.getBoundingClientRect().left + parseFloat(getComputedStyle(sib).paddingLeft);
+    const el_l = el.getBoundingClientRect().left + pl;
+    if (Math.abs(el_l - sl) >= 8) out.unboxedInset.push(sel(el) + ' ' + Math.round(el_l - sl) + 'px');
+  }
   // overflow
   const de = document.documentElement; out.hscroll = de.scrollWidth > de.clientWidth + 1; out.sw = de.scrollWidth;
   const seenO = new Set();
@@ -229,6 +242,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.unlinkedRows) failures.push(`${at}: listed server row has no link to its page (${c})`);
       for (const c of r.bareSummaries) failures.push(`${at}: disclosure has no open/close cue "${c}"`);
       for (const c of r.orphanDots) failures.push(`${at}: status dot sits on its own line above "${c}"`);
+      for (const c of r.unboxedInset) failures.push(`${at}: indented with no box around it (${c})`);
       for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
       // keyboard focus: the first 30 tab stops must each show a visible indicator

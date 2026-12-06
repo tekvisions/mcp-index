@@ -435,7 +435,8 @@ table.stats .share{width:40%}
 @media(max-width:900px){.tp-body{grid-template-columns:minmax(0,1fr);gap:16px}.tp-toc{position:static}}
 @media(max-width:640px){.tp-hero{padding:20px}.lede{font-size:16.5px}.tp-toc a{min-height:44px}}
 /* server detail */
-.d-stats{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;color:var(--ink2);font-size:14px;margin-top:16px}
+.d-stats{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;color:var(--ink2);font-size:14px;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+@media(min-width:721px){.d-stats{padding:var(--pad)}}
 .d-stats .stat{display:inline-flex;gap:6px;align-items:baseline}.d-stats .stat b{color:var(--ink);font-family:var(--mono);font-variant-numeric:tabular-nums}
 .d-stats .stat.warn{color:var(--warn)}
 .cell{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);min-width:0}
