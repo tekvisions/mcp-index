@@ -206,6 +206,18 @@ const CHECK = () => {
     const el_l = el.getBoundingClientRect().left + pl;
     if (Math.abs(el_l - sl) >= 8) out.unboxedInset.push(sel(el) + ' ' + Math.round(el_l - sl) + 'px');
   }
+  // every copy control must be a real button with something to copy
+  out.deadCopy = [];
+  for (const c of document.querySelectorAll('.copy, .cbtn')) {
+    if (!vis(c)) continue;
+    if (c.tagName !== 'BUTTON' || !c.closest('[data-copy]')) out.deadCopy.push(sel(c) + (c.tagName !== 'BUTTON' ? ' (not a button)' : ' (no data-copy)'));
+  }
+  // a JSON or multi-line config must not be shown as a one-line shell command
+  out.jsonAsShell = [];
+  for (const tx of document.querySelectorAll('.code .tx')) {
+    const t = tx.textContent.trim();
+    if (vis(tx) && (/^[{\[]/.test(t) || t.includes('\n'))) out.jsonAsShell.push(t.slice(0, 30));
+  }
   // overflow
   const de = document.documentElement; out.hscroll = de.scrollWidth > de.clientWidth + 1; out.sw = de.scrollWidth;
   const seenO = new Set();
@@ -247,6 +259,8 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.bareSummaries) failures.push(`${at}: disclosure has no open/close cue "${c}"`);
       for (const c of r.orphanDots) failures.push(`${at}: status dot sits on its own line above "${c}"`);
       for (const c of r.unboxedInset) failures.push(`${at}: indented with no box around it (${c})`);
+      for (const c of r.deadCopy) failures.push(`${at}: copy control does nothing (${c})`);
+      for (const c of r.jsonAsShell) failures.push(`${at}: config shown as a shell line "${c}"`);
       for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
       // keyboard focus: the first 30 tab stops must each show a visible indicator

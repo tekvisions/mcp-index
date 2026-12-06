@@ -59,7 +59,7 @@ def _rank_table(rows):
                        + esc(x["auth_badge"]) + "</span>")
         elif (x.get("no_auth") or (setup and not secret and not setup.get("blocked"))):
             badges += f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
-        install = (f'<span class="cbtn" aria-label="Copy install for {esc(display_name(x.get("title"), x["name"]))}">{shell.ICON_COPY}Install</span>'
+        install = (f'<button class="cbtn copy" type="button" data-copy="{esc(x.get("claude_code") or code)}" aria-label="Copy install for {esc(display_name(x.get("title"), x["name"]))}">{shell.ICON_COPY}Install</button>'
                    if (x.get("claude_code") or code) else "")
         body.append(
             f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span><div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x["slug"])}"><b>{esc(display_name(x.get("title"), x["name"]))}</b></a>{badges}</div>'
@@ -163,11 +163,17 @@ def write(static, data):
         }.get(slug, ())
         def words(cmd):
             return " ".join(f'<span class="w">{esc(part)}</span>' for part in str(cmd).split(" "))
-        def copy_span():
-            return f'<span class="copy" role="button" tabindex="0" aria-label="Copy">{shell.ICON_COPY}<span class="hide-m">Copy</span></span>'
+        def copy_btn():
+            return f'<button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span class="hide-m">Copy</span></button>'
+        def code_block(cmd):
+            cmd = str(cmd)
+            if "\n" in cmd or cmd[:1] in "{[" or "→" in cmd:
+                # a config file or UI path, not a shell line: no prompt, keep its own line breaks
+                return f'<pre class="code" data-copy="{esc(cmd)}"><code tabindex="0">{esc(cmd)}</code>{copy_btn()}</pre>'
+            return (f'<div class="code" data-copy="{esc(cmd)}"><span class="pr">$</span><span class="tx" tabindex="0">{words(cmd)}</span>'
+                    f'{copy_btn()}</div>')
         templates = "".join(
-            f'<div style="margin-top:{"12" if i == 0 else "8"}px"><div class="code"><span class="pr">$</span><span class="tx" tabindex="0">{words(line)}</span>'
-            f'{copy_span()}</div></div>'
+            f'<div style="margin-top:{"12" if i == 0 else "8"}px">{code_block(line)}</div>'
             for i, line in enumerate(template_lines))
         def example_card(x, code):
             remote = x.get("transport") == "Remote"
@@ -179,8 +185,7 @@ def write(static, data):
             return (f'<div class="card" style="min-width:0"><div class="chips" style="align-items:center;justify-content:space-between">'
                     f'<span class="chips" style="align-items:center"><b style="font-size:16px">{title}</b>{badge}</span>'
                     f'<span class="n muted" style="font-size:14px">{x["npm_weekly"]:,}/wk</span></div>'
-                    f'<div style="margin-top:12px"><div class="code"><span class="pr">$</span><span class="tx" tabindex="0">{words(code)}</span>'
-                    f'{copy_span()}</div></div></div>')
+                    f'<div style="margin-top:12px">{code_block(code)}</div></div>')
         examples = (f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>Most installed with a {esc(name)} line</h2></div></div><div class="stack">'
                     + "".join(example_card(x, code) for x, code in shown) + "</div></div>") if shown else "<p>No server in this snapshot has both a weekly npm count and a ready command for this app.</p>"
         line_card = f'<div class="card"><b>Add any server in one line</b>{templates}</div>' if templates else ""

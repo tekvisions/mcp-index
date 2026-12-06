@@ -19,8 +19,8 @@ def _words(cmd):
 
 def _cmd(cmd, prompt="$"):
     import shell
-    return (f'<div class="code"><span class="pr">{esc(prompt)}</span><span class="tx" tabindex="0">{_words(cmd)}</span>'
-            f'<span class="copy" role="button" tabindex="0" aria-label="Copy">{shell.ICON_COPY}<span class="hide-m">Copy</span></span></div>')
+    return (f'<div class="code" data-copy="{esc(cmd)}"><span class="pr">{esc(prompt)}</span><span class="tx" tabindex="0">{_words(cmd)}</span>'
+            f'<button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span class="hide-m">Copy</span></button></div>')
 
 
 def _step(n, title, inner):
@@ -104,8 +104,9 @@ def _blocks(server, labels):
 
 
 def _code(label, code):
+    import shell
     return (f'<div class="run-head"><span class="run-label">{esc(label)}</span></div>'
-            f'<pre class="code" data-copy="{esc(code)}"><code tabindex="0">{esc(code)}</code><button class="copy" type="button" aria-label="Copy {esc(label)}">copy</button></pre>')
+            f'<pre class="code" data-copy="{esc(code)}"><code tabindex="0">{esc(code)}</code><button class="copy" type="button" aria-label="Copy {esc(label)}">{shell.ICON_COPY}<span>Copy</span></button></pre>')
 
 
 def _faq(pairs):

@@ -22,7 +22,7 @@ def _terminal(top,e):
  if demo:
   badge=f'<span class="badge b-ok">{shell.ICON_SHIELD}Official</span>'
   code=(f'<div class="code"><span class="pr">$</span><span class="tx" tabindex="0">{e(cmd)}</span>'
-        f'<span class="copy done">{_CHECK}Copied</span></div>'
+        f'<button class="copy done" type="button" data-copy="{e(cmd)}" aria-label="Copy the Claude Code install">{_CHECK}Copied</button></div>'
         '<div class="mono termlog"><span class="ok">✓</span> Added HTTP MCP server context7<br>'
         '<span class="pr">$</span> claude mcp list<br>'
         'context7 · https://mcp.context7.com/mcp <span class="ok">✓ Connected</span></div>')

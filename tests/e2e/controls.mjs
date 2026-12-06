@@ -77,13 +77,17 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
         await page.keyboard.press('ArrowRight');
         if (await tabs.nth(2).getAttribute('aria-selected') !== 'true') fail('ArrowRight does not move to the next install tab');
       }
-      const copy = page.locator('.copy:visible').first();
-      if (await copy.count()) {
-        const before = (await copy.innerText()).trim();
-        await copy.click(); await page.waitForTimeout(150);
-        const after = (await copy.innerText()).trim();
-        if (after === before && !(await copy.getAttribute('aria-label') || '').match(/copied/i)) fail(`copy button gives no confirmation ("${before}")`);
-      }
+    }
+    for (const path of [detail && `/s/${detail}/`, '/best-mcp-servers/', '/cursor/', '/guides/add-mcp-server-to-claude-code/'].filter(Boolean)) {
+      if (!existsSync(join(SITE, path, 'index.html'))) continue;
+      await page.goto(BASE + path, {waitUntil: 'load'});
+      const copy = page.locator('button.copy:visible, button.cbtn:visible').first();
+      if (!(await copy.count())) { fail(`${path}: no working copy button`); continue; }
+      const html0 = await copy.innerHTML(); const before = (await copy.innerText()).trim();
+      await copy.click(); await page.waitForTimeout(150);
+      if ((await copy.innerText()).trim() === before) fail(`${path}: copy button gives no confirmation ("${before}")`);
+      await page.waitForTimeout(1800);
+      if ((await copy.innerHTML()) !== html0) fail(`${path}: copy button does not return to its original label and icon`);
     }
     await ctx.close();
   }
