@@ -152,9 +152,9 @@ def _previews(data):
     return (
         ("/llms.txt", "text/plain", "# getmcpindex\n> Searchable index of the official MCP registry.\n> "
          f"{listed:,} active servers · snapshot {day}\n\n## Key pages\n- /best-mcp-servers/: ranked by npm installs\n- /stats/: registry state\n- /s/{{slug}}/: one page per server"),
-        ("/llms-full.txt", "text/plain", "# getmcpindex: full\n## Playwright MCP\nid: io.github.microsoft/playwright-mcp\nruns: local (stdio)\ninstall: npx -y @playwright/mcp"),
-        ("/ai.json", "application/json", '{\n  "name": "getmcpindex",\n  "servers": ' + f"{listed}" + f',\n  "snapshot": "{data.get("generated_at") or day}"\n}}'),
-        ("/openapi.yaml", "application/yaml", "openapi: 3.1.0\ninfo:\n  title: getmcpindex\npaths:\n  /api/search:\n    get:"),
+        ("/llms-full.txt", "text/plain", "# getmcpindex: full\n## Playwright MCP\nid: io.github.microsoft/playwright-mcp\nruns: local (stdio) · auth: none\ninstall: npx -y @playwright/mcp\n…35,405 more"),
+        ("/ai.json", "application/json", '{\n  "name": "getmcpindex",\n  "servers": ' + f"{listed}" + ',\n  "snapshot": "' + str(data.get("generated_at") or day).replace("+00:00", "Z") + '",\n  "search": "/?q={query}",\n  "openapi": "/openapi.yaml"\n}'),
+        ("/openapi.yaml", "application/yaml", "openapi: 3.1.0\ninfo:\n  title: getmcpindex search\n  version: 1.0.0\npaths:\n  /:\n    get:\n      parameters:\n        - name: q\n          in: query"),
     )
 
 

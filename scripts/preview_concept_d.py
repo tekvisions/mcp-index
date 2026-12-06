@@ -40,7 +40,7 @@ def fixture():
     chrome = _srv(name="io.github.ChromeDevTools/chrome-devtools-mcp", title="Chrome DevTools MCP", slug="chrome-devtools",
                   description="MCP server for Chrome DevTools", category="Browser Automation", npm_weekly=2615295,
                   pkg="chrome-devtools-mcp", repository="https://github.com/ChromeDevTools/chrome-devtools-mcp",
-                  no_auth=True, claude_code="claude mcp add --transport stdio chrome-devtools-mcp -- npx -y chrome-devtools-mcp")
+                  no_auth=True, claude_code="claude mcp add --transport stdio chrome-devtools -- npx -y chrome-devtools-mcp@latest")
     pilot = _srv(name="io.github.gAI-ventures/pilotfish", title="pilotfish", slug="pilotfish",
                  description="Hosted browsers", category="Browser Automation", npm_weekly=0, transport="Local",
                  repository="https://github.com/gAI-ventures/pilotfish")
@@ -84,11 +84,32 @@ def fixture():
            "transport": "Local", "npm_weekly": 1426772, "npm_fetched": "2026-12-02", "category": "Developer Tools",
            "claude_code": "claude mcp add --transport stdio e2e -- npx -y e2e",
            "updated_at": "2026-11-18T00:00:00Z", "registries": ["npm"]}
-    servers = [pw, chrome, pilot, cloud, ctx, fallow, e2e]
-    for i, title in enumerate(("PostgreSQL", "pg-doctor", "pgleash", "Neon", "Supabase")):
-        servers.append(_srv(name=f"io.github.example/postgres-{i}", title=title, slug=f"postgres-{i}",
-                            description="PostgreSQL database tools for MCP", category="Databases",
-                            npm_weekly=1500 - i * 100))
+    agent = _srv(name="io.github.callstack/agent-device", title="agent-device", slug="agent-device",
+                 description="Open source device layer for AI agents: control mobile, web, TV, and desktop apps over MCP.",
+                 category="Developer Tools", npm_weekly=1309411, npm_fetched="2026-12-02",
+                 claude_code="claude mcp add --transport stdio agent-device -- npx -y agent-device")
+    supabase = _srv(name="com.supabase/mcp", title="Supabase", slug="supabase", transport="Remote",
+                    description="MCP server for interacting with the Supabase platform.",
+                    keywords="PostgreSQL", category="Databases", npm_weekly=205961, auth_badge="OAuth",
+                    claude_code="claude mcp add --transport http supabase https://mcp.supabase.com/mcp",
+                    updated_at="2026-11-26T00:00:00Z")
+    pg = _srv(name="io.github.antonorlov/mcp-postgres-server", title="PostgreSQL", slug="mcp-postgres",
+              description="MCP server for PostgreSQL: local, Docker, RDS, Neon, Supabase, or behind an SSH bastion.",
+              category="Databases", npm_weekly=1485, updated_at="2026-11-29T00:00:00Z",
+              claude_code="claude mcp add --transport stdio mcp-postgres-server -- npx -y mcp-postgres-server")
+    doctor = _srv(name="io.github.alaev-dev/pg-doctor", title="pg-doctor", slug="pg-doctor",
+                  description="Read-only PostgreSQL diagnostics for AI agents: slow queries, plans, bloat, vacuum, locks, replicas.",
+                  category="Databases", npm_weekly=900, updated_at="2026-12-02T18:00:00Z")
+    leash = _srv(name="io.github.mufasil/pgleash", title="pgleash", slug="pgleash",
+                 description="Postgres proxy for AI agents: read-only by default, blocks DROP and unbounded DELETE, caps rows.",
+                 category="Security", npm_weekly=400, updated_at="2026-11-30T00:00:00Z")
+    cubi = _srv(name="com.cubibase/mcp", title="CubiBase", slug="cubibase",
+                description="Operate CubiBase PostgreSQL backends: projects, schema, rows, SQL, storage, functions, logs, docs.",
+                category="Databases", npm_weekly=200, updated_at="2026-12-02T11:00:00Z", packages=[])
+    fillers = [_srv(name=f"io.github.example/pg-extra-{i}", title=f"pg extra {i}", slug=f"pg-extra-{i}",
+                    description="PostgreSQL helper", category="Databases", npm_weekly=0,
+                    updated_at="2020-01-01T00:00:00Z", packages=[], registries=[]) for i in range(164)]
+    servers = [pw, chrome, pilot, cloud, ctx, fallow, e2e, agent, supabase, pg, doctor, leash, cubi, *fillers]
     return {
         "generated_date": "2026-12-03", "generated_at": "2026-12-03T12:07:00+00:00",
         "registry_records": 83269, "server_count": 35406, "servers": servers, "extended": [],

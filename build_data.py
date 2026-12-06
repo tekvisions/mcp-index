@@ -1357,8 +1357,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
                  f'{momentum}{alt_card}</aside>')
         body = (
             '<main class="detail"><div class="wrap">'
-            '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span class="sep">/</span>'
-            f'<a href="{cat_href}">{e(cat)}</a><span class="sep">/</span>'
+            '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><i>/</i>'
+            f'<a href="{cat_href}">{e(cat)}</a><i>/</i>'
             f'<span>{e(title)}</span></nav>'
             '<div class="side" style="margin-top:20px"><div class="d-main" style="min-width:0">'
             f'<div class="srv"><span class="mark">{e(mono)}</span><div style="min-width:0">'

@@ -52,12 +52,13 @@ def page(title, desc, canonical, crumbs, body, extra_ld=(), late_dock=False, sho
     """Every hub and guide page: shared shell, a terrain strip holding the crumbs and H1, then the body."""
     graph = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(crumbs)]}] + list(extra_ld)
-    nav = ('<nav class="crumbs" aria-label="Breadcrumb">' + '<span class="sep">/</span>'.join(
+    nav = ('<nav class="crumbs" aria-label="Breadcrumb">' + '<i>/</i>'.join(
         f'<a href="{esc(u.replace(SITE, "") or "/")}">{esc(n)}</a>' if i < len(crumbs) - 1 else f"<span>{esc(n)}</span>"
         for i, (n, u) in enumerate(crumbs)) + "</nav>") if show_crumbs else ""
     cut = body.find("</h1>")
     heading, rest = (body[:cut + 5], body[cut + 5:]) if body.startswith("<h1>") and cut > 0 else ("", body)
-    active = next((u for _, u in shell.NAV if u != "/" and canonical.replace(SITE, "").startswith(u.rstrip("/"))), "")
+    path = canonical.replace(SITE, "")
+    active = "/" if path.startswith("/servers/") else next((u for _, u in shell.NAV if u != "/" and path.startswith(u.rstrip("/"))), "")
     return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
             f"<title>{esc(title)}</title><meta name=\"description\" content=\"{esc(desc)}\"><link rel=\"canonical\" href=\"{esc(canonical)}\">"
             f"<meta property=\"og:title\" content=\"{esc(title)}\"><meta property=\"og:description\" content=\"{esc(desc)}\"><meta property=\"og:type\" content=\"website\">"
@@ -335,7 +336,7 @@ MIN_TOPIC = 5
 def topic_matches(rows, pattern):
     import re
     rx = re.compile(r"(?<![a-z0-9])(" + pattern + r")(?![a-z0-9])")
-    return [x for x in rows if rx.search(" ".join([x.get("title") or "", x.get("description") or "", (x.get("name") or "").split("/", 1)[-1]]).lower())]
+    return [x for x in rows if rx.search(" ".join([x.get("title") or "", x.get("description") or "", x.get("keywords") or "", (x.get("name") or "").split("/", 1)[-1]]).lower())]
 
 
 DOMAIN_TLDS = ("com", "io", "ai", "dev", "app", "so", "co", "net", "org", "sh", "tech", "cloud")
@@ -446,6 +447,79 @@ def vendor_row(x, prefixes):
     return row(x).replace("<h3>", "<h3>" + tag, 1) if tag else row(x)
 
 
+def _topic_body(label, rows, faq_html):
+    """The Concept D product hub: a count, a quick answer, most-used bars, then newest rows."""
+    short = "Postgres" if label == "PostgreSQL" else label.split()[0]
+    ranked = sorted(rows, key=lambda x: -(x.get("npm_weekly") or 0))
+    newest = sorted(rows, key=lambda x: str(x.get("updated_at") or x.get("updated") or ""), reverse=True)
+    n = len(rows)
+
+    def kind(x):
+        remote = x.get("transport") == "Remote"
+        return ("Remote · HTTP" if remote else "Local · stdio"), (" b-ok" if remote else "")
+
+    def auth(x):
+        if x.get("auth_badge"):
+            lock = shell.ICON_LOCK.replace("7.5-2", "8 0v4")
+            tone = "b-ai" if x["auth_badge"] == "OAuth" else "b-warn"
+            return f'<span class="badge {tone}">{lock}{esc(x["auth_badge"])}</span>'
+        if x.get("no_auth"):
+            return f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
+        return ""
+
+    def rank(i, x, lead):
+        weekly = int(x.get("npm_weekly") or 0)
+        width = max(3, round(100 * weekly / lead)) if lead else 3
+        label_k, klass = kind(x)
+        cmd = x.get("claude_code") or ""
+        button = (f'<span class="cbtn" aria-label="Copy install for {esc(x.get("title") or x.get("name") or "")}">'
+                  f'{shell.ICON_COPY}Install</span>')
+        return (f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span>'
+                f'<div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x.get("slug") or "")}"><b>{esc(x.get("title") or x.get("name"))}</b></a>'
+                f'<span class="badge{klass}">{esc(label_k)}</span>{auth(x)}</div>'
+                f'<p class="d">{esc(x.get("description") or "")}</p><div class="bar"><i style="width:{width}%"></i></div></div>'
+                f'<div class="hide-m mono dim" style="font-size:12.5px">{esc(x.get("name") or "")}</div>'
+                f'<div class="r"><span><span class="big">{weekly:,}</span> <span class="dim" style="font-size:13px">/wk</span></span>{button}</div></div>')
+
+    lead_n = max((int(x.get("npm_weekly") or 0) for x in ranked), default=1) or 1
+    top = ranked[0] if ranked else None
+    local = next((x for x in ranked if x.get("transport") != "Remote" and x is not top), None)
+    readonly = [x for x in ranked if "read-only" in (x.get("description") or "").lower()][:2]
+    answer = ""
+    if top:
+        answer = (f'The most-used {esc(short)}-capable MCP server this week is <b>{esc(top.get("title") or top.get("name"))}</b> '
+                  f'({esc(top.get("name") or "")}, {int(top.get("npm_weekly") or 0):,} npm installs).')
+        if local:
+            owner = (local.get("name") or "").split("/")[0].split(".")[-1]
+            answer += (f' For a plain {esc(short)} connection, <b>{esc(local.get("title") or "")}</b> '
+                       f'({esc(owner)}, {int(local.get("npm_weekly") or 0):,}/wk) leads.')
+        if len(readonly) >= 2:
+            answer += (f' For production data, pick a read-only server like <b>{esc(readonly[0].get("title") or "")}</b> '
+                       f'or <b>{esc(readonly[1].get("title") or "")}</b>.')
+    def srow(x):
+        label_k, klass = kind(x)
+        when = str(x.get("updated_at") or x.get("updated") or "")[:10]
+        return (f'<a class="row" href="/s/{esc(x.get("slug") or "")}"><div class="nm"><b>{esc(x.get("title") or x.get("name"))}</b>'
+                f'<span class="id">{esc(x.get("name") or "")}</span><p>{esc(x.get("description") or "")}</p></div>'
+                f'<div class="meta hide-m">{esc(x.get("category") or "")}</div>'
+                f'<div class="meta chips"><span class="badge{klass}">{esc(label_k)}</span></div>'
+                f'<div class="meta r n dim" style="font-size:13px">{esc(when)}</div></a>')
+    return (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">Product hub</span>'
+            f'<h1>{esc(label)} MCP servers</h1>'
+            f'<p class="lead" style="margin-top:14px">{n:,} servers in the official registry mention {esc(label)}. Most-used first, then newest.</p></div>'
+            f'<div class="answer" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Quick answer</div><p>{answer}</p></div>'
+            f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>Most used</h2></div></div><div class="list">'
+            + "".join(rank(i, x, lead_n) for i, x in enumerate(ranked[:2], 1)) + "</div></div>"
+            f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>All {n:,}, newest first</h2></div></div><div class="list">'
+            + "".join(srow(x) for x in newest[:12]) + "</div></div>"
+            + faq_html + "</div>")
+
+
+def _topic_notes(intro, used_html, vendor=False):
+    tag = '<span class="new">Vendor namespace</span>' if vendor else ""
+    return f'<div class="prose" style="margin-top:28px">{tag}{intro}{used_html}</div>'
+
+
 def write_topics(static, data):
     shell.bind(data)
     static = pathlib.Path(static)
@@ -475,21 +549,12 @@ def write_topics(static, data):
         faq = topic_faq(label, slug, day, listed, ext, remote, verified, listed + ext)
         faq_html = ('<section class="d-card" id="faq"><h2 class="d-h">Questions</h2>'
                     + "".join(f'<h3 class="faq-q">{esc(q)}</h3><p class="faq-a">{a_html}</p>' for q, a_html, _ in faq) + "</section>")
-        body = (f'<span class="kicker">Product hub</span><h1>{esc(label)} MCP servers</h1>'
-                f'<div class="answer"><div class="lbl"><span class="dot"></span>Quick answer</div>'
-                f'<p>As of {esc(day)}, {n:,} servers in the official MCP registry mention {esc(label)}. '
-                f'{len(listed):,} were updated in the last 30 days and {len(ext):,} in the 31–120 days before that.</p></div>'
-                f'{intro}{used_html}'
-                f'<section class="d-card" id="recent"><h2 class="d-h">Updated in the last 30 days <span class="d-h-n">{len(listed):,}</span></h2>'
-                f'<div class="rows">{"".join(vendor_row(x, vendors) for x in sorted(listed, key=lambda x: (not any((x.get("name") or "").lower().startswith(p) for p in vendors)))[:LISTED_CAP])}</div></section>'
-                + (f'<section class="d-card" id="maintained"><h2 class="d-h">Updated 31–120 days ago <span class="d-h-n">{len(ext):,}</span></h2>'
-                   f'<div class="rows">{"".join(vendor_row(x, vendors) for x in ext[:EXTENDED_CAP])}</div></section>' if ext else '')
-                + faq_html)
+        body = _topic_body(label, listed + ext, faq_html) + _topic_notes(intro, used_html, bool(own))
         items = {"@context": "https://schema.org", "@type": "ItemList", "name": f"{label} MCP servers", "numberOfItems": n,
                  "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/s/{x['slug']}", "name": x.get("title") or x["name"]} for i, x in enumerate(list({x["name"]: x for x in used + listed + ext}.values())[:100])]}
         faq_ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": t}} for q, _, t in faq]}
-        crumbs = [("Home", SITE + "/"), ("Topics", SITE + "/servers/"), (label, url)]
+        crumbs = [("Home", SITE + "/"), ("Product hubs", SITE + "/servers/"), (label, url)]
         made.append((slug, label, n))
         dest = static / "servers" / slug / "index.html"
         dest.parent.mkdir(parents=True, exist_ok=True)

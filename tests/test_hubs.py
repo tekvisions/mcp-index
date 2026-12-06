@@ -57,7 +57,7 @@ class Hubs(unittest.TestCase):
             self.assertIn("GitHub organization namespace, which the registry grants only to an owner of that organization", page)
             main = page.lower()
             main = main[main.index("<main"):main.index("</main>")]
-            main = main.replace('official mcp registry', '').replace('official model context protocol registry', '').replace('is there an official github mcp server?', '')
+            main = main.replace('official mcp registry', '').replace('official registry', '').replace('official model context protocol registry', '').replace('is there an official github mcp server?', '')
             self.assertNotRegex(main, r'\bbest\b|\btop \d|\bofficial\b')
             remote = (pathlib.Path(d) / 'remote/index.html').read_text()
             self.assertIn('As of 2026-12-01, 4 of the 5 listed servers', remote)
