@@ -1,0 +1,31 @@
+name: PR tests
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: pr-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install pillow
+      - name: Python tests (includes static layout rules on the fixture build)
+        run: python -m unittest discover -s tests
+      - name: Node tests
+        run: node --test tests/*.test.mjs
+      - name: Browser layout rules (Chromium + WebKit, 390 and 1280, dark and light)
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium webkit
+          PYTHONPATH=.:scripts python -c "import pathlib, preview_concept_d as p; p.build(pathlib.Path('_site'))"
+          node tests/e2e/layout-rules.mjs _site
+          node tests/e2e/controls.mjs _site
