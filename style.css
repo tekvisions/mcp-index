@@ -547,7 +547,7 @@ pre.code>.copy{position:static;flex:none}
 .tz{color:var(--ink3);font-size:.9em}
 .search:focus-within,.catalog-search:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 .row .nm{min-width:0}.row .nm h2,.row .nm p{overflow-wrap:anywhere}
-.rank .r>.cbtn,.rank .r>.cbtn-slot{width:104px;flex:none}.rank .cbtn-slot{display:block}
+.rank .r>.cbtn,.rank .r>.cbtn-slot{flex:none}.rank .cbtn-slot{visibility:hidden}
 @media(max-width:640px){.rank .cbtn-slot{display:none}}
 .d-card .rows .row,.d-card #rows .row{padding-inline:0}
 .tp-prose:has(table),.tp-prose:has(.tbl-wrap){max-width:none}.tp-prose table{width:100%}
