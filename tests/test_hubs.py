@@ -94,3 +94,69 @@ class ProductHubSignals(unittest.TestCase):
                 {"name": "c/solo", "slug": "c", "repository": "https://github.com/c/solo", "github": {"stars": 5}}]
         self.assertEqual([(x["name"], st, k) for x, st, k in hubs.most_starred(rows)], [("a/git", 92000, 2), ("c/solo", 5, 1)])
         self.assertEqual([x["name"] for x in hubs.most_downloaded(rows)], ["a/git"])
+
+
+class HubInstall(unittest.TestCase):
+    """A product hub must offer a working Install when client_setup can build the command, even if claude_code is missing."""
+
+    def _pkg(self, ident):
+        return {'registryType': 'npm', 'identifier': ident, 'transport': {'type': 'stdio'}}
+
+    def _pg(self, i, weekly, ident=None):
+        row = srv(f'io.github.acme/pg-tools-{i}', f'PG Tools {i}', 'Query PostgreSQL with read-only SQL', 'Local')
+        row['npm_weekly'] = weekly
+        if ident:
+            row['packages'] = [self._pkg(ident)]
+        return row
+
+    def test_postgres_hub_falls_back_to_client_setup_when_claude_code_is_missing(self):
+        rows = [self._pg(i, 1000 - i * 10, ident=f'@acme/pg-tools-{i}' if i < 2 else None) for i in range(5)]
+        self.assertFalse(any(r.get('claude_code') for r in rows))
+        data = {'generated_date': '2026-12-01', 'server_count': 5, 'servers': rows, 'extended': []}
+        with tempfile.TemporaryDirectory() as d:
+            hubs.write_topics(d, data)
+            page = (pathlib.Path(d) / 'servers/postgres/index.html').read_text()
+            self.assertIn('data-copy="claude mcp add --transport stdio pg-tools-0 -- npx -y @acme/pg-tools-0"', page)
+            self.assertIn('data-copy="claude mcp add --transport stdio pg-tools-1 -- npx -y @acme/pg-tools-1"', page)
+            self.assertGreaterEqual(page.count('>Install</button>'), 2)
+            # the top two have packages, so those rows must not be inert slots
+            self.assertEqual(page.count('cbtn-slot'), 0)
+
+    def test_every_topic_hub_gets_an_install_when_client_setup_can_build_one(self):
+        from build_data import client_setup, install_command
+        topics = [
+            ('io.github.github/github-mcp-server', 'GitHub', 'Manage GitHub issues and pull requests', '@acme/github-mcp', 900),
+            ('io.github.acme/pg-tools', 'PG Tools', 'Query PostgreSQL with read-only SQL', '@acme/pg-tools', 800),
+            ('io.github.microsoft/playwright-mcp', 'Playwright', 'Browser automation with Playwright', '@acme/playwright-mcp', 700),
+        ]
+        servers = []
+        for i in range(5):
+            for name, title, desc, ident, weekly in topics:
+                r = srv(f'{name}-{i}' if i else name, f'{title} {i}' if i else title, desc, 'Local')
+                r['npm_weekly'] = weekly - i
+                r['packages'] = [{'registryType': 'npm', 'identifier': ident if i == 0 else f'{ident}-{i}', 'transport': {'type': 'stdio'}}]
+                servers.append(r)
+        data = {'generated_date': '2026-12-01', 'server_count': len(servers), 'servers': servers, 'extended': []}
+        with tempfile.TemporaryDirectory() as d:
+            hubs.write_topics(d, data)
+            root = pathlib.Path(d) / 'servers'
+            hubs_found = [p for p in root.glob('*/index.html') if p.parent.name != '']
+            self.assertGreaterEqual(len(hubs_found), 3, [p.parent.name for p in hubs_found])
+            missing = []
+            for page_path in hubs_found:
+                html = page_path.read_text()
+                copies = set(re.findall(r'<button[^>]*data-copy="([^"]+)"[^>]*>', html))
+                slugs = re.findall(r'<div class="rank">[\s\S]*?href="/s/([^"]+)"', html)
+                # keep unique slugs in rank order (most-used list)
+                seen, rank_slugs = set(), []
+                for slug in slugs:
+                    if slug not in seen:
+                        seen.add(slug); rank_slugs.append(slug)
+                for slug in rank_slugs:
+                    row = next((x for x in servers if x['slug'] == slug), None)
+                    if not row:
+                        continue
+                    cmd = install_command(row)
+                    if cmd and hubs.esc(cmd) not in copies:
+                        missing.append(f'{page_path.parent.name}:{slug}')
+            self.assertEqual(missing, [])

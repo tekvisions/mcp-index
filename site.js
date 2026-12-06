@@ -37,8 +37,13 @@
     var t = host.getAttribute("data-copy"), btn = e.target.closest(".copy") || host.querySelector(".copy") || host;
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(function () { legacy(t); }); else legacy(t);
     if (btn._orig == null) btn._orig = btn.innerHTML;
-    if (!btn.classList.contains("ok")) btn.style.minWidth = btn.getBoundingClientRect().width + "px"; /* the label swap must not move the row */
-    btn.textContent = "Copied"; btn.classList.add("ok");
+    if (!btn.classList.contains("ok")) {
+      var before = btn.getBoundingClientRect().width;
+      btn.textContent = "Copied"; btn.classList.add("ok");
+      btn.style.minWidth = Math.max(before, btn.getBoundingClientRect().width) + "px"; /* neither shrink nor grow */
+    } else {
+      btn.textContent = "Copied";
+    }
     clearTimeout(btn._t); btn._t = setTimeout(function () { btn.innerHTML = btn._orig; btn.classList.remove("ok"); btn.style.minWidth = ""; }, 1600);
   });
 

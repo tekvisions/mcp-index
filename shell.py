@@ -28,7 +28,11 @@ def code_words(code):
     code = str(code)
     if "\n" in code or code[:1] in "{[" or "\u2192" in code:
         return html.escape(code)
-    return " ".join(f'<span class="w">{html.escape(part)}</span>' for part in code.split(" "))
+    out = []
+    for part in code.split(" "):
+        cls = "w br" if part.startswith("http://") or part.startswith("https://") or "/" in part or len(part) > 14 else "w"
+        out.append(f'<span class="{cls}">{html.escape(part)}</span>')
+    return " ".join(out)
 
 
 ICON_COPY = ('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '

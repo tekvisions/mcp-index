@@ -6,7 +6,7 @@ count is left out of the ranking rather than given a made-up score.
 import pathlib
 
 import shell
-from build_data import client_setup, display_name
+from build_data import client_setup, display_name, install_command
 from hubs import SITE, clamp, esc, page
 
 APPS = (
@@ -59,8 +59,9 @@ def _rank_table(rows):
                        + esc(x["auth_badge"]) + "</span>")
         elif (x.get("no_auth") or (setup and not secret and not setup.get("blocked"))):
             badges += f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
-        install = (f'<button class="cbtn copy" type="button" data-copy="{esc(x.get("claude_code") or code)}" aria-label="Copy install for {esc(display_name(x.get("title"), x["name"]))}">{shell.ICON_COPY}Install</button>'
-                   if (x.get("claude_code") or code) else f'<span class="cbtn cbtn-slot" aria-hidden="true">{shell.ICON_COPY}Install</span>')
+        cmd = install_command(x) or code
+        install = (f'<button class="cbtn copy" type="button" data-copy="{esc(cmd)}" aria-label="Copy install for {esc(display_name(x.get("title"), x["name"]))}">{shell.ICON_COPY}Install</button>'
+                   if cmd else f'<span class="cbtn cbtn-slot" aria-hidden="true">{shell.ICON_COPY}Install</span>')
         body.append(
             f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span><div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x["slug"])}"><b>{esc(display_name(x.get("title"), x["name"]))}</b></a>{badges}</div>'
             f'<p class="d">{esc(x.get("description") or "")}</p>'
@@ -162,7 +163,7 @@ def write(static, data):
             "gemini": ("gemini mcp add --transport http NAME URL",),
         }.get(slug, ())
         def words(cmd):
-            return " ".join(f'<span class="w">{esc(part)}</span>' for part in str(cmd).split(" "))
+            return shell.code_words(cmd)
         def copy_btn():
             return f'<button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span class="hide-m">Copy</span></button>'
         def code_block(cmd):

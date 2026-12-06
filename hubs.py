@@ -6,7 +6,7 @@ by quality; servers are ordered by their recorded registry update, newest first.
 """
 import html, json, pathlib
 import shell
-from build_data import category_slug
+from build_data import category_slug, install_command
 
 SITE = "https://getmcpindex.com"
 LISTED_CAP = 120
@@ -471,7 +471,7 @@ def _topic_body(label, rows, faq_html):
         weekly = int(x.get("npm_weekly") or 0)
         width = max(3, round(100 * weekly / lead)) if lead else 3
         label_k, klass = kind(x)
-        cmd = x.get("claude_code") or ""
+        cmd = install_command(x)
         button = (f'<button class="cbtn copy" type="button" data-copy="{esc(cmd)}" aria-label="Copy install for {esc(x.get("title") or x.get("name") or "")}">'
                   f'{shell.ICON_COPY}Install</button>') if cmd else f'<span class="cbtn cbtn-slot" aria-hidden="true">{shell.ICON_COPY}Install</span>'
         return (f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span>'

@@ -162,6 +162,14 @@ const CHECK = () => {
     }
   }
   // listed server rows that do not link to the server page
+  // a command box that hides part of the command behind a sideways scroll, including long URL tokens, at 320 and 390
+  out.clippedCommands = [];
+  for (const el of document.querySelectorAll('pre.code code, pre.code, .code .tx')) {
+    if (!vis(el)) continue;
+    if (innerWidth > 640) continue; // desktop code blocks may scroll; phones must wrap
+    const clip = Math.round(el.scrollWidth - el.clientWidth);
+    if (clip > 1) out.clippedCommands.push(sel(el) + ' ' + clip + 'px ' + (el.innerText || '').trim().slice(0, 40));
+  }
   // content wider than the viewport that no scroll container holds (overflow-x:clip on html hides the scrollbar, not the clipping)
   out.wide = [];
   for (const el of document.querySelectorAll('body *')) {
@@ -303,6 +311,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.rankMisaligned) failures.push(`${at}: ranking ${c}`);
       for (const c of r.indented) failures.push(`${at}: row indented twice (${c})`);
       for (const c of r.shortTables) failures.push(`${at}: ${c}`);
+      for (const c of r.clippedCommands) failures.push(`${at}: command is cut off by overflow (${c})`);
       for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
       // keyboard focus: the first 30 tab stops must each show a visible indicator
@@ -328,8 +337,35 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
   }
   await browser.close();
 }
+/* phones only: command boxes at 320 and 390 must not hide text behind a sideways scroll */
+for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
+  const browser = await launcher.launch();
+  for (const w of [320, 390]) for (const theme of ['dark', 'light']) {
+    const ctx = await browser.newContext({viewport: {width: w, height: w === 320 ? 568 : 844}, deviceScaleFactor: 2, colorScheme: theme});
+    await ctx.addInitScript((t) => { try { localStorage.setItem('theme', t); } catch (e) {} }, theme);
+    const page = await ctx.newPage();
+    for (const path of PAGE_LIST) {
+      await page.goto(base + path, {waitUntil: 'load'});
+      await page.evaluate(() => document.fonts.ready);
+      const clips = await page.evaluate(() => {
+        const vis = (el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]'); };
+        const out = [];
+        for (const el of document.querySelectorAll('pre.code code, .code .tx')) {
+          if (!vis(el)) continue;
+          const clip = Math.round(el.scrollWidth - el.clientWidth);
+          if (clip > 1) out.push((el.innerText || '').trim().slice(0, 40) + ' ' + clip + 'px');
+        }
+        return out;
+      });
+      for (const c of clips) failures.push(`${path} ${name} ${w} ${theme}: command is cut off by overflow (${c})`);
+    }
+    await ctx.close();
+  }
+  await browser.close();
+}
+
 if (server) server.close();
 const uniq = [...new Set(failures)];
 for (const f of uniq.slice(0, 400)) console.log('FAIL', f);
-console.log(`${uniq.length} layout rule failures over ${PAGE_LIST.length} pages × 2 browsers × 2 viewports × 2 themes`);
+console.log(`${uniq.length} layout rule failures over ${PAGE_LIST.length} pages × 2 browsers × 2 viewports × 2 themes, plus command wrap at 320`);
 process.exit(uniq.length ? 1 : 0);
