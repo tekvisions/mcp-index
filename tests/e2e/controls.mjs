@@ -306,7 +306,8 @@ async function checkHomeSearchAndChips(page, fail, where) {
     // a visitor types: focus must stay in a search box and keep every character
     const active = () => page.evaluate(() => { const a = document.activeElement; return {tag: a && a.tagName, id: a && a.id, value: a && a.value, vis: !!a && a.getBoundingClientRect().height > 0}; });
     await hq.scrollIntoViewIfNeeded(); await hq.click();
-    await page.keyboard.type('postgres', {delay: 90}); await page.waitForTimeout(700);
+    await page.keyboard.type('postgres', {delay: 90});
+    await page.waitForFunction(() => document.querySelectorAll('#qview .row').length > 0, null, {timeout: 20000}).catch(() => {});
     let a = await active();
     if (a.tag !== 'INPUT' || a.value !== 'postgres' || !a.vis) fail(`${where}: typing "postgres" in the hero search loses focus or characters (active ${a.tag}#${a.id} = ${JSON.stringify(a.value)})`);
     const nRows = await page.locator('#qview .row').count();
