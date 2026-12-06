@@ -60,7 +60,7 @@ def _rank_table(rows):
         elif (x.get("no_auth") or (setup and not secret and not setup.get("blocked"))):
             badges += f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
         install = (f'<button class="cbtn copy" type="button" data-copy="{esc(x.get("claude_code") or code)}" aria-label="Copy install for {esc(display_name(x.get("title"), x["name"]))}">{shell.ICON_COPY}Install</button>'
-                   if (x.get("claude_code") or code) else "")
+                   if (x.get("claude_code") or code) else '<span class="cbtn-slot" aria-hidden="true"></span>')
         body.append(
             f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span><div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x["slug"])}"><b>{esc(display_name(x.get("title"), x["name"]))}</b></a>{badges}</div>'
             f'<p class="d">{esc(x.get("description") or "")}</p>'

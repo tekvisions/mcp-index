@@ -101,6 +101,29 @@ class LayoutRules(unittest.TestCase):
             for href in FOOTER_DATA_LINKS:
                 self.assertIn(f'href="{href}"', foot, f"{path}: footer dropped {href}")
 
+    def test_in_page_anchor_links_land_on_an_id(self):
+        bad = []
+        for path, html in self.pages.items():
+            ids = set(re.findall(r'\bid="([^"]+)"', html))
+            for frag in re.findall(r'href="#([^"]+)"', html):
+                if frag not in ids:
+                    bad.append(f"{path} -> #{frag}")
+        self.assertEqual(sorted(set(bad)), [], "contents links point at ids the page does not have")
+
+    def test_headings_sit_inside_the_prose_block_that_styles_them(self):
+        # a stray </div> had closed .prose so later h2s rendered unstyled and touching their text
+        bad = []
+        for path, html in self.pages.items():
+            if "<article" not in html:
+                continue
+            art = html[html.find("<article"):html.find("</article>")]
+            depth_prose = re.sub(r'<pre.*?</pre>', '', art, flags=re.S)
+            for m in re.finditer(r'<h2>', depth_prose):
+                before = depth_prose[:m.start()]
+                if before.count('<div class="prose"') <= before.count('</div>') - (before.count('<div') - before.count('<div class="prose"')):
+                    bad.append(f"{path}: h2 at {m.start()} is outside .prose")
+        self.assertEqual(bad, [])
+
     def test_internal_links_resolve(self):
         sections = {}
         for p in self.site.rglob("index.html"):

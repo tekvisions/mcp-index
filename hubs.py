@@ -473,7 +473,7 @@ def _topic_body(label, rows, faq_html):
         label_k, klass = kind(x)
         cmd = x.get("claude_code") or ""
         button = (f'<button class="cbtn copy" type="button" data-copy="{esc(cmd)}" aria-label="Copy install for {esc(x.get("title") or x.get("name") or "")}">'
-                  f'{shell.ICON_COPY}Install</button>') if cmd else ""
+                  f'{shell.ICON_COPY}Install</button>') if cmd else '<span class="cbtn-slot" aria-hidden="true"></span>'
         return (f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span>'
                 f'<div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x.get("slug") or "")}"><b>{esc(x.get("title") or x.get("name"))}</b></a>'
                 f'<span class="badge{klass}">{esc(label_k)}</span>{auth(x)}</div>'

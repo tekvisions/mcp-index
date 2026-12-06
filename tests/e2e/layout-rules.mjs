@@ -218,6 +218,28 @@ const CHECK = () => {
     const t = tx.textContent.trim();
     if (vis(tx) && (/^[{\[]/.test(t) || t.includes('\n'))) out.jsonAsShell.push(t.slice(0, 30));
   }
+  // rank rows: the count column must line up from row to row (a row with no Install button must not shift it)
+  out.rankMisaligned = [];
+  for (const list of document.querySelectorAll('.list, .stack, main')) {
+    const rows = [...list.querySelectorAll(':scope > .rank')].filter(vis); if (rows.length < 2) continue;
+    const rights = rows.map((r) => { const b = r.querySelector('.big'); if (!b) return null; const bb = b.getBoundingClientRect(); return Math.round(innerWidth <= 640 ? bb.left : bb.right); }).filter((x) => x !== null);
+    if (rights.length > 1 && Math.max(...rights) - Math.min(...rights) > 1) out.rankMisaligned.push(`count edges differ by ${Math.max(...rights) - Math.min(...rights)}px`);
+  }
+  // inside a card, list rows must start at the heading's left edge (not indented a second time)
+  out.indented = [];
+  for (const card of document.querySelectorAll('.d-card, .card')) {
+    const h = card.querySelector(':scope > h2, :scope > .d-h, :scope > .sec-h h2'); const nm = card.querySelector('.rows .row .nm, .list .row .nm'); if (!h || !nm || !vis(h) || !vis(nm)) continue;
+    const d = Math.round(nm.getBoundingClientRect().left - h.getBoundingClientRect().left);
+    if (Math.abs(d) > 2) out.indented.push(`${sel(nm)} starts ${d}px from the heading`);
+  }
+  // tables inside a card should fill it (not stop short at the prose measure)
+  out.shortTables = [];
+  for (const t of document.querySelectorAll('main .tp-sec table, main .d-card table')) {
+    if (!vis(t)) continue; const c = t.closest('.tp-sec, .d-card'); const cs = getComputedStyle(c);
+    const inner = c.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const wrap = t.closest('.tbl-wrap'); const w = (wrap || t).getBoundingClientRect().width;
+    if (inner - w > 4) out.shortTables.push(`table ${Math.round(w)}px in a ${Math.round(inner)}px card`);
+  }
   // overflow
   const de = document.documentElement; out.hscroll = de.scrollWidth > de.clientWidth + 1; out.sw = de.scrollWidth;
   const seenO = new Set();
@@ -261,6 +283,9 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.unboxedInset) failures.push(`${at}: indented with no box around it (${c})`);
       for (const c of r.deadCopy) failures.push(`${at}: copy control does nothing (${c})`);
       for (const c of r.jsonAsShell) failures.push(`${at}: config shown as a shell line "${c}"`);
+      for (const c of r.rankMisaligned) failures.push(`${at}: ranking ${c}`);
+      for (const c of r.indented) failures.push(`${at}: row indented twice (${c})`);
+      for (const c of r.shortTables) failures.push(`${at}: ${c}`);
       for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
       // keyboard focus: the first 30 tab stops must each show a visible indicator
