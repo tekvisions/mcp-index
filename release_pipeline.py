@@ -32,10 +32,11 @@ MIN_DESCRIPTION=40
 # cap (https://vercel.com/docs/limits). A Node.js function is limited to 250 MB
 # uncompressed, including runtime layers (https://vercel.com/docs/functions/limitations).
 # Promote run 47252230312 measured 232,384,367 package bytes and 137,270,669 in
-# details.func. 300 MB clears that package by about 68 MB. MAX_FUNCTION_BYTES
-# stays at 160 MB, under the 250 MB function limit.
+# details.func. 300 MB clears that package by about 68 MB. Run 47630691867
+# overflowed the 150 MB packing headroom (160 MB minus 10 MB) while writing
+# extended detail pages. 220 MB stays 30 MB under the 250 MB function limit.
 MAX_PACKAGE_BYTES=300_000_000
-MAX_FUNCTION_BYTES=160_000_000
+MAX_FUNCTION_BYTES=220_000_000
 MAX_FILES=1600
 # Former production hosts: every path 308s to the same path on the canonical host (site move).
 # Per-deployment *-techtalevisions-projects.vercel.app URLs are untouched so candidates stay verifiable.
