@@ -144,7 +144,7 @@ def header(active="/"):
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></button>'
         '</div>'
         f'<a class="ib s" href="/#index" data-search aria-label="Search">{_SEARCH}</a>'
-        f'<button class="ib" type="button" data-menu aria-label="Menu">{_MENU}</button>'
+        f'<button class="ib" type="button" data-menu aria-label="Menu" aria-expanded="false" aria-controls="sitenav">{_MENU}</button>'
         '</div></header>'
     )
 

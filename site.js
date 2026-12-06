@@ -116,8 +116,14 @@
     var menu = e.target.closest("[data-menu]");
     if (menu) {
       var hd = document.querySelector(".hd");
-      if (hd) hd.classList.toggle("menu-open");
+      if (hd) menu.setAttribute("aria-expanded", hd.classList.toggle("menu-open") ? "true" : "false");
     }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var hd = document.querySelector(".hd.menu-open"); if (!hd) return;
+    hd.classList.remove("menu-open");
+    var b = hd.querySelector("[data-menu]"); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); }
   });
 
   document.addEventListener("click", function (e) {

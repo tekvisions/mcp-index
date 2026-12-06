@@ -341,7 +341,7 @@ h1 .new:not(.d-move){margin-left:12px}
 /* ── Layout audit 2026-12-05: every class used in markup gets a rule; Concept D tokens only ── */
 /* links in body copy look like links */
 :where(main p,main li,main dd,main td) a:where(:not(.btn,.chip,.link,.btn-line,.copy)),.d-desc a,.run-note a,.cell-link,.ai-file a{color:var(--acc);text-decoration:underline;text-decoration-color:var(--accline);text-underline-offset:3px;text-decoration-thickness:1px}
-:where(main p,main li,main dd,main td) a:where(:not(.btn,.chip,.link,.btn-line,.copy)):hover{text-decoration-color:currentColor}
+:where(main p,main li,main dd,main td) a:where(:not(.btn,.chip,.link,.btn-line,.copy)):hover,.d-desc a:hover,.run-note a:hover,.cell-link:hover,.ai-file a:hover,.jobs a:hover{text-decoration-color:currentColor}
 .inl:hover{text-decoration-color:currentColor}
 /* footer: brand + 4 link columns, trust row, sister sites, base row (kymatahealth.com structure) */
 .ft-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,3fr);gap:40px;padding-top:56px;padding-bottom:32px}
@@ -475,7 +475,7 @@ ol.used .ns{grid-column:2;font:12.5px var(--mono);color:var(--ink3);overflow-wra
 .primary{font-weight:650}.ghost{background:transparent}.sub{color:var(--ink3);font-size:13.5px}
 .d-meta{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--ink3);font-size:13.5px}
 .run{min-width:0}.run-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.run-label{font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
-.tab{cursor:pointer}.tabpanel{margin-top:12px}.tabpanel[hidden]{display:none}
+.tab{cursor:pointer}.tabpanel{margin-top:12px}.tabpanel[hidden],.js .tabpanel:not(.on){display:none}
 /* home + catalog */
 .cat-note{color:var(--ink3);font-size:13.5px;line-height:1.6;margin:12px 0}
 .intro{color:var(--ink2);line-height:1.6;max-width:68ch}
