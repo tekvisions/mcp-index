@@ -45,7 +45,7 @@
   /* tabs: click or arrow keys; the newly shown command types itself out */
   function typeOut(panel) {
     if (reduce) return;
-    var code = panel.querySelector("pre code, pre"); if (!code || code.dataset.typing) return;
+    var code = panel.querySelector("pre code"); /* never the <pre> itself: rewriting it would delete the Copy button */ if (!code || code.dataset.typing) return;
     var full = code.textContent, n = 0; code.dataset.typing = "1";
     var timer = setInterval(function () {
       n += 3; code.textContent = full.slice(0, n);

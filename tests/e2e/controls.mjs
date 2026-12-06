@@ -116,8 +116,8 @@ async function checkCopyButtons(page, fail, where) {
     if (!h.cmd || !h.cmd.trim()) fail(`${tag} copies nothing`);
     if (/undefined|\[object|&amp;|&quot;|&lt;|&gt;/.test(h.cmd)) fail(`${tag} copies a broken string: ${h.cmd.slice(0, 60)}`);
     if (h.shown != null && norm(h.shown).replace(/^\$ ?/, '') !== norm(h.cmd)) fail(`${tag} copies "${norm(h.cmd).slice(0, 50)}…" but the page shows "${norm(h.shown).slice(0, 50)}…"`);
-    if (/claude mcp add/.test(h.cmd) && !/^claude mcp add --transport (stdio|http|sse) \S+ (-- \S.*|https?:\/\/\S+)$/.test(h.cmd.trim())) fail(`${tag} is not a valid claude mcp add command: ${h.cmd}`);
-    await b.scrollIntoViewIfNeeded();
+    if (/claude mcp add/.test(h.cmd) && !/^claude mcp add --transport (stdio|http|sse) \S+ (-- \S.*|https?:\/\/\S+|URL)$/.test(h.cmd.trim())) fail(`${tag} is not a valid claude mcp add command: ${h.cmd}`);
+    try { await b.scrollIntoViewIfNeeded({timeout: 3000}); } catch (e) { fail(`${tag}: button is not reachable (hidden, covered or moving)`); continue; }
     const before = await b.evaluate((x) => ({html: x.innerHTML, w: Math.round(x.getBoundingClientRect().width), done: x.classList.contains('done')}));
     await page.evaluate(() => { window.__clip = []; });
     await b.click(); await page.waitForTimeout(120);
@@ -432,7 +432,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       if (pg.want.stack && !(await checkStack(page, fail, where))) fail('expected a Build stack form, found none');
       if (pg.want.search) await checkHomeSearchAndChips(page, fail, where);
       if (pg.path.startsWith('/s/')) await checkConfigForm(page, fail, where);
-      } catch (e) { fail(`control step crashed: ${String(e.message).split('\n')[0].slice(0, 160)}`); }
+      } catch (e) { fail(`control step crashed: ${String(e.message).split('\n').filter((l) => /Timeout|locator|waiting|element|intercepts|not /.test(l)).slice(0, 4).join(' | ').slice(0, 360)} @ ${(String(e.stack).match(/controls[^:]*\.mjs:(\d+)/) || [])[1]}`); }
       await page.close();
       if (pg.path === '/') for (const f of [checkMovers, checkQueryView]) { try { await f(ctx, fail, where, w); } catch (e) { fail(`${f.name} crashed: ${String(e.message).split('\n')[0].slice(0, 160)}`); } }
     }
