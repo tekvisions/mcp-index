@@ -180,6 +180,15 @@ const CHECK = () => {
     const icon = sm.querySelector('svg');
     if (!marker && !glyph && !icon && cs.color === body) out.bareSummaries.push((sm.innerText || '').trim().slice(0, 40));
   }
+  // a status dot must share a line with the label it marks
+  out.orphanDots = [];
+  for (const dot of document.querySelectorAll('span.d, .health .d, .rec-dot')) {
+    if (!vis(dot) || dot.closest('.rec-track')) continue;
+    const n = dot.nextSibling; if (!n || n.nodeType !== 3 || !n.data.trim()) continue;
+    const rg = document.createRange(); rg.selectNodeContents(n); const first = rg.getClientRects()[0]; if (!first) continue;
+    const d = dot.getBoundingClientRect();
+    if (d.bottom <= first.top || d.top >= first.bottom) out.orphanDots.push(n.data.trim().slice(0, 40));
+  }
   // overflow
   const de = document.documentElement; out.hscroll = de.scrollWidth > de.clientWidth + 1; out.sw = de.scrollWidth;
   const seenO = new Set();
@@ -219,6 +228,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.splitFlags) failures.push(`${at}: code wraps inside a flag "${c}"`);
       for (const c of r.unlinkedRows) failures.push(`${at}: listed server row has no link to its page (${c})`);
       for (const c of r.bareSummaries) failures.push(`${at}: disclosure has no open/close cue "${c}"`);
+      for (const c of r.orphanDots) failures.push(`${at}: status dot sits on its own line above "${c}"`);
       for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
       // keyboard focus: the first 30 tab stops must each show a visible indicator
