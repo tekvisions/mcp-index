@@ -87,11 +87,15 @@ class ApiPackage(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     def test_cap_fits_the_measured_promote(self):
-        # Actions run 47252230312, after the catalog was stored once.
+        # Actions run 47252230312 measured 137,270,669 function bytes. Run 47630691867
+        # (2026-12-06) overflowed the 150 MB packing headroom (MAX_FUNCTION_BYTES - 10 MB)
+        # while writing extended detail pages. 220 MB stays 30 MB under Vercel's 250 MB
+        # uncompressed Node.js function limit.
         self.assertEqual(release_pipeline.MAX_PACKAGE_BYTES, 300_000_000)
-        self.assertEqual(release_pipeline.MAX_FUNCTION_BYTES, 160_000_000)
+        self.assertEqual(release_pipeline.MAX_FUNCTION_BYTES, 220_000_000)
         self.assertLess(232_384_367, release_pipeline.MAX_PACKAGE_BYTES - 50_000_000)
         self.assertLess(137_270_669, release_pipeline.MAX_FUNCTION_BYTES)
+        self.assertLess(release_pipeline.MAX_FUNCTION_BYTES, 250_000_000)
 
     def test_budget_error_prints_actual_against_each_cap(self):
         with mock.patch.object(release_pipeline, 'MAX_PACKAGE_BYTES', 1), self.assertRaises(ReleaseError) as caught:
