@@ -12,6 +12,7 @@ const handlers = {
   search: require(path.join(dir, 'search.js')),
   stack: require(path.join(dir, 'stack.js')),
   config: require(path.join(dir, 'config.js')),
+  ask: require(path.join(dir, 'ask.js')),
 };
 
 function catalog() {
@@ -50,15 +51,18 @@ async function hit(server, urlPath, init) {
       ['stack', '/api?mcp_route=stack', {method: 'POST', headers, body: JSON.stringify({prompt: rows[0].description || slug})}],
       ['config', '/api/ai/config', {method: 'POST', headers, body: JSON.stringify({slug, client: 'Cursor'})}],
       ['config', '/api?mcp_route=config', {method: 'POST', headers, body: JSON.stringify({slug, client: 'Cursor'})}],
+      ['ask', '/api/ask', {method: 'POST', headers, body: JSON.stringify({q: rows[0].description || slug})}],
+      ['ask', '/api?mcp_route=ask', {method: 'POST', headers, body: JSON.stringify({q: rows[0].description || slug})}],
     ];
     for (const [name, urlPath, init] of cases) {
       const viaShared = await hit(sharedServer, urlPath, init);
-      const viaHandler = await hit(direct[name], name === 'search' ? '/api/search?q=' + encodeURIComponent(slug) + '&limit=5' : (name === 'stack' ? '/api/ai/stack' : '/api/ai/config'), init);
+      const viaHandler = await hit(direct[name], name === 'search' ? '/api/search?q=' + encodeURIComponent(slug) + '&limit=5' : (name === 'stack' ? '/api/ai/stack' : name === 'ask' ? '/api/ask' : '/api/ai/config'), init);
       assert.equal(viaShared.status, viaHandler.status, name + ' ' + urlPath);
       assert.equal(viaShared.text, viaHandler.text, name + ' ' + urlPath);
       assert.match(viaShared.type || '', /application\/json/);
       assert.equal(viaShared.status, 200, viaShared.text);
-      assert.ok(viaShared.text.includes(slug), name);
+      if (name !== 'ask') assert.ok(viaShared.text.includes(slug), name);
+      else assert.ok(JSON.parse(viaShared.text).answer.length > 20, name);
     }
   } finally {
     await Promise.all([sharedServer, ...Object.values(direct)].map((server) => new Promise((resolve) => server.close(resolve))));
