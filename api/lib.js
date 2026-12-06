@@ -150,6 +150,11 @@ function fallbackStack(catalog, prompt) {
   };
 }
 
+function rank(catalog, prompt, n) {
+  prompt = text(prompt, 500);
+  return (catalog || []).slice().sort((a, b) => score(b, prompt) - score(a, prompt) || String(a.name || "").localeCompare(String(b.name || ""))).slice(0, n || 8);
+}
+
 function picksFromSlugs(catalog, slugs) {
   const by = new Map((catalog || []).filter((s) => s.slug).map((s) => [s.slug, s]));
   const picks = [];
@@ -201,7 +206,7 @@ function fireworksBase() {
   return (process.env.FIREWORKS_BASE_URL || "https://us.api.fireworks.ai/inference/v1").replace(/\/+$/, "");
 }
 
-async function askGLM(system, user) {
+async function askGLM(system, user, opts) {
   const key = process.env.FIREWORKS_API_KEY;
   if (!key) {
     console.warn("FIREWORKS_API_KEY is unset; using the catalog fallback");
@@ -216,6 +221,7 @@ async function askGLM(system, user) {
       body: JSON.stringify({
         model: fireworksModel(),
         temperature: 0.2,
+        ...(opts && opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
       }),
       signal: ctl.signal,
@@ -236,5 +242,5 @@ async function askGLM(system, user) {
 
 module.exports = {
   CLIENTS, text, limited, readBody, loadCatalog, searchCatalog, installLine, card,
-  fallbackStack, picksFromSlugs, fallbackConfig, send, handle, askGLM, fireworksModel,
+  fallbackStack, rank, picksFromSlugs, fallbackConfig, send, handle, askGLM, fireworksModel,
 };

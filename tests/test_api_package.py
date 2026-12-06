@@ -60,8 +60,8 @@ class ApiPackage(unittest.TestCase):
         self.assertEqual(len(catalogs), 1, [str(p.relative_to(output)) for p in catalogs])
         self.assertIn(catalogs[0].name, ('catalog.json', 'catalog.json.gz'))
         routes = json.loads((output / 'config.json').read_text())['routes']
-        api = [r for r in routes if r.get('src') in ('/api/search', '/api/ai/stack', '/api/ai/config')]
-        self.assertEqual({r['src'] for r in api}, {'/api/search', '/api/ai/stack', '/api/ai/config'})
+        api = [r for r in routes if r.get('src') in ('/api/search', '/api/ai/stack', '/api/ai/config', '/api/ask')]
+        self.assertEqual({r['src'] for r in api}, {'/api/search', '/api/ai/stack', '/api/ai/config', '/api/ask'})
         self.assertEqual({r['dest'].split('?', 1)[0] for r in api}, {'/api'})
         ship = self.root / 'representative'
         _ship_api(ship, representative_servers())

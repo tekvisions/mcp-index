@@ -10,7 +10,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,3 +29,5 @@ jobs:
           PYTHONPATH=.:scripts python -c "import pathlib, preview_concept_d as p; p.build(pathlib.Path('_site'))"
           node tests/e2e/layout-rules.mjs _site
           node tests/e2e/controls.mjs _site
+          node tests/e2e/ask-does-not-block-controls.mjs _site
+          node tests/e2e/ask-ai-panel.mjs _site
