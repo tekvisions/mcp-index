@@ -159,16 +159,16 @@ def _previews(data):
 
 
 def _privacy():
-    body = (
-        '<div class="fold" style="max-width:760px"><div style="margin-top:20px;max-width:860px">'
-        '<span class="kicker">Last updated Dec 1, 2026</span><h1>Privacy</h1>'
-        '<p class="lead" style="margin-top:14px">Short version: we don\'t track you.</p></div>'
-        '<div class="answer" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Summary</div>'
-        '<p>No accounts, no cookies, no third-party requests. Your theme choice is saved in your browser\'s local storage and never leaves your device.</p></div>'
-        '<div class="prose" style="margin-top:32px"><h2>What we store</h2><p>One local-storage key, <span class="ic">theme</span>, set to dark or light. Clear it anytime from your browser.</p>'
-        '<h2>Server logs</h2><p>Our host keeps standard request logs (IP, URL, time) for security, for a limited period.</p>'
-        '<h2>Ads</h2><p>Advertising is on hold. If it starts, this page will change first, and the ads will be labelled.</p>'
-        '<h2>Contact</h2><p>Questions: use the contact page.</p></div></div>')
+    lead = ('<div class="answer tp-lead"><div class="lbl"><span class="dot"></span>Summary</div>'
+            '<p>No accounts, no cookies, no third-party requests. Your theme choice is saved in your browser\'s local storage and never leaves your device.</p></div>')
+    sections = (
+        ("store", "What we store", '<p>One local-storage key, <span class="ic">theme</span>, set to dark or light. Clear it anytime from your browser.</p>'),
+        ("logs", "Server logs", "<p>Our host keeps standard request logs (IP, URL, time) for security, for a limited period.</p>"),
+        ("ads", "Ads", '<p>Advertising is on hold. If it starts, this page will change first, and the ads will be labelled. See the <a href="/advertising/">advertising disclosure</a>.</p>'),
+        ("contact", "Contact", f'<p>Questions about privacy: <a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>, or see the <a href="/contact/">contact page</a>.</p>'),
+    )
+    body = hubs.trust_layout("Legal", "Privacy", "Short version: we don't track you.",
+                             'By the Kymata Labs editorial team · Updated <time datetime="2026-12-01">Dec 1, 2026</time>', sections, lead=lead)
     return hubs.page(
         "Privacy" + shell.SUFFIX,
         "How getmcpindex handles request logs, the theme saved on your device, and advertising. No accounts, no cookies, and no third-party tracking requests.",

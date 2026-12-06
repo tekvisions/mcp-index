@@ -23,15 +23,22 @@ CORRECTIONS = (
 )
 
 PAGES = {}
+KICKERS = {"contact": "Get in touch", "terms": "Legal", "advertising": "How we work", "corrections": "Accountability",
+           "editorial-policy": "How we work"}
+
+
+def _byline():
+    return f'By the {TEAM} · Updated <time datetime="{UPDATED}">{shell.human_day(UPDATED)}</time>'
 
 
 def _page(slug, title, desc, h1, lede, sections, ld_type):
     url = f"{SITE}/{slug}/"
-    body = (f"<h1>{html.escape(h1)}</h1>"
-            f'<p class="lede">{lede}</p>'
-            f'<p class="byline">By the {TEAM} · Updated <time datetime="{UPDATED}">{UPDATED}</time></p>'
-            + "".join(f'<section class="d-card" id="{sid}"><h2 class="d-h">{html.escape(t)}</h2>{inner}</section>'
-                      for sid, t, inner in sections))
+    lead = ""
+    if slug == "contact":
+        lead = (f'<section class="d-card tp-mail"><span class="kicker">Email</span>'
+                f'<a class="tp-mail-a" href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>'
+                '<p>One inbox for corrections, listing questions, takedowns, privacy and security. Put the topic in the subject line.</p></section>')
+    body = hubs.trust_layout(KICKERS.get(slug, "How we work"), h1, lede, _byline(), sections, lead=lead)
     org = {"@type": "Organization", "name": shell.ORG, "url": ORG_URL, "email": shell.CONTACT}
     ld = {"@context": "https://schema.org", "@type": ld_type, "name": h1, "url": url, "dateModified": UPDATED,
           "author": {"@type": "Organization", "name": TEAM, "parentOrganization": org},
@@ -63,17 +70,17 @@ def _concept_about(data):
 
     rec = f"{records:,}" if isinstance(records, int) else "—"
     live = f"{listed:,}" if isinstance(listed, int) else "—"
-    body = (
-        '<div class="about-fold" style="max-width:760px">'
-        '<div style="margin-top:20px;max-width:860px"><span class="kicker">About</span>'
-        '<h1>A plain index of the official MCP registry</h1>'
-        '<p class="lead" style="margin-top:14px">getmcpindex reads every record in the official Model Context Protocol registry, keeps the ones updated in the last 30 days, and adds a one-line install for each AI app.</p></div>'
-        f'<div style="margin-top:24px"><div class="grid g3">{tile(rec, "Records read per snapshot")}{tile(live, "Listed (active, 30 days)")}{tile("Daily", "Refresh target")}</div></div>'
-        '<div class="prose" style="margin-top:32px"><h2>What we do</h2><p>Search, sort and explain. Install counts come from npm\'s public downloads API; stars and commits from GitHub.</p>'
-        '<h2>What we don\'t do</h2><p>We don\'t run, audit or certify servers. "Official" means the server is published under the vendor\'s own registry namespace, nothing more.</p>'
-        f'<h2>Who runs it</h2><p>getmcpindex is built by {html.escape(shell.ORG)}. No paid placements. Ads, if any, will be labelled. By the {TEAM}.</p></div>'
-        f'<div class="ext" style="margin-top:24px"><a href="/editorial-policy/">Editorial policy {shell.ICON_EXT}</a>'
-        f'<a href="/corrections/">Corrections {shell.ICON_EXT}</a><a href="/contact/">Contact {shell.ICON_EXT}</a></div></div>')
+    glance = f'<div class="grid g3 tp-glance">{tile(rec, "Records read per snapshot")}{tile(live, "Listed (active, 30 days)")}{tile("Daily", "Refresh target")}</div>'
+    sections = (
+        ("what", "What we do", "<p>Search, sort and explain. Install counts come from npm's public downloads API; stars and commits from GitHub.</p>"),
+        ("not", "What we don't do", '<p>We don\'t run, audit or certify servers. "Official" means the server is published under the vendor\'s own registry namespace, nothing more.</p>'),
+        ("who", "Who runs it", f"<p>getmcpindex is built by {html.escape(shell.ORG)}. No paid placements. Ads, if any, will be labelled.</p>"),
+        ("more", "Policies and contact", '<ul><li><a href="/editorial-policy/">Editorial and listing policy</a></li><li><a href="/corrections/">Corrections log</a></li>'
+                 f'<li><a href="/contact/">Contact</a> · <a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a></li></ul>'),
+    )
+    body = hubs.trust_layout("About", "A plain index of the official MCP registry",
+                             "getmcpindex reads every record in the official Model Context Protocol registry, keeps the ones updated in the last 30 days, and adds a one-line install for each AI app.",
+                             _byline(), sections, glance=glance)
     url = f"{SITE}/about/"
     desc = f"Who publishes getmcpindex, what it covers and how it is built: a daily reading of the official MCP registry by {shell.ORG}."
     org = {"@type": "Organization", "name": shell.ORG, "url": ORG_URL, "email": shell.CONTACT}
@@ -103,7 +110,9 @@ def build(data, recency_days, indexable_days, min_description):
          ("reply", "What happens next", _p(
              "The editorial team reads every message. Confirmed data errors are fixed in the build and listed on the "
              "<a href=\"/corrections/\">corrections log</a>.")),
-         ("org", "Publisher", _p(f"{shell.ORG} · <a href=\"{ORG_URL}\">kymatalabs.com</a> · {mail}"))),
+         ("org", "Publisher", _p(f"{shell.ORG} · <a href=\"{ORG_URL}\">kymatalabs.com</a> · {mail}")),
+         ("policies", "Site and legal pages", '<div class="tp-links"><a href="/about/">About</a><a href="/editorial-policy/">Editorial policy</a>'
+          '<a href="/corrections/">Corrections</a><a href="/advertising/">Advertising</a><a href="/terms/">Terms of use</a><a href="/privacy/">Privacy</a></div>')),
         "ContactPage")))
     out.append(("editorial-policy", *_page(
         "editorial-policy", "Editorial and Listing Policy",

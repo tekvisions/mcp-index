@@ -1192,7 +1192,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             chips.append(f'<span class="stat"><b>{gh["stars"]:,}</b> GitHub stars</span>')
             chips.append(f'<span class="stat"><b>{int(gh.get("forks") or 0):,}</b> forks</span>')
             if gh.get("pushed_at"):
-                chips.append(f'<span class="stat">Last commit <b>{e(gh["pushed_at"])}</b></span>')
+                chips.append(f'<span class="stat">Last commit <b>{e(shell.human_day(gh["pushed_at"]))}</b></span>')
             if gh.get("license"):
                 chips.append(f'<span class="stat">License <b>{e(gh["license"])}</b></span>')
             if gh.get("archived"):

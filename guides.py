@@ -5,7 +5,7 @@ official documentation. Examples are real servers from the snapshot, rendered by
 the same build_data.client_setup() used on server pages, so a guide and a server
 page can never disagree.
 """
-import json, pathlib
+import json, pathlib, re
 from build_data import client_setup, display_name
 from shell import SUFFIX
 from hubs import SITE, esc, ld, clamp, page, row
@@ -60,6 +60,11 @@ def _faq(pairs):
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pairs]}
 
 
+def _flags(text):
+    """Keep each --flag on one line: browsers may otherwise break after its hyphens."""
+    return re.sub(r"(?<![\w-])(--[\w-]*)", r'<span class="flag">\1</span>', text)
+
+
 def _write(static, rel, title, desc, h1, body, crumb, extra=(), html_h1=False):
     url = f"{SITE}/{rel}"
     dest = pathlib.Path(static) / rel / "index.html"
@@ -91,7 +96,8 @@ def write(static, data):
                              + "".join(_code(l, cd) for l, cd in blocks)
                              + f'<p class="run-note">From the <a href="/s/{esc(ex["slug"])}#setup">{esc(display_name(ex.get("title"), ex["name"]))} server page</a>.</p>')
         answer = " ".join(c["steps"])
-        steps = "".join(f'<div class="step"><b>{i}</b><div><p>{s}</p></div></div>' for i, s in enumerate(c["steps"], 1))
+        steps = ('<ol class="howto">' + "".join(f'<li class="step"><span class="sn" aria-hidden="true">{i}</span><div><p>{_flags(s)}</p></div></li>'
+                                                for i, s in enumerate(c["steps"], 1)) + "</ol>")
         faq = _faq([(f"How do I add an MCP server to {c['name']}?", " ".join(s.replace("<code>", "").replace("</code>", "").replace("&lt;", "<").replace("&gt;", ">") for s in c["steps"])),
                     (f"Where do I find the command for a specific server?", f"Each server page on getmcpindex shows a {c['name']} setup generated from the server's official registry declaration.")])
         if c["slug"] == "claude-code":
@@ -100,18 +106,18 @@ def write(static, data):
             body = (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">Guide · 4 min · checked {shell.human_day(CHECKED)}</span>'
                     f'<h1>How to add an MCP server to Claude Code</h1>'
                     '<p class="lead" style="margin-top:14px">One command adds a server. Pick a scope, paste the line, then check it with /mcp.</p></div>'
-                    f'<div class="answer" id="summary" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Short answer</div><p>{answer}</p></div>'
-                    f'<section id="steps">{steps}'
-                    f'<p class="run-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED} ({shell.human_day(CHECKED)}).</p></section>'
+                    f'<div class="answer" id="summary" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Short answer</div><p>{_flags(answer)}</p></div>'
+                    f'<section class="d-card" id="steps"><h2 class="d-h">Steps</h2>{steps}'
+                    f'<p class="run-note howto-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED} ({shell.human_day(CHECKED)}).</p></section>'
                     + (f'<section class="d-card" id="examples"><h2 class="d-h">Copy-paste examples</h2>{examples}</section>' if examples else "")
                     + '</div>')
             urls.append((_write(static, f"guides/add-mcp-server-to-{c['slug']}/", title, desc, None, body, c["name"], [faq]), day))
             index_links.append((f"/guides/add-mcp-server-to-{c['slug']}/", f"Add an MCP server to {c['name']}"))
             continue
         body = (f'<span class="kicker">Guide · checked {shell.human_day(CHECKED)}</span>'
-                f'<div class="answer" id="summary"><div class="lbl"><span class="dot"></span>Short answer</div><p>{answer}</p></div>'
-                f'<section id="steps">{steps}'
-                f'<p class="run-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED} ({shell.human_day(CHECKED)}).</p></section>'
+                f'<div class="answer" id="summary"><div class="lbl"><span class="dot"></span>Short answer</div><p>{_flags(answer)}</p></div>'
+                f'<section class="d-card" id="steps"><h2 class="d-h">Steps</h2>{steps}'
+                f'<p class="run-note howto-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED} ({shell.human_day(CHECKED)}).</p></section>'
                 + (f'<section class="d-card" id="examples"><h2 class="d-h">Copy-paste examples</h2>{examples}</section>' if examples else "")
                 + '<section class="d-card"><h2 class="d-h">Find a server</h2><p>Every server page on getmcpindex has a ready-made setup for '
                   f'{esc(c["name"])} under <strong>Set up in your MCP client</strong>. <a href="/#index">Search all servers</a>, browse <a href="/categories/">categories</a> or <a href="/remote/">remote servers</a>.</p></section>')
@@ -197,7 +203,7 @@ def write(static, data):
         ("/guides/what-is-an-mcp-server/", "What is an MCP server?", "Plain-English explainer, 6 min"),
         ("/guides/mcp-config-json/", "MCP config JSON, explained", "Every field in mcp.json"),
         ("/guides/local-vs-remote-mcp-servers/", "Local vs remote MCP servers", "stdio vs HTTP, and when to pick each"),
-        ("/guides/free-mcp-servers/", "Is an MCP server safe?", "What a registry listing does and does not check"),
+        ("/guides/free-mcp-servers/", "MCP servers with no API key", "What the registry declares, and what it does not check"),
         ("/best-mcp-servers/", "Best MCP servers, ranked", "Weekly, by real installs"),
         ("/stats/", "MCP registry stats", "State of the ecosystem"),
     ]

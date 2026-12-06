@@ -23,6 +23,14 @@ APPS = (
 )
 
 
+GUIDE_SLUGS = {"gemini": "gemini-cli"}
+
+
+def guide_slug(app_slug):
+    """The /guides/add-mcp-server-to-<slug>/ page for an app hub (Gemini's guide covers the Gemini CLI)."""
+    return GUIDE_SLUGS.get(app_slug, app_slug)
+
+
 def _npm(rows):
     return sorted((x for x in rows if isinstance(x.get("npm_weekly"), int)), key=lambda x: (-x["npm_weekly"], x.get("name") or ""))
 
@@ -55,7 +63,7 @@ def _rank_table(rows):
         install = (f'<button class="cbtn copy" type="button" data-copy="{esc(x.get("claude_code") or code or "")}">{shell.ICON_COPY}Install</button>'
                    if (x.get("claude_code") or code) else copy)
         body.append(
-            f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span><div style="min-width:0"><div class="chips" style="align-items:center"><b>{esc(display_name(x.get("title"), x["name"]))}</b>{badges}</div>'
+            f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span><div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x["slug"])}">{esc(display_name(x.get("title"), x["name"]))}</a>{badges}</div>'
             f'<p class="d">{esc(x.get("description") or "")}</p>'
             f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
             f'<div class="hide-m mono dim">{esc(x.get("name") or "")}</div>'
@@ -120,7 +128,7 @@ def write(static, data):
         + "".join(f'<span class="pill ai">{esc(n)}</span>' for n in ("Claude Code", "Cursor", "Codex", "ChatGPT", "Gemini", "Windsurf"))
         + '<span class="pill">Local</span><span class="pill">Remote</span><span class="pill">No auth</span></div>'
         + _rank_table(ranked)
-        + '<p class="run-note">npm / week. Install lines for each AI app are on the server page.</p>'
+        + '<p class="run-note rank-note">Counts are npm downloads per week. Install lines for each AI app are on each server page.</p>'
         + _stack(ranked)
         + '<section class="d-card" id="faq"><h2 class="d-h">Questions</h2>'
         + "".join(f"<h3 class=\"faq-q\">{esc(q)}</h3><p>{esc(a)}</p>" for q, a in best_faq) + "</section></div>"
@@ -128,7 +136,7 @@ def write(static, data):
     urls.append((_write(static, "best-mcp-servers/", best_title, best_desc,
                         "", best_body, "Best MCP servers", _faq(best_faq), raw=True), day))
     for slug, name, _hint, labels, how in APPS:
-        guide = f"/guides/add-mcp-server-to-{slug}/"
+        guide = f"/guides/add-mcp-server-to-{guide_slug(slug)}/"
         shown = []
         for x in ranked:
             setup = client_setup(x) or {}

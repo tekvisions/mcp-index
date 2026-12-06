@@ -31,6 +31,23 @@ def clamp(text, lo=120, hi=160):
     return text
 
 
+def trust_layout(kicker, h1, lede, byline, sections, lead="", glance=""):
+    """Trust and legal pages: hero card, optional lead card, at-a-glance grid, sticky contents and numbered section cards.
+
+    sections: [(id, title, inner_html)]. Mirrors the kymatahealth.com trust-page layout in Concept D tokens.
+    """
+    toc = "".join(f'<li><a href="#{sid}"><span class="tp-n">{i:02d}</span>{html.escape(t)}</a></li>'
+                  for i, (sid, t, _inner) in enumerate(sections, 1))
+    secs = "".join(f'<section class="d-card tp-sec" id="{sid}"><span class="tp-n">{i:02d}</span><h2 class="d-h">{html.escape(t)}</h2>'
+                   f'<div class="tp-prose">{inner}</div></section>'
+                   for i, (sid, t, inner) in enumerate(sections, 1))
+    return (f'<header class="tp-hero"><span class="kicker">{html.escape(kicker)}</span><h1>{html.escape(h1)}</h1>'
+            f'<p class="lede">{lede}</p><p class="byline">{byline}</p></header>'
+            + lead + glance
+            + f'<div class="tp-body"><nav class="tp-toc" aria-label="On this page"><p class="tp-toc-h">On this page</p><ol>{toc}</ol></nav>'
+            f'<div class="tp-main">{secs}</div></div>')
+
+
 def page(title, desc, canonical, crumbs, body, extra_ld=(), late_dock=False, show_crumbs=True):
     """Every hub and guide page: shared shell, a terrain strip holding the crumbs and H1, then the body."""
     graph = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -149,11 +166,18 @@ def write(static, data):
         dest.write_text(page(title, desc, url, crumbs, body, [items]))
         urls.append((url, day))
     total = sum(len(g[c]["listed"]) for c in cats)
+    top = max((len(g[c]["listed"]) for c in cats), default=1) or 1
+    tiles = "".join(
+        f'<a class="cat-tile" href="/category/{category_slug(c)}/"><span class="cat-name">{esc(c)}</span>'
+        f'<span class="cat-n"><b class="num">{len(g[c]["listed"]):,}</b> server{"" if len(g[c]["listed"]) == 1 else "s"}</span>'
+        + (f'<span class="cat-top">{esc(", ".join((x.get("title") or x["name"]) for x in g[c]["listed"][:2]))}</span>' if g[c]["listed"] else "")
+        + f'<span class="cat-bar" aria-hidden="true"><i style="width:{max(3, round(100 * len(g[c]["listed"]) / top))}%"></i></span></a>'
+        for c in cats)
     other = len(g.get("Other", {}).get("listed", []))
     desc = clamp(f"Browse {len(cats)} categories of MCP servers from the official registry as of {day}: databases, browser automation, search, code, cloud, finance and more, with counts.")
     body = (f'<h1>MCP server categories</h1><p class="d-desc"><strong>As of {esc(day)}, {total:,} of {data["server_count"]:,} listed MCP servers fall into {len(cats)} categories</strong> '
             f'inferred from each server\'s name and description; {other:,} do not state a clear domain and are searchable from the home page.</p>'
-            f'<section class="d-card"><div class="filters">{links}</div></section>')
+            f'<div class="cat-grid">{tiles}</div>')
     items = {"@context": "https://schema.org", "@type": "ItemList", "name": "MCP server categories", "numberOfItems": len(cats),
              "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/category/{category_slug(c)}/", "name": c} for i, c in enumerate(cats)]}
     dest = static / "categories" / "index.html"
@@ -499,6 +523,19 @@ def write_topics(static, data):
     return urls
 
 
+def _stats_tables(body):
+    """Scrollable, aligned stats tables: numbers right-aligned in mono, shares drawn as bars."""
+    import re
+    body = body.replace('<table class="stats">', '<div class="tbl-wrap"><table class="stats">').replace("</table>", "</table></div>")
+    body = re.sub(r"<th>(Records|Servers|Share)</th>", r'<th scope="col" class="num">\1</th>', body)
+    body = body.replace("<th>", '<th scope="col">')
+    body = re.sub(r"<td>([\d,.]+)%</td>",
+                  lambda m: f'<td class="num share"><span class="sh" aria-hidden="true"><i style="width:{min(100.0, float(m.group(1).replace(",", ""))):.1f}%"></i></span>{m.group(1)}%</td>', body)
+    body = re.sub(r"<td>([\d,]+)</td>", r'<td class="num">\1</td>', body)
+    a, b = body.index('<section class="d-card" id="lifecycle">'), body.rindex("</section>") + len("</section>")
+    return body[:a] + '<div class="stats-grid">' + body[a:b] + "</div>" + body[b:]
+
+
 def write_stats(static, data):
     """/stats/ and /stats.json: dated counts from the completed registry traversal."""
     import collections
@@ -556,6 +593,7 @@ def write_stats(static, data):
             f'<section class="d-card" id="packages"><h2 class="d-h">Package registries declared</h2><table class="stats"><thead><tr><th>Registry</th><th>Servers</th></tr></thead><tbody>{rg}</tbody></table></section>'
             f'<section class="d-card" id="categories"><h2 class="d-h">Servers by category</h2><table class="stats"><thead><tr><th>Category</th><th>Servers</th><th>Share</th></tr></thead><tbody>{ct}</tbody></table></section>'
             f'<section class="d-card" id="new"><h2 class="d-h">New servers per day (first published)</h2><table class="stats"><thead><tr><th>Date</th><th>Servers</th></tr></thead><tbody>{dd}</tbody></table></section>')
+    body = _stats_tables(body)
     url = SITE + "/stats/"
     desc = clamp(f"MCP registry statistics as of {day}: {total:,} server records, {listed:,} updated in 30 days, {pct(remote, listed)} remote, new servers per day and counts by category.")
     dataset = {"@context": "https://schema.org", "@type": "Dataset", "name": "State of the MCP registry", "description": lede, "url": url,

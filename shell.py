@@ -168,7 +168,7 @@ FOOT_NAV = (
     ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
               ("JSON feed", "/feed.json"), ("RSS", "/rss.xml"), ("Sitemap", "/sitemap.xml"))),
     ("Company", (("About", "/about/"), ("Editorial policy", "/editorial-policy/"), ("Corrections", "/corrections/"),
-                 ("Advertising", "/advertising/"), ("Terms", "/terms/"), ("Privacy", "/privacy.html"), ("Contact", "/contact/"))),
+                 ("Advertising", "/advertising/"), ("Terms", "/terms/"), ("Privacy", "/privacy/"), ("Contact", "/contact/"))),
 )
 
 
@@ -176,25 +176,17 @@ def footer(year=None, late=False):
     import datetime
     year = year or datetime.date.today().year
     phrase = search_phrase()
-    columns = (
-        ("Browse", (("/#index", "Search"), ("/best-mcp-servers/", "Best MCP servers"), ("/categories/", "Categories"),
-                    ("/servers/", "Product hubs"), ("/remote/", "Remote servers"))),
-        ("AI apps", (("/claude-code/", "Claude Code"), ("/cursor/", "Cursor"), ("/codex/", "Codex"),
-                     ("/chatgpt/", "ChatGPT"), ("/gemini/", "Gemini"), ("/guides/mcp-config-json/", "Windsurf"))),
-        ("Learn", (("/guides/", "Setup guides"), ("/guides/what-is-an-mcp-server/", "What is an MCP server"),
-                   ("/guides/mcp-config-json/", "MCP config JSON"), ("/guides/local-vs-remote-mcp-servers/", "Local vs remote"),
-                   ("/stats/", "Registry stats"))),
-        ("Data & company", (("/ai/", "AI & developer files"), ("/about/", "About"), ("/editorial-policy/", "Editorial policy"),
-                            ("/privacy/", "Privacy"), ("/contact/", "Contact"), ("/terms/", "Terms", "ft-legal"),
-                            ("/advertising/", "Advertising", "ft-legal"), ("/corrections/", "Corrections", "ft-legal"))),
-    )
     cols = "".join(
-        f'<div><p class="ft-h">{html.escape(h)}</p>' + "".join(
-            f'<a href="{u}"' + (f' class="{c}"' if len(item) > 2 else "") + f'>{html.escape(n)}</a>'
-            for item in links for u, n, *rest in [item] for c in [rest[0] if rest else ""]) + "</div>"
-        for h, links in columns)
+        f'<div><h2 class="ft-h">{html.escape(h)}</h2><div class="ft-list">'
+        + "".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in links) + "</div></div>"
+        for h, links in FOOT_NAV)
     snap = snapshot_label(SNAPSHOT)
-    badge = f'<p style="margin-top:14px"><span class="badge b-ok">{ICON_SHIELD}{html.escape(snap)}</span></p>' if snap else ""
+    badge = f'<p class="ft-snap"><span class="badge b-ok">{ICON_SHIELD}{html.escape(snap)}</span></p>' if snap else ""
+    family = ", ".join(f'<a href="{u}" title="{html.escape(t)}">{html.escape(n)}</a>' for n, u, t in FAMILY[:-1])
+    family += f' and <a href="{FAMILY[-1][1]}" title="{html.escape(FAMILY[-1][2])}">{html.escape(FAMILY[-1][0])}</a>'
+    trust = "".join(f"<span>{ICON_SHIELD}{html.escape(t)}</span>" for t in (
+        "Read from the official MCP registry every day", "Every count carries its snapshot date",
+        "Listings are publisher declarations, not safety checks"))
     dock = (
         f'<div class="dock{" late" if late else ""}" id="mobiledock"><form class="search" action="/" method="get" role="search" aria-label="Search from the page bottom">'
         f'{_SEARCH}<input class="q" name="q" type="search" placeholder="{html.escape(phrase)}" aria-label="{html.escape(phrase)}" enterkeyhint="search">'
@@ -202,13 +194,14 @@ def footer(year=None, late=False):
     )
     return (
         dock + '<footer class="ft"><div class="wrap">'
-        f'<div><a class="logo" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
-        f'<p class="muted" style="font-size:15px;margin-top:14px;max-width:300px">{html.escape(TAGLINE)}</p>{badge}</div>'
-        f'<nav class="ft-links" aria-label="Footer">{cols}</nav>'
-        f'<div class="bot"><span>© {year} {BRAND} · {ORG}</span>'
-        '<span>Listings are publisher declarations, not safety checks.</span>'
-        f'<a href="mailto:{CONTACT}">{CONTACT}</a>'
-        '<button type="button" class="link-btn" data-ad-privacy hidden>Advertising privacy choices</button></div>'
+        f'<div class="ft-top"><div class="ft-brand"><a class="logo" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
+        f'<p class="ft-tag">{html.escape(TAGLINE)}</p>{badge}</div>'
+        f'<nav class="ft-cols" aria-label="Footer">{cols}</nav></div>'
+        f'<p class="ft-trust">{trust}</p>'
+        f'<div class="ft-fine"><p>More from {ORG}: {family}.</p>'
+        f'<p class="ft-base"><span>© {year} {BRAND}, published by {ORG}</span>'
+        f'<a href="mailto:{CONTACT}">{CONTACT}</a><span>Rebuilt daily from the official MCP registry</span>'
+        '<button type="button" class="ft-btn" data-ad-privacy hidden>Advertising privacy choices</button></p></div>'
         '</div></footer>'
         + ('<script>(function(){var d=document.querySelector(".dock.late");if(!d)return;'
            'var f=function(){d.classList.toggle("gone",scrollY<420)};f();addEventListener("scroll",f,{passive:true})})();</script>' if late else '')
