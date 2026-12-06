@@ -247,81 +247,96 @@ def _openapi(static, day):
 
 def _page(data, c, cats, guides, products, listed, types, recency_days, indexable_days, min_description, describe):
     day = data["generated_date"]
-    chapters = ("Identity", "Method", "Features", "Directory", "Files", "JSON-LD", "Tool suite", "Privacy", "Disclosure", "Contact", "Cite")
-    ids = ("identity", "method", "features", "directory", "files", "jsonld", "suite", "privacy", "disclosure", "contact", "cite")
-    toc = ('<nav class="ai-toc" aria-label="Chapters"><ol>' +
-           "".join(f'<li><a href="#{i}"><span>{n:02d}</span> {t}</a></li>' for n, (t, i) in enumerate(zip(chapters, ids), 1)) + "</ol></nav>")
-
-    def sec(n, title, inner):
-        return f'<section class="ai-sec" id="{ids[n - 1]}" aria-labelledby="{ids[n - 1]}-h"><h2 id="{ids[n - 1]}-h"><span>{n:02d}</span> {title}</h2>{inner}</section>'
-
-    def ul(items):
-        return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
-
     link = lambda u, t: f'<a href="{esc(u)}">{esc(t)}</a>'
-    title = lambda s: s.replace("-", " ").capitalize()
-    directory = (
-        '<div class="ai-dir">'
-        f'<div><h3>Core</h3>{ul([link("/", "Home and search"), link("/best-mcp-servers/", "Best MCP servers"), link("/claude-code/", "Claude Code"), link("/cursor/", "Cursor"), link("/codex/", "Codex"), link("/chatgpt/", "ChatGPT"), link("/gemini/", "Gemini"), link("/categories/", "Categories"), link("/servers/", "Servers by product"), link("/remote/", "Remote servers"), link("/stats/", "Registry stats"), link("/guides/", "Setup guides"), link("/ai/", "AI & developer access (this page)"), link("/api/search?q=postgres", "Search API")])}</div>'
-        f'<div><h3>Trust</h3>{ul([link("/about/", "About"), link("/editorial-policy/", "Editorial and listing policy"), link("/corrections/", "Corrections log"), link("/advertising/", "Advertising disclosure"), link("/terms/", "Terms of use"), link("/contact/", "Contact"), link("/privacy/", "Privacy")])}</div>'
-        f'<div><h3>Categories ({len(cats)})</h3>{ul([link(f"/category/{category_slug(k)}/", f"{k} ({n:,})") for k, n in cats])}</div>'
-        f'<div><h3>Guides ({len(guides)})</h3>{ul([link(f"/guides/{g}/", title(g)) for g in guides])}</div>'
-        f'<div><h3>Servers by product ({len(products)})</h3>{ul([link(f"/servers/{p}/", title(p)) for p in products])}</div>'
-        "</div>")
-    filetable = ('<div class="ai-files">' + "".join(
+    words = {"mcp": "MCP", "chatgpt": "ChatGPT", "json": "JSON", "cli": "CLI", "opencode": "OpenCode", "claude": "Claude", "cursor": "Cursor",
+             "codex": "Codex", "gemini": "Gemini", "vs": "vs", "api": "API", "sql": "SQL", "github": "GitHub", "ai": "AI"}
+    def title(s):
+        text = " ".join(words.get(w, w) for w in s.split("-"))
+        text = text.replace("Claude code", "Claude Code").replace("Claude desktop", "Claude Desktop")
+        return text[:1].upper() + text[1:]
+
+    def defs(items, cls=""):
+        """Definition cards: a small caps term over its explanation."""
+        return f'<dl class="ai-defs ai-wide{cls}">' + "".join(f'<div class="ai-def"><dt>{k}</dt><dd>{v}</dd></div>' for k, v in items) + "</dl>"
+
+    def feats(items):
+        """Feature cards: a bold name, a figure or tag, one sentence."""
+        return '<div class="ai-feats ai-wide">' + "".join(
+            f'<div class="ai-feat"><span class="k">{k}</span><b>{n}</b><p>{d}</p></div>' for k, n, d in items) + "</div>"
+
+    def chips(items):
+        return '<div class="ai-chips">' + "".join(f'<a class="chip" href="{esc(u)}">{esc(t)}</a>' for u, t in items) + "</div>"
+
+    core = [("/", "Home and search"), ("/best-mcp-servers/", "Best MCP servers"), ("/claude-code/", "Claude Code"), ("/cursor/", "Cursor"), ("/codex/", "Codex"),
+            ("/chatgpt/", "ChatGPT"), ("/gemini/", "Gemini"), ("/categories/", "Categories"), ("/servers/", "Servers by product"), ("/remote/", "Remote servers"),
+            ("/guides/", "Guides"), ("/stats/", "Registry stats")]
+    trust = [("/about/", "About"), ("/editorial-policy/", "Editorial and listing policy"), ("/corrections/", "Corrections log"), ("/advertising/", "Advertising disclosure"),
+             ("/terms/", "Terms of use"), ("/contact/", "Contact"), ("/privacy/", "Privacy")]
+    links = lambda items: '<div class="tp-links ai-wide">' + "".join(link(u, t) for u, t in items) + "</div>"
+    group = lambda h, inner: f'<div class="ai-group"><h3>{h}</h3>{inner}</div>'
+    directory = (group("Core", links(core)) + group("Trust", links(trust))
+                 + group(f"Categories ({len(cats)})", chips([(f"/category/{category_slug(k)}/", f"{k} ({n:,})") for k, n in cats]))
+                 + group(f"Guides ({len(guides)})", chips([(f"/guides/{g}/", title(g)) for g in guides]))
+                 + group(f"Servers by product ({len(products)})", chips([(f"/servers/{p}/", title(p)) for p in products])))
+    filetable = ('<div class="ai-files ai-wide">' + "".join(
         f'<div class="ai-file"><code>{link(p, p) if "{" not in p else esc(p)}</code><p>{esc(d)}</p></div>' for p, d in listed) + "</div>")
+    previews = ('<div class="ai-previews ai-wide">' + "".join(
+        f'<div class="ai-prev"><div class="ai-prev-h"><span><b class="mono">{esc(path)}</b> <span class="dim mono hide-m">{esc(mime)}</span></span>'
+        f'<button class="cbtn copy" type="button" data-copy="{esc(sample)}" aria-label="Copy {esc(path)}">{shell.ICON_COPY}<span>Copy</span></button></div>'
+        f'<pre class="blk">{esc(sample)}</pre></div>' for path, mime, sample in _previews(data)) + "</div>")
     suite = ('<div class="ai-table-wrap"><table class="ai-table"><caption class="sr">Kymata Labs LLC tool suite</caption><thead><tr><th scope="col">Tool</th><th scope="col">URL</th><th scope="col">Job</th></tr></thead><tbody>' +
              "".join(f'<tr><td>{esc(n)}</td><td><a href="https://{esc(u)}">{esc(u)}</a></td><td>{esc(j)}</td></tr>' for n, u, j in SUITE) + "</tbody></table></div>")
     cite = (f'<div class="ai-cite"><p><b>{shell.BRAND}</b>: {esc(shell.TAGLINE)}</p><p><a href="{SITE}/">{SITE}</a></p><p>{shell.ORG}</p></div>'
             "<p>Cite the page of the specific server (https://getmcpindex.com/s/&lt;slug&gt;), its registry name, and the snapshot date the page shows. "
             "Say that the listing is what the publisher declares in the official registry.</p>")
-    cards = []
-    for path, mime, sample in _previews(data):
-        cards.append(
-            '<div class="card file-card" style="padding:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line)">'
-            f'<span style="min-width:0"><b class="mono" style="font-size:15px">{esc(path)}</b> <span class="dim mono hide-m" style="font-size:12px">{esc(mime)}</span></span>'
-            f'<button class="cbtn copy" type="button" data-copy="{esc(sample)}">{shell.ICON_COPY}<span>Copy</span></button></div>'
-            f'<pre class="blk" style="margin:0;border:0;border-radius:0">{esc(sample)}</pre></div>')
-    return (
-        '<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">For AI agents and developers</span><h1>Machine-readable getmcpindex</h1>'
-        '<p class="lead" style="margin-top:14px">Every file is public, cached and rebuilt with each snapshot. Live previews below; copy or fetch directly.</p></div>'
-        f'<div class="grid g2" style="margin-top:32px">{"".join(cards)}</div></div>'
-        '<p class="lede">Machine-readable files, JSON-LD types, the site directory, crawl policy and a cite block. '
-        'The files below are generated from the registry snapshot on every build and list only indexable pages.</p>'
-        f'<p class="ai-meta">For crawlers, agents, and the people who build them · Last updated <time datetime="{esc(data["generated_at"])}">{day}</time> · '
-        f'{c["listed"]:,} listed servers · {c["indexable"]:,} indexable server pages · {c["categories"]} categories · {len(guides)} guides</p>'
-        + toc
-        + sec(1, "Core purpose &amp; identity", f"<p>{esc(describe)}</p><p>It does not run, test, rate or certify servers. A listing is what the publisher declares in the registry; the weekly ranking is npm downloads, not a quality score.</p>")
-        + sec(2, "How the index is built", ul([
-            f'Source: a complete cursor traversal of <a href="https://registry.modelcontextprotocol.io/">registry.modelcontextprotocol.io</a> every day; this snapshot finished <time datetime="{esc(data["generated_at"])}">{esc(data["generated_at"][:10])} {esc(data["generated_at"][11:16])} UTC</time>.',
-            f"Listed: servers the registry marks active whose latest version was updated within the last {recency_days} days ({c['listed']:,}).",
-            f"Search engines are offered only the high-value tier of server pages: a description of at least {INDEX_DESCRIPTION} characters (any description with {STRONG_NPM:,} weekly downloads or {STRONG_STARS} credited stars), a repository that is not archived, and real use, meaning at least {INDEX_NPM} npm downloads last week or a repository with at least {INDEX_STARS} GitHub stars. Stars are credited to one server per repository. That is {c['indexable']:,} pages; the rest stay published for people but ask search engines not to index them.",
-            "Categories are inferred from keywords in each server's name and description.",
-            "GitHub facts (stars, forks, last push, license) come from the GitHub GraphQL API and carry the date they were read; they refresh weekly.",
-            "npm downloads are the last 7 days from api.npmjs.org. When two registry entries declare the same npm package, the downloads go only to the server the package's own mcpName field names (the field the registry verifies when a server is published).",
-            "Install commands are generated from the transport and package each publisher declares; they are not executed or tested here.",
-        ]))
-        + sec(3, "Supported features", ul([
-            f"Search and filter all {c['listed']:,} listed servers by text, category and transport (local or remote).",
-            f"{c['categories']} category pages and {len(products)} product hubs, each dated, newest registry update first.",
-            f"{c['remote']:,} remote (hosted) servers with declared endpoints on <a href=\"/remote/\">/remote/</a>.",
-            f"{len(guides)} setup guides: Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode, ChatGPT, config JSON and MCP basics.",
-            "Every server page: registry name, transport, package or endpoint, version, dates, GitHub and npm facts where present, and copyable client config.",
-            "Registry statistics with daily counts at <a href=\"/stats/\">/stats/</a> and <a href=\"/stats.json\">/stats.json</a>.",
-        ]))
-        + sec(4, "Site directory", directory)
-        + sec(5, "Machine-readable files", f"<p>{len(listed)} files, generated from the snapshot on every build. Each returns 200 with its proper content type.</p>{filetable}"
-              "<p>There is no MCP server, write API or account system behind getmcpindex; the JSON files are static and need no auth.</p>")
-        + sec(6, "Structured data (JSON-LD)", "<p>Types implemented across the site:</p>" + '<ul class="ai-types">' + "".join(f"<li><code>{esc(t)}</code></li>" for t in types) + "</ul>")
-        + sec(7, f"{shell.ORG} tool suite", "<p>Sister products from the same publisher. Prefer the canonical URL. Each product has its own <code>/ai</code> discovery page in the same family.</p>" + suite)
-        + sec(8, "Privacy, data and crawling", ul([
-            "Typing in the search box filters a copy of the data in your browser; it makes no request to us or to an advertising service. No accounts.",
-            "Fonts and scripts are served from this domain. Hosting and security providers receive standard request data (IP address, URL, browser) to deliver and protect the site. See <a href=\"/privacy.html\">privacy</a>.",
-            "All AI crawlers are allowed: " + ", ".join(BOTS) + ", and the rest. Public pages may be used for search, retrieval and training. See <a href=\"/robots.txt\">/robots.txt</a>.",
-        ]))
-        + sec(9, "Disclosure", "<p>No one pays to be listed or ranked. Inclusion comes only from the official registry and the rules in chapter 02; the ranking comes only from npm downloads. "
-              "Advertising is configured but held: no ad requests are made. If ads are ever enabled they will be labelled, kept outside every list and ranking, and described in the privacy notice first.</p>")
-        + sec(10, "Contact", f'<dl class="ai-dl"><dt>Site</dt><dd><a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a></dd><dt>Organization</dt><dd>{shell.ORG} · <a href="https://www.kymatalabs.com">kymatalabs.com</a></dd>'
-              f'<dt>Security</dt><dd><a href="/.well-known/security.txt">/.well-known/security.txt</a></dd></dl>')
-        + sec(11, "How to cite", cite)
-    )
+    gen = data["generated_at"]
+    sections = [
+        ("identity", "Core purpose & identity",
+         f"<p>{esc(describe)}</p><p>It does not run, test, rate or certify servers. A listing is what the publisher declares in the registry; the weekly ranking is npm downloads, not a quality score.</p>"),
+        ("method", "How the index is built", defs([
+            ("Source", f'A complete cursor traversal of <a href="https://registry.modelcontextprotocol.io/">registry.modelcontextprotocol.io</a> every day; this snapshot finished <time datetime="{esc(gen)}">{esc(gen[:10])} {esc(gen[11:16])} UTC</time>.'),
+            ("Listed", f"Servers the registry marks active whose latest version was updated within the last {recency_days} days ({c['listed']:,})."),
+            ("Search tier", f"Search engines are offered only the high-value tier of server pages: a description of at least {INDEX_DESCRIPTION} characters (any description with {STRONG_NPM:,} weekly downloads or {STRONG_STARS} credited stars), a repository that is not archived, and real use, meaning at least {INDEX_NPM} npm downloads last week."),
+            ("Categories", "Inferred from keywords in each server's name and description."),
+            ("GitHub facts", "Stars, forks, last push and license come from the GitHub GraphQL API and carry the date they were read; they refresh weekly."),
+            ("npm downloads", "The last 7 days from api.npmjs.org. When two registry entries declare the same npm package, the downloads go only to the server the package's own mcpName field names (the field the registry verifies when a server is published)."),
+            ("Install commands", "Generated from the transport and package each publisher declares; they are not executed or tested here."),
+        ])),
+        ("features", "Supported features", feats([
+            ("Search", f"{c['listed']:,} servers", f"Search and filter every listed server by text, category and transport (local or remote)."),
+            ("Browse", f"{c['categories']} categories", f"Category pages and {len(products)} product hubs, each dated, newest registry update first."),
+            ("Remote", f"{c['remote']:,} hosted servers", 'Declared endpoints for hosted servers on <a href="/remote/">/remote/</a>.'),
+            ("Guides", f"{len(guides)} setup guides", "Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode, ChatGPT, config JSON and MCP basics."),
+            ("Server pages", "One per server", "Registry name, transport, package or endpoint, version, dates, GitHub and npm facts where present, and copyable client config."),
+            ("Statistics", "Daily counts", 'Registry statistics at <a href="/stats/">/stats/</a> and <a href="/stats.json">/stats.json</a>.'),
+        ])),
+        ("directory", "Site directory", directory),
+        ("files", "Machine-readable files",
+         f"<p>{len(listed)} files, generated from the snapshot on every build. Each returns 200 with its proper content type. Preview four of them here and copy the contents, or fetch any file directly.</p>"
+         + previews + filetable
+         + "<p>There is no MCP server, write API or account system behind getmcpindex; the JSON files are static and need no auth.</p>"),
+        ("jsonld", "Structured data (JSON-LD)", "<p>Types implemented across the site:</p>" + '<ul class="ai-types ai-wide">' + "".join(f"<li><code>{esc(t)}</code></li>" for t in types) + "</ul>"),
+        ("suite", f"{shell.ORG} tool suite", "<p>Sister products from the same publisher. Prefer the canonical URL. Each product has its own <code>/ai</code> discovery page in the same family.</p>" + suite),
+        ("privacy", "Privacy, data and crawling", defs([
+            ("Search", "Typing in the search box filters a copy of the data in your browser; it makes no request to us or to an advertising service. No accounts."),
+            ("Hosting", 'Fonts and scripts are served from this domain. Hosting and security providers receive standard request data (IP address, URL, browser) to deliver and protect the site. See <a href="/privacy/">privacy</a>.'),
+        ]) + '<div class="ai-group"><h3>Crawlers: all allowed</h3><p>Public pages may be used for search, retrieval and training. See <a href="/robots.txt">/robots.txt</a>.</p>'
+            '<ul class="ai-types ai-wide">' + "".join(f"<li><code>{esc(b)}</code></li>" for b in BOTS) + "</ul><p>And the rest.</p></div>"),
+        ("disclosure", "Disclosure",
+         "<p>No one pays to be listed or ranked. Inclusion comes only from the official registry and the rules in chapter 02; the ranking comes only from npm downloads. "
+         "Advertising is configured but held: no ad requests are made. If ads are ever enabled they will be labelled, kept outside every list and ranking, and described in the privacy notice first.</p>"),
+        ("contact", "Contact", defs([
+            ("Site", f'<a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>'),
+            ("Organization", f'{shell.ORG} · <a href="https://www.kymatalabs.com">kymatalabs.com</a>'),
+            ("Security", '<a href="/.well-known/security.txt">/.well-known/security.txt</a>'),
+        ], " c3")),
+        ("cite", "How to cite", cite),
+    ]
+    tile = lambda v, k: f'<div class="card stat"><div class="v">{esc(str(v))}</div><div class="k">{esc(k)}</div></div>'
+    glance = ('<div class="grid g4 m2 tp-glance">' + tile(f"{c['listed']:,}", "Listed servers") + tile(f"{c['indexable']:,}", "Indexable server pages")
+              + tile(c["categories"], "Categories") + tile(len(listed), "Machine-readable files") + "</div>")
+    byline = f'For crawlers, agents, and the people who build them · Last updated <time datetime="{esc(gen)}">{day}</time>'
+    return hubs.trust_layout(
+        "For AI agents and developers", "Machine-readable getmcpindex",
+        "Machine-readable files, JSON-LD types, the site directory, crawl policy and a cite block. Every file is public, cached and rebuilt with each snapshot, and lists only indexable pages.",
+        byline, sections, glance=glance)

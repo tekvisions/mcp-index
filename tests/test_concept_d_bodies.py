@@ -147,7 +147,7 @@ class UnportedBodies(unittest.TestCase):
         self.assertIn("<h1>Machine-readable getmcpindex</h1>", ai)
         self.assertIn("/llms.txt", ai)
         self.assertIn(">Copy</", ai)
-        self.assertRegex(ai, r"<span>01</span> Identity")
+        self.assertRegex(ai, r'<span class="tp-n">01</span><h2 class="d-h">Core purpose &amp; identity')
         self.assertIn('class="ai-table-wrap"', ai)
         self.assertIn("<em>2 alive</em>", stats)
         self.assertIn("Dec 4 at 3:00 UTC", stats)

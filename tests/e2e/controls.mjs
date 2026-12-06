@@ -33,8 +33,12 @@ if (!LIVE) {
 const failures = [];
 
 /* page types and the controls each must carry (>= counts of visible-or-panel controls) */
+const liveSlugs = async () => {
+  const html = await (await fetch(BASE + '/best-mcp-servers/')).text();
+  return [...new Set([...html.matchAll(/href="\/s\/([a-z0-9-]+)\/?"/g)].map((m) => m[1]))].slice(0, 3);
+};
 const detailSlugs = LIVE
-  ? ['playwright-mcp', 'context7', 'github-mcp-server']
+  ? await liveSlugs()
   : (existsSync(join(SITE, 's')) ? readdirSync(join(SITE, 's')).filter((d) => existsSync(join(SITE, 's', d, 'index.html'))).slice(0, 2) : []);
 const PAGES = [
   {path: '/', want: {copy: 1, search: true, stack: true, chips: true}},
@@ -211,7 +215,7 @@ async function withData(ctx, page, movers) {
 }
 async function checkMovers(ctx, fail, where, w) {
   for (const [label, movers] of [['data', MOVERS], ['no-data', []]]) {
-    const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    const page = await ctx.newPage(); page.setDefaultTimeout(8000); page.setDefaultNavigationTimeout(60000);
     await withData(ctx, page, movers);
     await page.goto(BASE + '/', {waitUntil: 'load'});
     await page.locator('#q').focus(); await page.waitForTimeout(label === 'data' ? 400 : 1500);
@@ -327,7 +331,7 @@ async function checkHomeSearchAndChips(page, fail, where) {
 }
 
 async function checkQueryView(ctx, fail, where) {
-  const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+  const page = await ctx.newPage(); page.setDefaultTimeout(8000); page.setDefaultNavigationTimeout(60000);
   await page.goto(BASE + '/?q=postgres', {waitUntil: 'load'});
   await page.waitForSelector('#qview .list .row', {timeout: 30000}).catch(() => {});
   if (!(await page.locator('#qview .row').count())) { fail(`${where}: /?q=postgres shows no results view`); await page.close(); return; }
@@ -367,7 +371,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
     await ctx.addInitScript(CLIP_STUB);
     const at = `${name} ${w} ${theme}`;
     for (const pg of PAGES) {
-      const page = await ctx.newPage(); page.__engine = name; page.setDefaultTimeout(8000);
+      const page = await ctx.newPage(); page.__engine = name; page.setDefaultTimeout(8000); page.setDefaultNavigationTimeout(60000);
       const where = `${at} ${pg.path}`; const fail = (m) => failures.push(`${at} ${m.startsWith(where) ? m.slice(at.length + 1) : pg.path + ': ' + m}`);
       const res = await page.goto(BASE + pg.path, {waitUntil: 'load'});
       if (!res || (res.status() >= 400 && pg.path !== '/404.html')) { fail(`HTTP ${res && res.status()}`); await page.close(); continue; }

@@ -79,6 +79,28 @@ class LayoutRules(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
+    def test_no_wall_of_bullets_in_main(self):
+        """A bare <ul> of more than six items is a wall of text; long lists become cards, definition rows or chips."""
+        bad = []
+        for rel, html in self.pages.items():
+            main = re.search(r"<main.*?</main>", html, flags=re.S)
+            if not main:
+                continue
+            for m in re.finditer(r"<ul>(.*?)</ul>", main.group(0), flags=re.S):
+                n = len(re.findall(r"<li[ >]", m.group(1)))
+                if n > 6:
+                    bad.append(f"{rel}: bare <ul> with {n} items")
+        self.assertEqual(bad, [])
+
+    def test_ai_page_uses_the_trust_layout_and_designed_cards(self):
+        html = self.pages["ai/index.html"]
+        for needle in ('class="tp-hero"', 'class="tp-toc"', 'class="ai-feats ai-wide"', 'class="ai-defs ai-wide"', 'class="tp-links ai-wide"', 'class="ai-previews ai-wide"'):
+            self.assertIn(needle, html)
+        self.assertGreaterEqual(html.count('class="d-card tp-sec"'), 11)
+        for gone in ('class="ai-sec"', 'class="ai-toc"', 'class="fold"'):
+            self.assertNotIn(gone, html)
+        self.assertEqual(html.count('class="lede"'), 1, "the page states its lede once")
+
     def test_every_class_in_markup_has_a_css_rule(self):
         defined = _defined_classes(self.css)
         missing = {}
