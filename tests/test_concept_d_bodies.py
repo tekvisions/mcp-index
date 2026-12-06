@@ -147,7 +147,7 @@ class UnportedBodies(unittest.TestCase):
         self.assertIn("<h1>Machine-readable getmcpindex</h1>", ai)
         self.assertIn("/llms.txt", ai)
         self.assertIn(">Copy</", ai)
-        self.assertRegex(ai, r"<span>01</span> Identity")
+        self.assertRegex(ai, r'<span class="tp-n">01</span><h2 class="d-h">Core purpose &amp; identity')
         self.assertIn('class="ai-table-wrap"', ai)
         self.assertIn("<em>2 alive</em>", stats)
         self.assertIn("Dec 4 at 3:00 UTC", stats)
@@ -181,7 +181,7 @@ class UnportedBodies(unittest.TestCase):
         self.assertIn("Claude Desktop", page)
         self.assertIn("Dec 1, 2026", page)
         self.assertIn("GitHub read Dec 2 · npm 7 days to Dec 2 · registry updated Nov 18.", page)
-        self.assertIn("GitHub data fetched 2026-12-02", page)
+        self.assertIn("GitHub data fetched Dec 2, 2026", page)
         self.assertNotIn(">copy</button>", page)
 
 

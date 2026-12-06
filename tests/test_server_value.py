@@ -39,7 +39,7 @@ class Alternatives(unittest.TestCase):
         other = row("io.github.q/sql", npm_weekly=900, npm_fetched="2026-12-01", transport="Remote")
         alts = sv.alternatives(me, [me, same_repo, same_pkg, other])
         self.assertEqual([x["name"] for x in alts], ["io.github.q/sql"])
-        self.assertIn("Also in Databases; 900 npm downloads in the week to 2026-12-01; remote instead of local", sv._reason(me, other))
+        self.assertIn("Also in Databases; 900 npm downloads in the week to Dec 1, 2026; remote instead of local", sv._reason(me, other))
 
 
 class Maintenance(unittest.TestCase):

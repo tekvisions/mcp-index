@@ -79,7 +79,7 @@ def _stack(rows):
     if not cards:
         cards.append("<p>No weekly install counts in this snapshot yet. Search the registry instead of guessing a stack.</p>")
     return ('<section class="aimod" id="stack"><h2 class="d-h">Build my MCP stack</h2>'
-            '<p class="run-note">Describe what you are building. With <code>FIREWORKS_API_KEY</code> set, Fireworks may reorder these picks. Without it, the three servers below are the weekly npm leaders. Nothing is invented.</p>'
+            '<p class="run-note">Describe what you are building to get suggestions. Until then, these are the three servers with the most weekly npm installs. Every pick comes from this snapshot. Nothing is invented.</p>'
             '<form class="stack-form"><label for="stack-q">What are you building?</label>'
             '<input id="stack-q" name="prompt" maxlength="500" autocomplete="off" placeholder="Next.js app with Postgres">'
             '<button class="btn-line" type="submit">Build stack</button></form>'

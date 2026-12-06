@@ -69,12 +69,13 @@
     if(!movers||!movers.length){ el.hidden=true; return; }
     var chips=movers.map(function(m,i){
       var d=m.rank_delta;
-      var climbed=(typeof d==="number" && d>0);
-      // only a genuinely untracked item (null/undefined rank_delta) is NEW; a numeric 0
-      // means it HELD position (→), never NEW.
+      // a server with no prior position (new to the index, or untracked) is NEW, never a
+      // 35,000-place "climb"; a numeric 0 HELD position; only a tracked climb shows ▲N.
+      var isNew=!!m.is_new||d==null;
+      var climbed=!isNew&&typeof d==="number"&&d>0;
       var tag=climbed?'<span class="mv up">▲'+d+'</span>'
-        :(d==null?'<span class="mv new">NEW</span>':'<span class="mv flat" title="Held position">→</span>');
-      var sub=climbed?("now #"+m.rank):(d==null?esc(m.category||"new"):("now #"+m.rank));
+        :(isNew?'<span class="mv new">NEW</span>':'<span class="mv flat" title="Held position">→</span>');
+      var sub=isNew?esc(m.category||"new"):("now #"+m.rank);
       return '<a class="mover" href="/s/'+esc(m.slug||slugify(m.name))+'" style="--d:'+(i*50)+'ms">'
         +tag+'<span class="mvn">'+esc(m.title||m.name)+'</span><span class="mvs">'+sub+'</span></a>';
     }).join("");
@@ -249,7 +250,7 @@
     // deep-link: ?q= from the advertised SearchAction
     try{ var pq=new URL(location.href).searchParams.get("q"); if(pq){ q.value=pq; state.q=pq.trim(); clear.style.display=state.q?"":"none"; } }catch(e){}
     state.q=q.value.trim();
-    function onQ(){ state.q=q.value.trim(); clear.style.display=state.q?"":"none"; limit=PAGE;
+    function onQ(){ if(D.activeElement&&D.activeElement.id==="hq") handoff=true; state.q=q.value.trim(); clear.style.display=state.q?"":"none"; limit=PAGE;
       clearTimeout(tmr); tmr=setTimeout(function(){ render(); syncURL(); }, 90); }
     q.addEventListener("input",onQ);
     clear.addEventListener("click",function(){q.value="";state.q="";clear.style.display="none";limit=PAGE;render();syncURL();q.focus();});
@@ -284,45 +285,103 @@
     paintQuery(data);
   }
 
+  var qf={run:"Any",noauth:false,age:0,all:false,filters:false,q:""}, handoff=false;
+  var APPS=[["Claude Code","/claude-code/"],["Cursor","/cursor/"],["Codex","/codex/"],["ChatGPT","/chatgpt/"],["Gemini","/gemini/"]];
+  var ICON_FIND='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  var ICON_SLIDERS='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>';
+  var ICON_SHIELD='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
+  var ICON_LOCK='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+  function setSearch(v){
+    // one source of truth: the hero box when there is one (it also drives the ranking rows
+    // and the summits), else the catalog box
+    var src=D.getElementById("hq")||D.getElementById("q");
+    src.value=v; src.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  function qrow(s){
+    var official=s.official?'<span class="badge b-ok" style="margin-left:8px;vertical-align:2px">'+ICON_SHIELD+'Official</span>':"";
+    var run=s.transport==="Remote"?'<span class="badge b-ok">Remote · HTTP</span>':'<span class="badge">Local · stdio</span>';
+    var auth=s.auth==="none"?'<span class="badge b-ok">'+ICON_LOCK+'No auth</span>':"";
+    var when=(s.updated_at||s.updated||"").slice(0,10);
+    return '<a class="row" href="/s/'+esc(s.slug||slugify(s.name))+'"><div class="nm"><b>'+esc(s.title||s.name)+official+'</b><span class="id">'+esc(s.name)+'</span><p>'+esc(s.description||"")+'</p></div>'
+      +'<div class="meta hide-m">'+esc(s.category||"")+'</div><div class="meta chips">'+run+auth+'</div>'
+      +'<div class="meta r n dim" style="font-size:13px">'+esc(when)+'</div></a>';
+  }
+  function pill(group,val,label,on,count){
+    return '<button type="button" class="pill'+(on?' on':'')+'" data-qf="'+group+'" data-v="'+val+'" aria-pressed="'+(on?'true':'false')+'">'+label+(count!=null?' <span class="c">'+count+'</span>':'')+'</button>';
+  }
   function paintQuery(data){
-    var box = D.getElementById("qview");
-    if (!box) return;
-    var q = (state.q || "").trim();
-    D.documentElement.classList.toggle("is-query", !!q);
-    if (!q) { box.innerHTML = ""; return; }
-    var layout = (data.query_layout || {})[q.toLowerCase()];
-    var hits = layout ? layout.hits : (data.servers || []).filter(function(s){
-      return [s.name, s.title, s.description, s.category].join(" ").toLowerCase().indexOf(q.toLowerCase()) >= 0;
-    });
-    var total = layout ? layout.total : hits.length;
-    var remoteN = layout ? layout.remote : hits.filter(function(s){ return s.transport === "Remote"; }).length;
-    var localN = layout ? layout.local : hits.filter(function(s){ return s.transport === "Local"; }).length;
-    var recent = layout ? layout.recent : hits.length;
-    var find = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
-    var shield = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
-    var lock = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
-    var sliders = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>';
-    function row(s){
-      var official = s.official ? '<span class="badge b-ok" style="margin-left:8px;vertical-align:2px">'+shield+'Official</span>' : "";
-      var run = s.transport === "Remote" ? '<span class="badge b-ok">Remote · HTTP</span>' : '<span class="badge">Local · stdio</span>';
-      var auth = s.auth === "none" ? '<span class="badge b-ok">'+lock+'No auth</span>' : "";
-      var when = (s.updated_at || s.updated || "").slice(0, 10);
-      return '<a class="row" href="/s/'+esc(s.slug)+'"><div class="nm"><b>'+esc(s.title || s.name)+official+'</b><span class="id">'+esc(s.name)+'</span><p>'+esc(s.description || "")+'</p></div>'
-        + '<div class="meta hide-m">'+esc(s.category || "")+'</div><div class="meta chips">'+run+auth+'</div>'
-        + '<div class="meta r n dim" style="font-size:13px">'+esc(when)+'</div></a>';
+    var box=D.getElementById("qview");
+    if(!box) return;
+    var q=(state.q||"").trim();
+    var wasQv=D.activeElement&&D.activeElement.id==="qv-q";
+    if(D.activeElement&&(D.activeElement.id==="hq"||D.activeElement.id==="q")&&q) handoff=true; /* the hero is about to hide: keep the caret */
+    D.documentElement.classList.toggle("is-query",!!q);
+    if(!q){
+      box.innerHTML=""; qf={run:"Any",noauth:false,age:0,all:false,filters:false,q:""};
+      if(wasQv){ var hq0=D.getElementById("hq"); if(hq0) hq0.focus(); }
+      return;
     }
-    var filters = '<aside class="hide-m"><div class="card" style="padding:20px"><div class="kicker" style="color:var(--ink3)">AI app</div><div class="chips" style="margin-top:10px">'
-      + ["Claude Code","Cursor","Codex","ChatGPT","Gemini","Windsurf"].map(function(c){ return '<span class="pill ai">'+c+'</span>'; }).join("")
-      + '</div><div class="hr"></div><div class="kicker" style="color:var(--ink3)">Runs</div><div class="chips" style="margin-top:10px"><span class="pill on">Any</span><span class="pill">Remote <span class="c">'+remoteN+'</span></span><span class="pill">Local <span class="c">'+localN+'</span></span></div>'
-      + '<div class="hr"></div><div class="kicker" style="color:var(--ink3)">Auth</div><div class="chips" style="margin-top:10px"><span class="pill">No auth</span><span class="pill">OAuth</span><span class="pill">API key</span></div>'
-      + '<div class="hr"></div><div class="kicker" style="color:var(--ink3)">Updated</div><div class="chips" style="margin-top:10px"><span class="pill on">30 days <span class="c">'+recent+'</span></span><span class="pill">120 days <span class="c">'+total+'</span></span></div></div>'
-      + '<div class="card" style="margin-top:16px;border-color:var(--accline)"><span class="kicker">Product hub</span><h2 class="sr">Product hub</h2><h3 style="margin-top:6px">'+(q.toLowerCase()==='playwright'?'Playwright MCP servers':esc(q)+' MCP servers')+'</h3><p class="muted" style="font-size:14px;margin-top:6px">'+total+' servers, most-used first, with FAQ.</p><a class="link" href="/servers/'+esc(q.toLowerCase())+'/">Open hub →</a></div></aside>';
-    box.innerHTML = '<h1 class="sr">Search results for '+esc(q)+'</h1><div class="search focus" role="search" aria-label="Search results">'+find+'<span class="q">'+esc(q)+'</span><span class="kbd hide-m">esc</span><span class="go">'+find+'<span>Search</span></span></div>'
-      + '<div style="display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap"><b class="n">'+total+' servers</b><span class="dim" style="font-size:14.5px">match “'+esc(q)+'” · best match first</span><span class="pill show-m" style="margin-left:auto">'+sliders+'Filters</span></div>'
-      + '<div class="side3" style="margin-top:16px">'+filters+'<div style="min-width:0"><div class="list"><div class="thead"><span>Server</span><span>Category</span><span>Runs · auth</span><span style="text-align:right">Updated</span></div>'
-      + hits.map(row).join("") + '</div>'
-      + (hits.length < total ? '<div style="display:flex;justify-content:center;margin-top:20px"><span class="btn">Show '+(total-hits.length)+' more</span></div>' : '')
-      + '</div></div>';
+    if(qf.q!==q){ qf.all=false; qf.q=q; }
+    var layout=(data.query_layout||{})[q.toLowerCase()];
+    var needle=q.toLowerCase();
+    var scan=function(){ return (data.servers||[]).filter(function(s){
+      return [s.name,s.title,s.description,s.category].join(" ").toLowerCase().indexOf(needle)>=0; }); };
+    var pool=(layout&&!qf.all)?layout.hits:scan();
+    var total=layout?layout.total:pool.length;
+    var all=qf.all||!layout?pool:null;
+    var remoteN=layout?layout.remote:pool.filter(function(s){return s.transport==="Remote";}).length;
+    var localN=layout?layout.local:pool.filter(function(s){return s.transport==="Local";}).length;
+    var hits=pool.filter(function(s){
+      if(qf.run!=="Any"&&s.transport!==qf.run) return false;
+      if(qf.noauth&&s.auth!=="none") return false;
+      if(qf.age&&typeof s.updated_days==="number"&&s.updated_days>qf.age) return false;
+      return true;
+    });
+    var shown=hits.slice(0,qf.all?200:hits.length);
+    var more=(!qf.all&&layout&&layout.hits.length<total)?total-layout.hits.length:0;
+    var filtering=qf.run!=="Any"||qf.noauth||qf.age;
+    // the search box is created once so typing never loses focus
+    if(!box.querySelector(".qv-head")){
+      box.innerHTML='<h1 class="sr" id="qv-h"></h1><form class="search focus qv-head" role="search" aria-label="Search results">'+ICON_FIND
+        +'<input class="q" id="qv-q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search servers" spellcheck="false"><span class="kbd hide-m">esc</span>'
+        +'<button class="go" type="submit" aria-label="Search">'+ICON_FIND+'<span>Search</span></button></form><div class="qv-body"></div>';
+      var qi=box.querySelector("#qv-q");
+      qi.addEventListener("input",function(){ setSearch(qi.value); });
+      qi.addEventListener("keydown",function(ev){ if(ev.key==="Escape"){ ev.preventDefault(); qi.value=""; setSearch(""); } });
+      box.querySelector(".qv-head").addEventListener("submit",function(ev){ ev.preventDefault(); qi.blur(); });
+      box.addEventListener("click",function(ev){
+        var b=ev.target.closest&&ev.target.closest("[data-qf],[data-qmore],[data-qfilters]"); if(!b||!box.contains(b)) return;
+        if(b.hasAttribute("data-qmore")){ qf.all=true; }
+        else if(b.hasAttribute("data-qfilters")){ qf.filters=!qf.filters; }
+        else{
+          var g=b.getAttribute("data-qf"), v=b.getAttribute("data-v");
+          if(g==="run") qf.run=v; else if(g==="noauth") qf.noauth=!qf.noauth; else if(g==="age") qf.age=+v;
+        }
+        if(lastData) paintQuery(lastData);
+      });
+    }
+    var qin=box.querySelector("#qv-q");
+    if(qin.value!==q&&D.activeElement!==qin) qin.value=q;
+    box.querySelector("#qv-h").textContent="Search results for "+q;
+    box.classList.toggle("filters-open",!!qf.filters);
+    var apps=APPS.map(function(a){ return '<a class="pill ai" href="'+a[1]+'">'+a[0]+'</a>'; }).join("");
+    var aside='<aside class="qv-filters" id="qv-filters"><div class="card" style="padding:20px"><div class="kicker" style="color:var(--ink3)">AI app guides</div><div class="chips" style="margin-top:10px">'+apps
+      +'</div><div class="hr"></div><div class="kicker" style="color:var(--ink3)">Runs</div><div class="chips" style="margin-top:10px">'
+      +pill("run","Any","Any",qf.run==="Any")+pill("run","Remote","Remote",qf.run==="Remote",remoteN)+pill("run","Local","Local",qf.run==="Local",localN)
+      +'</div><div class="hr"></div><div class="kicker" style="color:var(--ink3)">Auth</div><div class="chips" style="margin-top:10px">'+pill("noauth","1","No auth",qf.noauth)
+      +'</div><div class="hr"></div><div class="kicker" style="color:var(--ink3)">Updated</div><div class="chips" style="margin-top:10px">'
+      +pill("age","0","Any time",!qf.age)+pill("age","30","30 days",qf.age===30)+pill("age","120","120 days",qf.age===120)+'</div></div>'
+      +'<div class="card" id="qv-hub" style="margin-top:16px;border-color:var(--accline)" hidden><span class="kicker">Product hub</span><h2 class="sr">Product hub</h2><h3 style="margin-top:6px">'+esc(q)+' MCP servers</h3><p class="muted" style="font-size:14px;margin-top:6px">'+total.toLocaleString()+' servers, most-used first, with FAQ.</p><a class="link" href="/servers/'+encodeURIComponent(needle)+'/">Open hub →</a></div></aside>';
+    var list=shown.length?'<div class="list"><div class="thead"><span>Server</span><span>Category</span><span>Runs · auth</span><span style="text-align:right">Updated</span></div>'+shown.map(qrow).join("")+'</div>'
+      :'<div class="empty"><div class="empty-mark">∅</div><b>No servers match.</b><span>'+(filtering?'Try removing a filter.':'Try a broader term or another spelling.')+'</span></div>';
+    box.querySelector(".qv-body").innerHTML='<div class="qv-bar"><b class="n">'+(filtering?hits.length.toLocaleString()+' of ':'')+total.toLocaleString()+' servers</b><span class="dim" style="font-size:14.5px">match “'+esc(q)+'” · best match first</span>'
+      +'<button type="button" class="pill show-m" data-qfilters aria-expanded="'+(qf.filters?'true':'false')+'" aria-controls="qv-filters" style="margin-left:auto">'+ICON_SLIDERS+'Filters</button></div>'
+      +'<div class="side3" style="margin-top:16px">'+aside+'<div style="min-width:0">'+list
+      +(more?'<div class="qv-more"><button type="button" class="btn" data-qmore>Show '+more.toLocaleString()+' more</button></div>':'')+'</div></div>';
+    // the product hub link only appears when that hub page exists
+    var hub=box.querySelector("#qv-hub");
+    if(hub&&/^[a-z0-9-]+$/.test(needle)) fetch("/servers/"+needle+"/",{method:"HEAD"}).then(function(r){ if(r.ok&&qf.q===q) hub.hidden=false; }).catch(function(){});
+    if(handoff){ handoff=false; qin.focus(); try{ qin.setSelectionRange(qin.value.length,qin.value.length); }catch(e){} }
   }
 
   /* The first catalog page, stats and filter chips are server-rendered. The full

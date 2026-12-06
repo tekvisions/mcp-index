@@ -7,6 +7,12 @@ on /editorial-policy/#signals.
 """
 import datetime, html
 
+
+def _d(iso):
+    """A date for people: Dec 2, 2026. Falls back to the text it was given."""
+    import shell
+    return shell.human_day(iso) if iso else ""
+
 e = html.escape
 TREND_PCT = 20  # change in mean weekly downloads (last 4 weeks vs first 4) that counts as rising/falling
 
@@ -77,7 +83,7 @@ def maintenance(s, day):
     upd, days = (s.get("updated_at") or "")[:10], s.get("updated_days")
     if upd:
         age = f" ({int(days)} days before the {day} snapshot)" if isinstance(days, (int, float)) else ""
-        out.append(("Registry entry updated", upd + age, "ok" if isinstance(days, (int, float)) and days <= 120 else "warn"))
+        out.append(("Registry entry updated", _d(upd) + age, "ok" if isinstance(days, (int, float)) and days <= 120 else "warn"))
     gh = s.get("github") if isinstance(s.get("github"), dict) else None
     if gh:
         if gh.get("archived"):
@@ -88,7 +94,7 @@ def maintenance(s, day):
                 stale = (datetime.date.fromisoformat(day) - datetime.date.fromisoformat(pushed)).days > 180
             except ValueError:
                 stale = False
-            out.append(("Last commit pushed", f"{pushed} (GitHub, read {gh.get('fetched') or day})", "warn" if stale else "ok"))
+            out.append(("Last commit pushed", f"{_d(pushed)} (GitHub, read {_d(gh.get('fetched') or day)})", "warn" if stale else "ok"))
         if "license" in gh:  # absent means never fetched; None means GitHub found no license
             out.append(("License", gh.get("license") or "None detected by GitHub", "ok" if gh.get("license") else "warn"))
     elif s.get("repository"):
@@ -132,7 +138,7 @@ def alternatives(s, pool, n=5):
 def _reason(s, x):
     bits = []
     if isinstance(x.get("npm_weekly"), int):
-        bits.append(f'{x["npm_weekly"]:,} npm downloads in the week to {x.get("npm_fetched") or "the snapshot"}')
+        bits.append(f'{x["npm_weekly"]:,} npm downloads in the week to {_d(x.get("npm_fetched")) or "the snapshot"}')
     st = (x.get("github") or {}).get("stars")
     if isinstance(st, int):
         bits.append(f"{st:,} GitHub star{'s' if st != 1 else ''}")

@@ -8,6 +8,7 @@
  * wraps inside a --flag, and listed server rows with no link to the server.
  *
  * Usage: node tests/e2e/layout-rules.mjs <built-site-dir>
+ *        LIVE_BASE=https://getmcpindex.com node tests/e2e/layout-rules.mjs   (production, pages sampled from its sitemap)
  */
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, statSync, readdirSync} from 'node:fs';
@@ -251,8 +252,24 @@ const CHECK = () => {
 };
 
 
-const server = await serve(SITE);
-const base = `http://127.0.0.1:${server.address().port}`;
+const LIVE = (process.env.LIVE_BASE || '').replace(/\/$/, '');
+async function livePages() {
+  const get = async (u) => (await fetch(u)).text();
+  let xml = await get(LIVE + '/sitemap.xml'); const locs = (x) => [...x.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  let urls = locs(xml);
+  if (/<sitemapindex/.test(xml)) { urls = []; for (const s of locs(xml)) urls.push(...locs(await get(s))); }
+  const per = {}, out = ['/', '/best-mcp-servers/', '/contact/', '/about/', '/ai/', '/stats/', '/categories/'];
+  for (const u of urls) {
+    const path = new URL(u).pathname; const parts = path.split('/'); const sec = parts[1] && parts.length > 2 ? parts[1] : '';
+    per[sec] = (per[sec] || 0) + 1;
+    if (sec && per[sec] > (Number(process.env.LAYOUT_PER_SECTION) || 3)) continue;
+    if (!out.includes(path)) out.push(path);
+  }
+  return out;
+}
+const server = LIVE ? null : await serve(SITE);
+const base = LIVE || `http://127.0.0.1:${server.address().port}`;
+const PAGE_LIST = LIVE ? await livePages() : pages(SITE);
 const failures = [];
 for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
   const browser = await launcher.launch();
@@ -260,7 +277,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
     const ctx = await browser.newContext({viewport: {width: vp.w, height: vp.h}, deviceScaleFactor: vp.dsf, colorScheme: theme});
     await ctx.addInitScript((t) => { try { localStorage.setItem('theme', t); } catch (e) {} }, theme);
     const page = await ctx.newPage();
-    for (const path of pages(SITE)) {
+    for (const path of PAGE_LIST) {
       await page.goto(base + path, {waitUntil: 'load'});
       await page.evaluate(() => document.fonts.ready);
       const r = await page.evaluate(CHECK);
@@ -311,8 +328,8 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
   }
   await browser.close();
 }
-server.close();
+if (server) server.close();
 const uniq = [...new Set(failures)];
 for (const f of uniq.slice(0, 400)) console.log('FAIL', f);
-console.log(`${uniq.length} layout rule failures`);
+console.log(`${uniq.length} layout rule failures over ${PAGE_LIST.length} pages × 2 browsers × 2 viewports × 2 themes`);
 process.exit(uniq.length ? 1 : 0);

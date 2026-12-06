@@ -22,6 +22,15 @@ ICON_SHIELD = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stro
 ICON_LOCK = ('<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
              'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/>'
              '<path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>')
+def code_words(code):
+    """Escaped command text. A one-line shell command gets one nowrap span per word so a phone wraps between words,
+    never inside a flag (browsers may break after the hyphens of --transport); configs and UI paths stay as written."""
+    code = str(code)
+    if "\n" in code or code[:1] in "{[" or "\u2192" in code:
+        return html.escape(code)
+    return " ".join(f'<span class="w">{html.escape(part)}</span>' for part in code.split(" "))
+
+
 ICON_COPY = ('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
              'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/>'
              '<path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>')

@@ -1119,13 +1119,13 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             elif verb == "remote":
                 install_inner = (
                     f'<div class="run-head"><span class="run-label">Connect · {e(reg_label)}</span>{verb_badge}</div>'
-                    f'<pre class="code" data-copy="{attr(snippet)}"><code tabindex="0">{e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                    f'<pre class="code" data-copy="{attr(snippet)}"><code tabindex="0">{shell.code_words(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                     + note
                 )
             else:
                 install_inner = (
                     f'<div class="run-head"><span class="run-label">Install · {e(reg_label)}</span>{verb_badge}</div>'
-                    f'<pre class="code" data-copy="{attr(snippet)}"><code tabindex="0"><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                    f'<pre class="code" data-copy="{attr(snippet)}"><code tabindex="0"><span class="prompt">$</span> {shell.code_words(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                     + note
                 )
             install_block = f'<section class="card install-line" id="install"><div class="sec-h" style="margin-bottom:12px"><h2>Install in one line</h2><span class="dim">Pick your AI app</span></div>{install_inner}</section>'
@@ -1174,7 +1174,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             panels = "".join(
                 f'<div class="tabpanel{" on" if i == 0 else ""}" role="tabpanel" id="panel-{i}" aria-labelledby="tab-{i}">'
                 + "".join(f'<div class="run-head"><span class="run-label">{e(label)}</span></div>'
-                          f'<pre class="code" data-copy="{attr(code)}"><code tabindex="0">{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                          f'<pre class="code" data-copy="{attr(code)}"><code tabindex="0">{shell.code_words(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                           for label, code in items) + '</div>'
                 for i, (_, items) in enumerate(groups))
             blocks = f'<div class="tabs" role="tablist" aria-label="MCP client">{tabs_html}</div>{panels}'
@@ -1203,7 +1203,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             place = npm_rank.get(name)
             rank_txt = f' · #{place} of {len(npm_order)} with a weekly npm count' if place else ""
             chips.append(f'<span class="stat"><b>{s["npm_weekly"]:,}</b> npm downloads / week{rank_txt}</span>')
-        notes = ([f'GitHub data fetched {e(gh.get("fetched") or "")}'] if gh else []) + ([f'npm: 7 days to {e(s.get("npm_fetched") or "")}'] if isinstance(s.get("npm_weekly"), int) else [])
+        notes = ([f'GitHub data fetched {e(shell.human_day(gh.get("fetched") or ""))}'] if gh else []) + ([f'npm: 7 days to {e(shell.human_day(s.get("npm_fetched") or ""))}'] if isinstance(s.get("npm_weekly"), int) else [])
         signals_html = (f'<div class="d-stats" id="popularity">{"".join(chips)}</div><p class="run-note">{" · ".join(notes)}.</p>') if chips else ""
 
         # ── facts grid (exactly 6 cells → clean 3×2; "Last updated" lives in the
@@ -1376,7 +1376,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'{about_block}'
             f'{_inspector(s, e)}'
             f'<section class="aimod" id="ai-config"><h2 class="d-h">AI config and compatibility</h2>'
-            f'<p class="run-note">Ask for a setup note. Fireworks answers only when FIREWORKS_API_KEY is set; otherwise this uses the registry entry below and does not invent a package.</p>'
+            f'<p class="run-note">Describe your setup to get a note. It is built from the registry entry below and never invents a package.</p>'
             f'<form class="ai-config" data-slug="{attr(slug)}"><label for="ai-note-{attr(slug)}">Your setup</label>'
             f'<input id="ai-note-{attr(slug)}" name="note" maxlength="300" autocomplete="off" placeholder="Cursor on Windows, no API keys">'
             f'<button class="btn-line" type="submit">Generate</button></form><div class="ai-out" hidden></div></section>'

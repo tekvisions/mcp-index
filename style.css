@@ -551,3 +551,61 @@ pre.code>.copy{position:static;flex:none}
 @media(max-width:640px){.rank .cbtn-slot{display:none}}
 .d-card .rows .row,.d-card #rows .row{padding-inline:0}
 .tp-prose:has(table),.tp-prose:has(.tbl-wrap){max-width:none}.tp-prose table{width:100%}
+/* movers strip: a labelled row of linked chips; absent entirely when there are none */
+.movers{display:flex;align-items:center;gap:12px;margin-top:12px;min-width:0}
+.movers[hidden]{display:none}
+.movers-l{flex:none;font:600 11.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.movers-track{display:flex;gap:8px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px}
+.movers-track::-webkit-scrollbar{display:none}
+.mover{flex:none;display:flex;align-items:center;gap:8px;max-width:300px;min-height:44px;padding:0 16px 0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--card);color:var(--ink)}
+.mover:hover{border-color:var(--accline);background:var(--elev)}
+.mover .mvn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
+.mover .mvs{flex:none;font:500 12px var(--mono);color:var(--ink3);white-space:nowrap}
+.mv{flex:none;font:700 11.5px var(--mono);letter-spacing:.03em;padding:3px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--ink2)}
+.mv.up{color:var(--ok);background:var(--okbg);border-color:var(--okline)}
+.mv.new{color:var(--acc);background:var(--accbg);border-color:var(--accline)}
+.mv.dn{color:var(--ink2)}
+/* search results view: real controls, empty state */
+.pill{cursor:pointer;font-family:var(--sans)}
+a.pill{text-decoration:none}
+.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill[aria-pressed=true] .c{color:var(--bg);opacity:.75}
+.qv-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.qv-more{display:flex;justify-content:center;margin-top:20px}
+button.btn{cursor:pointer;font-family:var(--sans)}
+@media(max-width:640px){#qview .qv-filters{display:none}#qview.filters-open .qv-filters{display:block}}
+.empty{display:grid;justify-items:center;gap:8px;padding:48px 24px;text-align:center;border:1px dashed var(--line2);border-radius:var(--r)}
+.empty-mark{font-size:32px;line-height:1;color:var(--ink3)}
+.empty b{color:var(--ink);font-size:17px}.empty span{color:var(--ink2)}
+.empty button{margin-top:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:650 15px var(--sans);cursor:pointer}
+.stack-err{margin-top:12px;padding:12px 14px;border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:8px;background:var(--card);color:var(--ink2);font-size:14px;line-height:1.5}
+/* /ai/: Concept D trust layout; lists become definition cards, feature cards, chips and file previews */
+.tp-prose:has(.ai-wide){max-width:none}.tp-prose:has(.ai-wide)>p{max-width:68ch}
+.ai-defs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 0}
+.ai-def{min-width:0;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.ai-def dt{font:600 12px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--acc)}
+.ai-def dd{margin:8px 0 0;color:var(--ink2);font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.ai-feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.ai-feat{display:flex;flex-direction:column;gap:6px;min-width:0;padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.ai-feat .k{font:600 12px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--acc)}
+.ai-feat b{color:var(--ink);font-size:17px;line-height:1.3}
+.ai-feat p{color:var(--ink2);font-size:14.5px;line-height:1.6;overflow-wrap:anywhere}
+.ai-group{margin-top:16px}.ai-group+.ai-group{margin-top:28px}.ai-group>p{margin-top:0;margin-bottom:10px}.ai-group>p:last-child{margin-top:10px;margin-bottom:0}
+.ai-group h3{font:600 12px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+.ai-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ai-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.ai-prev{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.ai-prev-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ai-prev-h .mono{font-size:14px}
+.ai-prev{display:flex;flex-direction:column}.ai-prev pre.blk{flex:1;margin:0;border:0;border-radius:0;overflow:auto}
+.tp-sec .ai-files{margin-bottom:16px}
+@media(max-width:900px){.ai-feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ai-defs,.ai-feats,.ai-previews,.tp-sec .ai-files{grid-template-columns:minmax(0,1fr)}}
+
+.ai-defs.c3{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:900px){.ai-defs.c3{grid-template-columns:minmax(0,1fr)}}
+.tp-sec .ai-types{gap:8px;margin-top:10px}.tp-sec .ai-types li{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg2)}.tp-sec .ai-types code{font-size:13.5px}
+.chip:hover{border-color:var(--accline);background:var(--elev)}
+
+/* install blocks on a phone: the command wraps instead of hiding behind a sideways scroll */
+@media(max-width:640px){pre.code>code,pre.code code{white-space:pre-wrap;overflow-wrap:break-word;overflow-x:visible}}
+pre.code+.run-head,pre.code+.note+.run-head{margin-top:16px}.run-head+pre.code{margin-top:8px}
