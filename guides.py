@@ -106,7 +106,7 @@ def _blocks(server, labels):
 def _code(label, code):
     import shell
     return (f'<div class="run-head"><span class="run-label">{esc(label)}</span></div>'
-            f'<pre class="code" data-copy="{esc(code)}"><code tabindex="0">{esc(code)}</code><button class="copy" type="button" aria-label="Copy {esc(label)}">{shell.ICON_COPY}<span>Copy</span></button></pre>')
+            f'<pre class="code" data-copy="{esc(code)}"><code tabindex="0">{shell.code_words(code)}</code><button class="copy" type="button" aria-label="Copy {esc(label)}">{shell.ICON_COPY}<span>Copy</span></button></pre>')
 
 
 def _faq(pairs):

@@ -605,3 +605,7 @@ button.btn{cursor:pointer;font-family:var(--sans)}
 .ai-defs.c3{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:900px){.ai-defs.c3{grid-template-columns:minmax(0,1fr)}}
 .tp-sec .ai-types{gap:8px;margin-top:10px}.tp-sec .ai-types li{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg2)}.tp-sec .ai-types code{font-size:13.5px}
 .chip:hover{border-color:var(--accline);background:var(--elev)}
+
+/* install blocks on a phone: the command wraps instead of hiding behind a sideways scroll */
+@media(max-width:640px){pre.code>code,pre.code code{white-space:pre-wrap;overflow-wrap:break-word;overflow-x:visible}}
+pre.code+.run-head,pre.code+.note+.run-head{margin-top:16px}.run-head+pre.code{margin-top:8px}

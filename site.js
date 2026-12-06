@@ -46,10 +46,10 @@
   function typeOut(panel) {
     if (reduce) return;
     var code = panel.querySelector("pre code"); /* never the <pre> itself: rewriting it would delete the Copy button */ if (!code || code.dataset.typing) return;
-    var full = code.textContent, n = 0; code.dataset.typing = "1";
+    var full = code.textContent, html = code.innerHTML, n = 0; code.dataset.typing = "1";
     var timer = setInterval(function () {
       n += 3; code.textContent = full.slice(0, n);
-      if (n >= full.length) { clearInterval(timer); code.textContent = full; delete code.dataset.typing; }
+      if (n >= full.length) { clearInterval(timer); code.innerHTML = html; delete code.dataset.typing; }
     }, 16);
   }
   document.querySelectorAll("[role=tablist]").forEach(function (list) {

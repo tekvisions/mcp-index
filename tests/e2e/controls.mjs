@@ -95,6 +95,8 @@ const CLIP_STUB = () => {
 };
 
 async function checkCopyButtons(page, fail, where) {
+  // the install tabs type their command out; compare only once the text has settled
+  await page.waitForFunction(() => !document.querySelector('[data-typing]'), null, {timeout: 5000}).catch(() => {});
   const hosts = await page.evaluate(() => [...document.querySelectorAll('[data-copy]')].map((h, i) => {
     h.setAttribute('data-ctl', i);
     const btn = h.matches('button,.copy') ? h : h.querySelector('button.copy,button.cbtn,.copy');
@@ -102,7 +104,8 @@ async function checkCopyButtons(page, fail, where) {
     const cs = btn ? getComputedStyle(btn) : {visibility: 'hidden', display: 'none'};
     const vis = !!btn && r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !btn.closest('[hidden]') && !btn.closest('.cbtn-slot');
     const sample = h.matches('button') ? null : h.querySelector('code, .tx') || (h.matches('pre,.code') ? h : null);
-    return {i, vis, tag: h.tagName, label: btn ? btn.getAttribute('aria-label') : null, cmd: h.getAttribute('data-copy'), shown: sample ? sample.textContent : null};
+    const clipped = sample ? Math.max(0, sample.scrollWidth - sample.clientWidth) : 0;
+    return {i, vis, clipped, tag: h.tagName, label: btn ? btn.getAttribute('aria-label') : null, cmd: h.getAttribute('data-copy'), shown: sample ? sample.textContent : null};
   }));
   let n = 0; const pending = [];
   for (const h of hosts) {
@@ -114,6 +117,7 @@ async function checkCopyButtons(page, fail, where) {
     const tag = `${where}: "${h.label || h.cmd.slice(0, 30)}"`;
     // the command itself must be well-formed and equal to what the page shows next to the button
     if (!h.cmd || !h.cmd.trim()) fail(`${tag} copies nothing`);
+    if (h.clipped > 1 && (page.viewportSize() || {}).width <= 640) fail(`${tag}: the command is cut off by ${h.clipped}px on a phone; it must wrap`);
     if (/undefined|\[object|&amp;|&quot;|&lt;|&gt;/.test(h.cmd)) fail(`${tag} copies a broken string: ${h.cmd.slice(0, 60)}`);
     if (h.shown != null && norm(h.shown).replace(/^\$ ?/, '') !== norm(h.cmd)) fail(`${tag} copies "${norm(h.cmd).slice(0, 50)}…" but the page shows "${norm(h.shown).slice(0, 50)}…"`);
     if (/claude mcp add/.test(h.cmd) && !/^claude mcp add --transport (stdio|http|sse) \S+ (-- \S.*|https?:\/\/\S+|URL)$/.test(h.cmd.trim())) fail(`${tag} is not a valid claude mcp add command: ${h.cmd}`);
@@ -168,6 +172,7 @@ async function checkQuickTabs(page, fail, where) {
   for (let b = 0; b < boxes; b++) {
     const box = page.locator('.quick-install').nth(b); const tabs = box.locator('.qtab'); const n = await tabs.count();
     for (let i = 0; i < n; i++) {
+      if (!(await tabs.nth(i).isVisible())) continue; // a tab hidden on purpose at this width (hide-m) is not a control here
       await tabs.nth(i).scrollIntoViewIfNeeded(); await tabs.nth(i).click();
       const st = await box.evaluate((x) => [...x.querySelectorAll('.qtab')].map((t) => { const p = x.querySelector(`.qpanel[data-qpanel="${t.getAttribute('data-qtab')}"]`); return {on: t.classList.contains('on'), shown: !!p && p.getBoundingClientRect().height > 0}; }));
       st.forEach((s, j) => { if ((j === i) !== s.on) fail(`${where}: quick tab ${j + 1} ${s.on ? 'on' : 'off'} after clicking ${i + 1}`); if ((j === i) !== s.shown) fail(`${where}: quick panel ${j + 1} ${s.shown ? 'shown' : 'hidden'} after clicking tab ${i + 1}`); });

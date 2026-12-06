@@ -92,6 +92,16 @@ class LayoutRules(unittest.TestCase):
                     bad.append(f"{rel}: bare <ul> with {n} items")
         self.assertEqual(bad, [])
 
+    def test_no_developer_text_in_visitor_copy(self):
+        """Environment variable names and setup notes are for the people who run the site, never for visitors."""
+        bad = []
+        for rel, html in self.pages.items():
+            text = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", html, flags=re.S)
+            text = re.sub(r"<[^>]+>", " ", text)
+            if re.search(r"[A-Z]{3,}_API_KEY|Set [A-Z_]+ to ", text):
+                bad.append(rel)
+        self.assertEqual(bad, [])
+
     def test_ai_page_uses_the_trust_layout_and_designed_cards(self):
         html = self.pages["ai/index.html"]
         for needle in ('class="tp-hero"', 'class="tp-toc"', 'class="ai-feats ai-wide"', 'class="ai-defs ai-wide"', 'class="tp-links ai-wide"', 'class="ai-previews ai-wide"'):
