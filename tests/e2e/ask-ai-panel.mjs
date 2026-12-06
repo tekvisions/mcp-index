@@ -67,6 +67,7 @@ async function pageChecks(ctx, engine, w, theme, path) {
   if ((await dlg.getAttribute('aria-modal')) !== 'true') fail('panel is not aria-modal');
   if ((await btn.getAttribute('aria-expanded')) !== 'true') fail('entry aria-expanded is not true while open');
   if (!(await page.locator('[data-ask-scrim]').isVisible())) fail('no scrim while open');
+  await page.waitForTimeout(350); // let the slide-in finish before measuring
   const g = await dlg.boundingBox(), vh = page.viewportSize().height;
   if (w >= 700) {
     if (Math.abs(g.x + g.width - w) > 1.5 || g.width > 500 || g.width < 320) fail(`desktop panel should be a right drawer <=500px wide, got x=${Math.round(g.x)} w=${Math.round(g.width)}`);
