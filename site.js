@@ -39,8 +39,13 @@
     if (btn._orig == null) btn._orig = btn.innerHTML;
     if (!btn.classList.contains("ok")) {
       var before = btn.getBoundingClientRect().width;
+      var probe = btn.cloneNode(true);
+      probe.textContent = "Copied";
+      probe.style.cssText = "position:absolute;left:-9999px;visibility:hidden;min-width:0;width:auto;";
+      btn.parentNode.appendChild(probe);
+      btn.style.minWidth = Math.max(before, probe.getBoundingClientRect().width) + "px";
+      probe.remove();
       btn.textContent = "Copied"; btn.classList.add("ok");
-      btn.style.minWidth = Math.max(before, btn.getBoundingClientRect().width) + "px"; /* neither shrink nor grow */
     } else {
       btn.textContent = "Copied";
     }
