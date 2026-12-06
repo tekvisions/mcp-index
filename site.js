@@ -37,8 +37,9 @@
     var t = host.getAttribute("data-copy"), btn = e.target.closest(".copy") || host.querySelector(".copy") || host;
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(function () { legacy(t); }); else legacy(t);
     if (btn._orig == null) btn._orig = btn.innerHTML;
+    if (!btn.classList.contains("ok")) btn.style.minWidth = btn.getBoundingClientRect().width + "px"; /* the label swap must not move the row */
     btn.textContent = "Copied"; btn.classList.add("ok");
-    clearTimeout(btn._t); btn._t = setTimeout(function () { btn.innerHTML = btn._orig; btn.classList.remove("ok"); }, 1600);
+    clearTimeout(btn._t); btn._t = setTimeout(function () { btn.innerHTML = btn._orig; btn.classList.remove("ok"); btn.style.minWidth = ""; }, 1600);
   });
 
   /* tabs: click or arrow keys; the newly shown command types itself out */
@@ -163,6 +164,7 @@
     var body = form.classList.contains("ai-config")
       ? { slug: form.getAttribute("data-slug"), client: "Cursor", note: (form.querySelector("input") || {}).value || "" }
       : { prompt: (form.querySelector("input") || {}).value || "" };
+    var stale = form.parentNode.querySelector(".stack-err"); if (stale) stale.remove();
     var path = form.classList.contains("ai-config") ? "/api/ai/config" : "/api/ai/stack";
     fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
@@ -171,6 +173,11 @@
         else if (out && data.install) out.hidden = false, out.textContent = (data.summary ? data.summary + " " : "") + (data.install.command || data.install.note || "");
         else if (out && data.error) out.hidden = false, out.textContent = data.error;
       })
-      .catch(function () { if (out) { out.hidden = false; } });
+      .catch(function () {
+        if (out) out.hidden = false;
+        var note = form.parentNode.querySelector(".stack-err");
+        if (!note) { note = document.createElement("p"); note.className = "stack-err"; note.setAttribute("role", "status"); form.parentNode.insertBefore(note, out ? out : form.nextSibling); }
+        note.textContent = "Couldn't reach the assistant just now. Check your connection and try again.";
+      });
   });
 })();
