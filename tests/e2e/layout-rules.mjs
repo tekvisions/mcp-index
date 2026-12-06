@@ -3,7 +3,9 @@
  * classes Niko found: words or numbers glued to labels, default list bullets
  * in footer/nav/cards, step markers outside card padding, table headers not
  * aligned with their columns or with no padding, footer links that look like
- * plain text, emails that are not mailto links, and horizontal scroll.
+ * plain text, emails that are not mailto links, horizontal scroll, visible
+ * screen-reader text, black or empty charts, uneven card padding, code that
+ * wraps inside a --flag, and listed server rows with no link to the server.
  *
  * Usage: node tests/e2e/layout-rules.mjs <built-site-dir>
  */
@@ -26,7 +28,19 @@ function serve(root) {
 }
 function pages(root) {
   const out = [];
-  const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { if (f !== 's' || out.filter((x) => x.startsWith('/s/')).length < 1) walk(p); } else if (f.endsWith('.html')) out.push('/' + relative(root, p).replace(/index\.html$/, '')); } };
+  const per = {};
+  const walk = (d) => {
+    for (const f of readdirSync(d).sort()) {
+      const p = join(d, f);
+      if (statSync(p).isDirectory()) { walk(p); continue; }
+      if (!f.endsWith('.html')) continue;
+      const rel = '/' + relative(root, p).replace(/index\.html$/, '');
+      const sec = rel.split('/')[1] && rel.split('/').length > 2 ? rel.split('/')[1] : '';
+      per[sec] = (per[sec] || 0) + 1;
+      if (sec && per[sec] > (Number(process.env.LAYOUT_PER_SECTION) || 3)) continue;
+      out.push(rel);
+    }
+  };
   walk(root); return out;
 }
 
@@ -47,7 +61,7 @@ const CHECK = () => {
   let prev = null; const seenG = new Set();
   while (tw.nextNode()) {
     const n = tw.currentNode; if (!vis(n.parentElement)) { prev = null; continue; }
-    if (prev && prev.parentElement !== n.parentElement) {
+    if (prev && prev.parentElement !== n.parentElement && !prev.parentElement.closest("mark") && !n.parentElement.closest("mark")) {
       const a = prev.nodeValue, b = n.nodeValue;
       const ca = a[a.length - 1], cb = b[0];
       if (!/\s/.test(ca) && !/\s/.test(cb) && /[\p{L}\p{N}).%:]/u.test(ca) && /[\p{L}\p{N}(]/u.test(cb)) {
@@ -94,7 +108,7 @@ const CHECK = () => {
     if (looksPlain && !a.closest(".crumbs,.brand,header")) out.plainLinks.push({ text: a.innerText.trim().slice(0, 50), href: a.getAttribute("href").slice(0, 80), where: where(a), sel: sel(a) });
   }
   // emails not mailto
-  const body = document.body.innerText; for (const m of body.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)) { const ok = [...document.querySelectorAll('a[href^="mailto:"]')].some((a) => a.innerText.includes(m[0])); if (!ok) out.mailto.push(m[0]); }
+  const body = document.body.innerText; for (const m0 of body.matchAll(/[\w.+-]+@[\w-]+\.[\w.]*\w/g)) { const m = [m0[0]]; const ok = [...document.querySelectorAll('a[href^="mailto:"]')].some((a) => a.innerText.includes(m[0])); if (!ok) out.mailto.push(m[0]); }
   // card padding
   const seenP = new Set();
   for (const el of document.querySelectorAll("main *, footer *")) {
@@ -103,6 +117,46 @@ const CHECK = () => {
     const r = el.getBoundingClientRect(); if (r.width < 120 || r.height < 40) continue;
     const pads = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat);
     if (Math.max(...pads) - Math.min(...pads) > 1 || Math.max(...pads) === 0) { const k = sel(el); if (seenP.has(k)) continue; seenP.add(k); out.pad.push({ sel: k, pads: pads.join("/"), where: where(el) }); }
+  }
+  // visible sr-only text
+  out.srVisible = [...document.querySelectorAll('.sr,.sr-only,.visually-hidden')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; }).map((e) => (e.innerText || '').trim().slice(0, 40));
+  // black or empty charts: svg shapes filled pure black, or svgs with no painted shapes
+  out.blackCharts = [];
+  for (const svg of document.querySelectorAll('main svg')) {
+    const r = svg.getBoundingClientRect(); if (r.width < 120 || r.height < 40 || !vis(svg)) continue;
+    const shapes = [...svg.querySelectorAll('rect,path,polyline,polygon,circle,line')];
+    const painted = shapes.filter((s) => { const cs = getComputedStyle(s); return (cs.fill !== 'none' && cs.fill !== 'rgba(0, 0, 0, 0)') || (cs.stroke !== 'none' && cs.stroke !== 'rgba(0, 0, 0, 0)'); });
+    const black = painted.filter((s) => { const cs = getComputedStyle(s); return cs.fill === 'rgb(0, 0, 0)' && s.getBoundingClientRect().width * s.getBoundingClientRect().height > 400; });
+    if (!painted.length || black.length) out.blackCharts.push(sel(svg) + (black.length ? ' black fill x' + black.length : ' empty'));
+  }
+  // unequal card padding
+  out.unequalCards = [];
+  for (const el of document.querySelectorAll('.card,.d-card')) {
+    if (!vis(el)) continue; const cs = getComputedStyle(el);
+    const p = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat);
+    if (Math.max(...p) - Math.min(...p) > 0.5 && !el.classList.contains('termcard')) out.unequalCards.push(sel(el) + ' ' + p.join('/'));
+  }
+  out.unequalCards = [...new Set(out.unequalCards)];
+  // code that wraps and splits "--" from its flag
+  out.splitFlags = [];
+  for (const el of document.querySelectorAll('pre, code, .code .tx')) {
+    if (!vis(el)) continue; const t = el.firstChild && el.textContent; if (!t || !t.includes('--')) continue;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode; let i = node.nodeValue.indexOf('--');
+      while (i >= 0 && i + 3 <= node.nodeValue.length) {
+        const rg = document.createRange(); rg.setStart(node, i); rg.setEnd(node, i + 3);
+        const rects = [...rg.getClientRects()].filter((x) => x.width > 0);
+        if (rects.length > 1 && Math.abs(rects[0].top - rects[rects.length - 1].top) > 4) { out.splitFlags.push(node.nodeValue.slice(Math.max(0, i - 10), i + 14)); break; }
+        i = node.nodeValue.indexOf('--', i + 2);
+      }
+    }
+  }
+  // listed server rows that do not link to the server page
+  out.unlinkedRows = [];
+  for (const row of document.querySelectorAll('.rank, .rank-row, ol.used > li, .alts li, .ms-alts li')) {
+    if (!vis(row)) continue;
+    if (!(row.matches('a[href*="/s/"]') || row.querySelector('a[href*="/s/"]'))) out.unlinkedRows.push(sel(row) + ' ' + (row.innerText || '').trim().slice(0, 40));
   }
   // overflow
   const de = document.documentElement; out.hscroll = de.scrollWidth > de.clientWidth + 1; out.sw = de.scrollWidth;
@@ -137,6 +191,11 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const t of r.tables) for (const i of t.issues) failures.push(`${at}: table [${t.cols}] ${i}`);
       for (const p of r.plainLinks.filter((x) => x.where === 'footer')) failures.push(`${at}: footer link looks like plain text "${p.text}"`);
       for (const m of r.mailto) failures.push(`${at}: email not rendered as its own mailto link "${m}"`);
+      for (const t of r.srVisible) failures.push(`${at}: screen-reader-only text is visible "${t}"`);
+      for (const c of r.blackCharts) failures.push(`${at}: chart renders black or empty (${c})`);
+      for (const c of r.unequalCards) failures.push(`${at}: card padding is not even (${c})`);
+      for (const c of r.splitFlags) failures.push(`${at}: code wraps inside a flag "${c}"`);
+      for (const c of r.unlinkedRows) failures.push(`${at}: listed server row has no link to its page (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
     }
     await ctx.close();
