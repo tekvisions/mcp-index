@@ -543,3 +543,4 @@ pre.code>.copy{position:static;flex:none}
 .run-verb{font:600 12px var(--mono);color:var(--ink3);border:1px solid var(--line2);border-radius:999px;padding:1px 8px}
 .tz{color:var(--ink3);font-size:.9em}
 .search:focus-within,.catalog-search:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.row .nm{min-width:0}.row .nm h2,.row .nm p{overflow-wrap:anywhere}

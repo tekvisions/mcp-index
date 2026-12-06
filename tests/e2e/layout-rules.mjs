@@ -112,7 +112,11 @@ const CHECK = () => {
     if (looksPlain && !a.closest(".crumbs,.brand,header")) out.plainLinks.push({ text: a.innerText.trim().slice(0, 50), href: a.getAttribute("href").slice(0, 80), where: where(a), sel: sel(a) });
   }
   // emails not mailto
-  const body = document.body.innerText; for (const m0 of body.matchAll(/[\w.+-]+@[\w-]+\.[\w.]*\w/g)) { const m = [m0[0]]; const ok = [...document.querySelectorAll('a[href^="mailto:"]')].some((a) => a.innerText.includes(m[0])); if (!ok) out.mailto.push(m[0]); }
+  const body = document.body.innerText; for (const m0 of body.matchAll(/[\w.+-]+@[\w-]+\.[\w.]*\w/g)) { const m = [m0[0]]; const ok = [...document.querySelectorAll('a[href^="mailto:"]')].some((a) => a.innerText.includes(m[0]));
+    // publisher text inside a row that is already a link (links cannot nest) is not a contact address
+    const tw2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let bare = false;
+    while (tw2.nextNode()) { const n = tw2.currentNode; if (n.data.includes(m[0]) && !n.parentElement.closest('a')) { bare = true; break; } }
+    if (!ok && bare) out.mailto.push(m[0]); }
   // card padding
   const seenP = new Set();
   for (const el of document.querySelectorAll("main *, footer *")) {
