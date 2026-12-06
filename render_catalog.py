@@ -21,14 +21,14 @@ def _terminal(top,e):
  demo='context7' in str(feat.get('name') or '').lower() and 'mcp.context7.com' in cmd
  if demo:
   badge=f'<span class="badge b-ok">{shell.ICON_SHIELD}Official</span>'
-  code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
+  code=(f'<div class="code"><span class="pr">$</span><span class="tx" tabindex="0">{e(cmd)}</span>'
         f'<span class="copy done">{_CHECK}Copied</span></div>'
         '<div class="mono termlog"><span class="ok">✓</span> Added HTTP MCP server context7<br>'
         '<span class="pr">$</span> claude mcp list<br>'
         'context7 · https://mcp.context7.com/mcp <span class="ok">✓ Connected</span></div>')
  elif cmd:
   badge=f'<span class="badge">{e(feat.get("transport") or "Listed")}</span>'
-  code=(f'<div class="code"><span class="pr">$</span><span class="tx">{e(cmd)}</span>'
+  code=(f'<div class="code"><span class="pr">$</span><span class="tx" tabindex="0">{e(cmd)}</span>'
         f'<button class="copy cbtn" type="button" data-copy="{e(cmd)}" aria-label="Copy the Claude Code install">Copy</button></div>')
  else:
   badge=f'<span class="badge">{e(feat.get("transport") or "Listed")}</span>'

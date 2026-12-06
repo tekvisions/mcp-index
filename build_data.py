@@ -838,7 +838,7 @@ def _quick_install(setup, e, attr):
         prompt = "" if code[:1] in "{[" or "\n" in code else '<span class="pr">$</span>'
         words = e(code) if ("\n" in code or code[:1] in "{[") else " ".join(f'<span class="w">{e(part)}</span>' for part in code.split(" "))
         panels.append(
-            f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><div class="code" data-copy="{attr(code)}">{prompt}<span class="tx">{words}</span>'
+            f'<div class="qpanel{" on" if i == 0 else ""}" data-qpanel="{i}"><div class="code" data-copy="{attr(code)}">{prompt}<span class="tx" tabindex="0">{words}</span>'
             f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">{shell.ICON_COPY}<span class="hide-m">Copy</span></button></div>'
             + (f'<p class="note">{e(note)}</p>' if note else "") + "</div>")
     panels = "".join(panels)
@@ -1119,13 +1119,13 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             elif verb == "remote":
                 install_inner = (
                     f'<div class="run-head"><span class="run-label">Connect · {e(reg_label)}</span>{verb_badge}</div>'
-                    f'<pre class="code" data-copy="{attr(snippet)}"><code>{e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                    f'<pre class="code" data-copy="{attr(snippet)}"><code tabindex="0">{e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                     + note
                 )
             else:
                 install_inner = (
                     f'<div class="run-head"><span class="run-label">Install · {e(reg_label)}</span>{verb_badge}</div>'
-                    f'<pre class="code" data-copy="{attr(snippet)}"><code><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                    f'<pre class="code" data-copy="{attr(snippet)}"><code tabindex="0"><span class="prompt">$</span> {e(snippet)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                     + note
                 )
             install_block = f'<section class="card install-line" id="install"><div class="sec-h" style="margin-bottom:12px"><h2>Install in one line</h2><span class="dim">Pick your AI app</span></div>{install_inner}</section>'
@@ -1143,7 +1143,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             '<h2 class="d-h">Freshness</h2>'
             f'<div class="rec-state {phase_cls}"><span class="d {phase_cls}"></span>{e(phase_label)}</div>'
             '<div class="rec-track" aria-hidden="true">'
-            '<div class="rec-scale"><span>today</span><span>1mo</span><span>4mo</span><span>1yr+</span></div>'
+            '<div class="rec-scale">' + "".join(
+                f'<span style="left:{(1 - math.log10(d + 1) / math.log10(366)) * 100:.1f}%">{lbl}</span>'
+                for d, lbl in ((365, "1yr+"), (120, "4mo"), (30, "1mo"), (0, "today"))) + '</div>'
             '<div class="rec-bar"><i class="rec-fill" style="width:' + f'{pos:.1f}%' + '"></i>'
             f'<i class="rec-dot {phase_cls}" style="left:{pos:.1f}%"></i></div>'
             '</div>'
@@ -1172,7 +1174,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             panels = "".join(
                 f'<div class="tabpanel{" on" if i == 0 else ""}" role="tabpanel" id="panel-{i}" aria-labelledby="tab-{i}">'
                 + "".join(f'<div class="run-head"><span class="run-label">{e(label)}</span></div>'
-                          f'<pre class="code" data-copy="{attr(code)}"><code>{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                          f'<pre class="code" data-copy="{attr(code)}"><code tabindex="0">{e(code)}</code><button class="copy" type="button" aria-label="Copy {attr(label)} setup">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                           for label, code in items) + '</div>'
                 for i, (_, items) in enumerate(groups))
             blocks = f'<div class="tabs" role="tablist" aria-label="MCP client">{tabs_html}</div>{panels}'
@@ -1268,9 +1270,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
                 f'<p style="margin-top:14px"><img src="{attr(badge_url)}" alt="getmcpindex rank badge for {attr(title)}" style="vertical-align:middle"></p>'
                 '<div style="margin-top:14px">'
                 '<div class="run-head"><span class="run-label">Markdown</span></div>'
-                f'<pre class="code" data-copy="{attr(embed_md)}"><code>{e(embed_md)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                f'<pre class="code" data-copy="{attr(embed_md)}"><code tabindex="0">{e(embed_md)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                 '<div class="run-head" style="margin-top:14px"><span class="run-label">HTML</span></div>'
-                f'<pre class="code" data-copy="{attr(embed_html)}"><code>{e(embed_html)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
+                f'<pre class="code" data-copy="{attr(embed_html)}"><code tabindex="0">{e(embed_html)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
                 '</div>'
                 '</section>'
             )

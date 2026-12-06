@@ -52,7 +52,7 @@ def _blocks(server, labels):
 
 def _code(label, code):
     return (f'<div class="run-head"><span class="run-label">{esc(label)}</span></div>'
-            f'<pre class="code" data-copy="{esc(code)}"><code>{esc(code)}</code><button class="copy" type="button" aria-label="Copy {esc(label)}">copy</button></pre>')
+            f'<pre class="code" data-copy="{esc(code)}"><code tabindex="0">{esc(code)}</code><button class="copy" type="button" aria-label="Copy {esc(label)}">copy</button></pre>')
 
 
 def _faq(pairs):
@@ -149,7 +149,7 @@ def write(static, data):
             f'<h2>Local or remote?</h2><p>Of the {data["server_count"] if isinstance(data.get("server_count"), int) else len(listed):,} servers updated in the last 30 days, <b class="n">{data["remote_count"] if isinstance(data.get("remote_count"), int) else rem:,}</b> are remote and <b class="n">{data["local_count"] if isinstance(data.get("local_count"), int) else loc:,}</b> are local. Remote is easier; local keeps data on your machine.</p>'
             '<h2>Is it safe?</h2><p>A registry listing proves who published a server, not that its code is safe. Prefer official namespaces, read-only roles and the smallest scope that works.</p></article>'
             '<aside class="stack hide-m" style="position:sticky;top:84px"><div class="card"><b>On this page</b><nav class="toc" aria-label="On this page" style="margin-top:12px"><a class="on" href="#one">In one sentence</a><a href="#how">How it works</a><a href="#where">Local or remote?</a><a href="#safe">Is it safe?</a></nav></div>'
-            '<div class="card"><b>Try one now</b><p class="muted" style="font-size:14px;margin-top:6px">Most installed this week</p><div style="margin-top:10px"><div class="code"><span class="pr">$</span><span class="tx"><span class="w">npx</span> <span class="w">-y</span> <span class="w">@playwright/mcp</span></span><span class="copy">' + shell.ICON_COPY + '<span class="hide-m">Copy</span></span></div></div></div></aside></div></div>')
+            '<div class="card"><b>Try one now</b><p class="muted" style="font-size:14px;margin-top:6px">Most installed this week</p><div style="margin-top:10px"><div class="code"><span class="pr">$</span><span class="tx" tabindex="0"><span class="w">npx</span> <span class="w">-y</span> <span class="w">@playwright/mcp</span></span><span class="copy">' + shell.ICON_COPY + '<span class="hide-m">Copy</span></span></div></div></div></aside></div></div>')
     faq = _faq([("What is an MCP server?", "A program that gives AI applications access to tools and data through the open Model Context Protocol."),
                 ("Does ChatGPT use MCP?", "Yes. ChatGPT can add MCP servers under Settings, MCP servers, as STDIO commands or Streamable HTTP URLs."),
                 ("How many MCP servers are there?", f"As of {day}, the official MCP registry lists {data['registry_records']:,} server records, {len(listed):,} of them active and updated in the last 30 days.")])

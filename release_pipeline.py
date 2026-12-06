@@ -164,12 +164,12 @@ def normalized(source,receipt,history,prior):
 
 def retained_page(slug,row,reason,date):
  e=lambda x:html.escape(str(x),quote=True)
- return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-  '<meta name="robots" content="noindex,follow"><title>'+e(row['title'])+' — historical registry reference | getmcpindex</title>'
-  '<link rel="canonical" href="'+SITE+'/s/'+slug+'/"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/favicon.svg"></head>'
-  '<body><main class="detail"><div class="wrap"><a class="back" href="/">getmcpindex · Kymata Labs</a><h1>'+e(row['title'])+'</h1>'
-  '<p class="d-name">'+e(row['name'])+'</p><section class="d-card"><h2>Historical registry reference</h2><p>'+e(reason)+'</p><p>Current traversal completed '+e(date)+'. This retained URL preserves the original server identity; it is not a recommendation or a working connection.</p>'
-  '<p>Old install commands are withheld. Verify publisher identity, safety, availability and current documentation before using any server.</p><a href="/">Browse the current registry snapshot</a></section></div></main></body></html>').encode()
+ url=SITE+'/s/'+slug+'/'
+ body=('<h1>'+e(row['title'])+'</h1><p class="d-name">'+e(row['name'])+'</p><section class="d-card"><h2 class="d-h">Historical registry reference</h2><p>'+e(reason)+'</p>'
+  '<p>Current traversal completed <time datetime="'+e(date)+'">'+e(hubs.shell.human_at(date))+'</time>. This retained URL preserves the original server identity; it is not a recommendation or a working connection.</p>'
+  '<p>Old install commands are withheld. Verify publisher identity, safety, availability and current documentation before using any server.</p><p><a href="/">Browse the current registry snapshot</a></p></section>')
+ page=hubs.page(row['title']+' — historical registry reference | getmcpindex','Dated reference for a server no longer listed in the current official MCP registry snapshot.',url,[('Home',SITE+'/'),(row['title'],url)],body)
+ return page.replace('<meta name="viewport"','<meta name="robots" content="noindex,follow"><meta name="viewport"',1).encode()
 
 def updated_template(text):
  replacements={

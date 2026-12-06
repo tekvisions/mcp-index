@@ -158,12 +158,12 @@ def write(static, data):
         templates = ""
         if slug == "claude-code":
             for line in ("claude mcp add --transport http NAME URL", "claude mcp add --transport stdio NAME -- npx -y PACKAGE"):
-                templates += (f'<div class="code"><span class="pr">$</span><span class="tx">{esc(line)}</span>'
+                templates += (f'<div class="code"><span class="pr">$</span><span class="tx" tabindex="0">{esc(line)}</span>'
                               f'{shell.copy_button(attrs="data-copy=\"" + esc(line) + "\"")}</div>')
         examples = "".join(
             f'<div class="card"><p class="d-h"><a href="/s/{esc(x["slug"])}">{esc(display_name(x.get("title"), x["name"]))}</a></p>'
             f'<p class="run-note">{x["npm_weekly"]:,} npm / week</p>'
-            f'<div class="code"><span class="pr">$</span><span class="tx">{esc(code)}</span>{shell.copy_button(attrs="data-copy=\"" + esc(code) + "\"")}</div></div>'
+            f'<div class="code"><span class="pr">$</span><span class="tx" tabindex="0">{esc(code)}</span>{shell.copy_button(attrs="data-copy=\"" + esc(code) + "\"")}</div></div>'
             for x, code in shown) or "<p>No server in this snapshot has both a weekly npm count and a ready command for this app.</p>"
         line_card = f'<div class="card"><b>Add any server in one line</b>{templates}</div>' if templates else ""
         lead = ("Every server here has a ready claude mcp add line. Copy, paste, then check with /mcp."
