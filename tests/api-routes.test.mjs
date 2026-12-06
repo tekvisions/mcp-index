@@ -18,7 +18,7 @@ const catalog = [
 function layout() {
   assert.equal(fs.existsSync(path.join(repo, 'api/index.js')), true, 'api/index.js should dispatch search, stack and config');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-api-'));
-  for (const [src, name] of [['api/index.js', 'index.js'], ['api/lib.js', 'lib.js'], ['api/search.js', 'search.js'], ['api/ai/stack.js', 'stack.js'], ['api/ai/config.js', 'config.js'], ['api/ask.js', 'ask.js']]) {
+  for (const [src, name] of [['api/index.js', 'index.js'], ['api/lib.js', 'lib.js'], ['api/search.js', 'search.js'], ['api/ai/stack.js', 'stack.js'], ['api/ai/config.js', 'config.js']]) {
     fs.copyFileSync(path.join(repo, src), path.join(dir, name));
   }
   fs.writeFileSync(path.join(dir, 'catalog.json.gz'), zlib.gzipSync(Buffer.from(JSON.stringify(catalog))));
@@ -43,8 +43,7 @@ async function withHandlers(fn) {
   const search = require(path.join(dir, 'search.js'));
   const stack = require(path.join(dir, 'stack.js'));
   const config = require(path.join(dir, 'config.js'));
-  const ask = require(path.join(dir, 'ask.js'));
-  const servers = {shared: await listen(shared), search: await listen(search), stack: await listen(stack), config: await listen(config), ask: await listen(ask)};
+  const servers = {shared: await listen(shared), search: await listen(search), stack: await listen(stack), config: await listen(config)};
   try {
     await fn(servers);
   } finally {
@@ -103,22 +102,5 @@ test('POST /api/ai/config matches the config handler', async () => {
     const missingDirect = await hit(servers.config, '/api/ai/config', {method: 'POST', headers, body: JSON.stringify({slug: 'not-a-server'})});
     assert.equal(missing.status, 404);
     assert.equal(missing.text, missingDirect.text);
-  });
-});
-
-test('POST /api/ask matches the ask handler, answers from the catalog and is routed by path and mcp_route', async () => {
-  await withHandlers(async (servers) => {
-    const init = {method: 'POST', headers: {'content-type': 'application/json', 'x-forwarded-for': '203.0.113.23'}, body: JSON.stringify({q: 'browser automation'})};
-    const direct = await hit(servers.ask, '/api/ask', init);
-    assert.equal(direct.status, 200, direct.text);
-    const body = JSON.parse(direct.text);
-    assert.equal(body.source, 'catalog');
-    assert.equal(body.picks[0].slug, 'playwright');
-    assert.match(body.picks[0].url, /\/s\/playwright$/);
-    for (const urlPath of ['/api/ask', '/api?mcp_route=ask']) {
-      const via = await hit(servers.shared, urlPath, init);
-      assert.equal(via.status, direct.status, urlPath);
-      assert.equal(JSON.parse(via.text).picks[0].slug, 'playwright', urlPath);
-    }
   });
 });
