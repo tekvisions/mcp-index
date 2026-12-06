@@ -153,6 +153,13 @@ const CHECK = () => {
     }
   }
   // listed server rows that do not link to the server page
+  // content wider than the viewport that no scroll container holds (overflow-x:clip on html hides the scrollbar, not the clipping)
+  out.wide = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.right > innerWidth + 1) || !vis(el) || el.closest('[aria-hidden=true]')) continue;
+    let held = false; for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (/auto|hidden|scroll|clip/.test(getComputedStyle(a).overflowX)) { held = true; break; }
+    if (!held) { out.wide.push(sel(el) + ' ' + Math.round(r.right) + 'px'); if (out.wide.length > 4) break; }
+  }
   out.unlinkedRows = [];
   for (const row of document.querySelectorAll('.rank, .rank-row, ol.used > li, .alts li, .ms-alts li')) {
     if (!vis(row)) continue;
@@ -196,6 +203,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.unequalCards) failures.push(`${at}: card padding is not even (${c})`);
       for (const c of r.splitFlags) failures.push(`${at}: code wraps inside a flag "${c}"`);
       for (const c of r.unlinkedRows) failures.push(`${at}: listed server row has no link to its page (${c})`);
+      for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
     }
     await ctx.close();

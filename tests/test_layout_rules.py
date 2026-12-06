@@ -47,7 +47,8 @@ def _used_classes(html):
 
 
 def _visible_text(html):
-    body = re.sub(r"<(script|style|time)[^>]*>.*?</\1>", "", html, flags=re.S)
+    """Copy a reader sees as prose. <pre> blocks are verbatim file previews (ai.json, feeds), not copy."""
+    body = re.sub(r"<(script|style|time|pre)[^>]*>.*?</\1>", "", html, flags=re.S)
     body = re.sub(r'<[^>]+ hidden[^>]*>.*?</[a-z]+>', "", body, flags=re.S)
     return re.sub(r"<[^>]+>", " ", body)
 
