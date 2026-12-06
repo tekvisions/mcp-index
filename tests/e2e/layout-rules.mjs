@@ -169,6 +169,17 @@ const CHECK = () => {
     if (!vis(row)) continue;
     if (!(row.matches('a[href*="/s/"]') || row.querySelector('a[href*="/s/"]'))) out.unlinkedRows.push(sel(row) + ' ' + (row.innerText || '').trim().slice(0, 40));
   }
+  // a disclosure needs a visible cue that it opens: a marker, a ::before/::after glyph, or accent (link) colour
+  out.bareSummaries = [];
+  for (const sm of document.querySelectorAll('summary')) {
+    if (!vis(sm)) continue;
+    const cs = getComputedStyle(sm);
+    const marker = cs.display === 'list-item' && cs.listStyleType !== 'none';
+    const glyph = ['::before', '::after'].some((p) => { const c = getComputedStyle(sm, p).content; return c && c !== 'none' && c !== 'normal' && c !== '""'; });
+    const body = getComputedStyle(document.body).color;
+    const icon = sm.querySelector('svg');
+    if (!marker && !glyph && !icon && cs.color === body) out.bareSummaries.push((sm.innerText || '').trim().slice(0, 40));
+  }
   // overflow
   const de = document.documentElement; out.hscroll = de.scrollWidth > de.clientWidth + 1; out.sw = de.scrollWidth;
   const seenO = new Set();
@@ -207,6 +218,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const c of r.unequalCards) failures.push(`${at}: card padding is not even (${c})`);
       for (const c of r.splitFlags) failures.push(`${at}: code wraps inside a flag "${c}"`);
       for (const c of r.unlinkedRows) failures.push(`${at}: listed server row has no link to its page (${c})`);
+      for (const c of r.bareSummaries) failures.push(`${at}: disclosure has no open/close cue "${c}"`);
       for (const c of r.wide) failures.push(`${at}: content wider than the viewport (${c})`);
       if (r.hscroll) failures.push(`${at}: horizontal scroll (${r.sw}px)`);
       // keyboard focus: the first 30 tab stops must each show a visible indicator
