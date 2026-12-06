@@ -2,7 +2,6 @@
 const search = require("./search");
 const stack = require("./stack");
 const config = require("./config");
-const ask = require("./ask");
 
 function handlerFor(req) {
   let url;
@@ -12,12 +11,10 @@ function handlerFor(req) {
   if (pathname === "/api/search") return search;
   if (pathname === "/api/ai/stack") return stack;
   if (pathname === "/api/ai/config") return config;
-  if (pathname === "/api/ask") return ask;
   const route = url.searchParams.get("mcp_route");
   if (route === "search") return search;
   if (route === "stack") return stack;
   if (route === "config") return config;
-  if (route === "ask") return ask;
   return null;
 }
 
