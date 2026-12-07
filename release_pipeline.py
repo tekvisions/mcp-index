@@ -41,7 +41,7 @@ MAX_FILES=1600
 # Former production hosts: every path 308s to the same path on the canonical host (site move).
 # Per-deployment *-techtalevisions-projects.vercel.app URLs are untouched so candidates stay verifiable.
 OLD_HOSTS=('mcp.kymatalabs.com','mcp-index-steel.vercel.app')
-ASSETS=('style.css','app.js','site.js','terrain.js','gl.js','fonts/schibsted-grotesk-latin.woff2','fonts/fragment-mono-latin.woff2','fonts/instrument-serif-latin.woff2','fonts/instrument-serif-italic-latin.woff2','fonts/jetbrains-mono-latin.woff2','advertising.js','favicon.svg','ads.txt','og.png','og-20261030.png','061be3a140873a0279322a63c48f10ef.txt')
+ASSETS=('style.css','app.js','site.js','terrain.js','gl.js','fonts/schibsted-grotesk-latin.woff2','fonts/fragment-mono-latin.woff2','fonts/instrument-serif-latin.woff2','fonts/instrument-serif-italic-latin.woff2','fonts/jetbrains-mono-latin.woff2','advertising.js','favicon.svg','favicon.ico','ads.txt','og.png','og-20261030.png','061be3a140873a0279322a63c48f10ef.txt')
 class ReleaseError(ValueError): pass
 def sha(b):return hashlib.sha256(b).hexdigest()
 def encoded(x):return json.dumps(x,ensure_ascii=False,separators=(',',':')).encode()
