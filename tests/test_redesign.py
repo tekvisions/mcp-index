@@ -97,11 +97,44 @@ class Assets(unittest.TestCase):
     def test_motion_respects_reduced_motion(self):
         css = (ROOT / "style.css").read_text()
         self.assertIn("prefers-reduced-motion:reduce", css)
-        self.assertEqual(css.count("@font-face"), 5)
+        self.assertEqual(css.count("@font-face"), 8)  # 5 web fonts + 3 metric-matched fallbacks
         self.assertIn(':root[data-theme="light"]', css)
         for name in ("terrain.js", "site.js"):
             self.assertIn("prefers-reduced-motion: reduce", (ROOT / name).read_text())
         self.assertIn("IntersectionObserver", (ROOT / "terrain.js").read_text())
+
+
+class FontSwapLayoutShift(unittest.TestCase):
+    """The web-font swap must not move the page (mobile Lighthouse CLS was 0.212 on /)."""
+
+    CSS = (ROOT / "style.css").read_text()
+
+    def face(self, family, style=None):
+        for m in re.finditer(r"@font-face\{([^}]*)\}", self.CSS):
+            body = m.group(1)
+            if f'font-family:"{family}"' in body and (style is None or f"font-style:{style}" in body):
+                return body
+        self.fail(f"no @font-face for {family} {style}")
+
+    def test_serif_and_mono_have_metric_matched_fallback_faces(self):
+        for family, style in (("Instrument Serif Fallback", "normal"), ("Instrument Serif Fallback", "italic"), ("JetBrains Mono Fallback", None)):
+            body = self.face(family, style)
+            self.assertIn("src:local(", body, family)
+            for prop in ("size-adjust:", "ascent-override:", "descent-override:", "line-gap-override:"):
+                self.assertIn(prop, body, f"{family} {style} needs {prop}")
+
+    def test_font_stacks_put_the_fallback_face_right_after_the_web_font(self):
+        self.assertIn('--serif:"Instrument Serif","Instrument Serif Fallback",', self.CSS)
+        self.assertIn('--mono:"JetBrains Mono","JetBrains Mono Fallback",', self.CSS)
+
+    def test_every_page_preloads_the_serif_and_mono_fonts(self):
+        head = shell.head()
+        for name in ("schibsted-grotesk-latin", "instrument-serif-latin", "jetbrains-mono-latin"):
+            self.assertRegex(head, rf'<link rel="preload" href="/fonts/{name}\.woff2" as="font" type="font/woff2" crossorigin>')
+
+    def test_web_fonts_still_swap_and_nothing_else_changed(self):
+        self.assertIn("font-display:swap", self.face("Instrument Serif"))
+        self.assertIn("font-display:swap", self.face("JetBrains Mono"))
 
 
 if __name__ == "__main__":

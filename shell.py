@@ -131,6 +131,8 @@ def head():
     return (
         f'<meta name="theme-color" content="{THEME_DARK}">'
         '<link rel="preload" href="/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>'
+        '<link rel="preload" href="/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>'
+        '<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>'
         '<link rel="icon" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">'
         '<link rel="alternate" type="text/plain" title="LLM-readable summary" href="/llms.txt">'
         '<link rel="alternate" type="application/json" title="Machine-readable site summary" href="/.well-known/ai.json">'
