@@ -28,7 +28,7 @@ SIBLING_SITES = ["kymatahealth.com", "keyspoken.com", "crowlingo.org", "versemad
 FOOTER_DATA_LINKS = ["/llms.txt", "/llms-full.txt", "/feed.json", "/rss.xml", "/sitemap.xml"]
 # Files the release pipeline publishes that the page generators do not write.
 STATIC_FILES = {"/llms.txt", "/llms-full.txt", "/feed.json", "/rss.xml", "/sitemap.xml", "/stats.json", "/data.json",
-                "/ai.json", "/ai.txt", "/openapi.yaml", "/robots.txt", "/snapshot.json", "/privacy.html", "/favicon.svg",
+                "/ai.json", "/ai.txt", "/openapi.yaml", "/robots.txt", "/snapshot.json", "/privacy.html", "/favicon.svg", "/favicon.ico", "/.well-known/ai.json",
                 "/og.png", "/ads.txt", "/api/search", "/api/ai/stack", "/api/ai/config"}
 MAX_PAGES_PER_SECTION = 40
 
