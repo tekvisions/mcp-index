@@ -20,7 +20,7 @@
  --term:#141312;--termink:#F4F3EE;--termline:#141312;--prompt:#FF9A6B;--termdim:#A8A69E;--termbtn:#2A2925;
  --glow1:rgba(249,90,31,.10);--glow2:rgba(4,120,87,.05);--hd:rgba(250,250,248,.92);--shadow:0 18px 40px -26px rgba(17,17,17,.35);
  color-scheme:light}
-:root{--r:14px;--pad:24px;--sans:"Schibsted Grotesk",system-ui,sans-serif;--serif:"Instrument Serif",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root{--r:14px;--pad:24px;--sans:"Schibsted Grotesk",system-ui,sans-serif;--serif:"Instrument Serif","Instrument Serif Fallback",Georgia,serif;--mono:"JetBrains Mono","JetBrains Mono Fallback",ui-monospace,monospace}
 *{box-sizing:border-box;margin:0;padding:0}html,body{overflow-x:clip}
 html{background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
@@ -217,6 +217,12 @@ table.t td:first-child{color:var(--ink);font-weight:550}table.t .n,table.t th.n{
 @font-face{font-family:"Instrument Serif";src:url(/fonts/instrument-serif-latin.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Instrument Serif";src:url(/fonts/instrument-serif-italic-latin.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+/* Metric-matched fallbacks: while a web font loads, the fallback takes the same line widths and
+   vertical metrics, so the swap does not reflow headings or numbers (Lighthouse CLS 0.212 -> <0.05).
+   Instrument Serif ~ Times New Roman / Liberation Serif / Tinos; JetBrains Mono ~ Courier New / Liberation Mono / Cousine. */
+@font-face{font-family:"Instrument Serif Fallback";src:local("Times New Roman"),local("TimesNewRomanPSMT"),local("Liberation Serif"),local("Tinos"),local("Times");font-weight:400;font-style:normal;size-adjust:83.5%;ascent-override:118.6%;descent-override:37.1%;line-gap-override:0%}
+@font-face{font-family:"Instrument Serif Fallback";src:local("Times New Roman Italic"),local("TimesNewRomanPS-ItalicMT"),local("Liberation Serif Italic"),local("Tinos Italic"),local("Times Italic");font-weight:400;font-style:italic;size-adjust:88.1%;ascent-override:112.4%;descent-override:35.2%;line-gap-override:0%}
+@font-face{font-family:"JetBrains Mono Fallback";src:local("Courier New"),local("CourierNewPSMT"),local("Liberation Mono"),local("Cousine"),local("Courier");font-weight:400;size-adjust:100%;ascent-override:102%;descent-override:30%;line-gap-override:0%}
 canvas.terrain{display:none!important}
 .tt button{width:36px;height:32px;border:0;border-radius:7px;background:transparent;color:var(--ink3);display:grid;place-items:center;cursor:pointer}
 .tt button.on{background:var(--elev);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}

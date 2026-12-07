@@ -131,6 +131,8 @@ def head():
     return (
         f'<meta name="theme-color" content="{THEME_DARK}">'
         '<link rel="preload" href="/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>'
+        '<link rel="preload" href="/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>'
+        '<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>'
         '<link rel="icon" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">'
         '<script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem("theme");}catch(e){}'
         'if(t!=="light"&&t!=="dark"){try{t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}catch(e){t="dark";}}'
