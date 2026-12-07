@@ -6,7 +6,7 @@ the same build_data.client_setup() used on server pages, so a guide and a server
 page can never disagree.
 """
 import json, pathlib, re
-from build_data import client_setup, display_name
+from build_data import client_setup, display_name, text_auth_methods
 import shell
 from shell import SUFFIX
 from hubs import SITE, esc, ld, clamp, page, row
@@ -245,7 +245,7 @@ def write(static, data):
         if not s or s.get("blocked") or not s.get("blocks"):
             continue
         decl = s.get("env") or s.get("headers") or []
-        if not any(d.get("isRequired") and d.get("isSecret") for d in decl):
+        if not any(d.get("isRequired") and d.get("isSecret") for d in decl) and not text_auth_methods(x):
             nokey.append(x)
     body = (f'<p class="d-desc" id="summary"><strong>As of {esc(day)}, {len(nokey):,} recently updated servers in the official MCP registry declare no required secret '
             '(no API key or token in their install or connection settings).</strong> That is a registry declaration, not a price: some still need a sign-in (OAuth) or a paid account at the provider.</p>'

@@ -6,7 +6,7 @@ count is left out of the ranking rather than given a made-up score.
 import pathlib
 
 import shell
-from build_data import client_setup, display_name, install_command
+from build_data import auth_label, client_setup, display_name, install_command
 from hubs import SITE, clamp, esc, page
 
 APPS = (
@@ -57,8 +57,10 @@ def _rank_table(rows):
         if x.get("auth_badge"):
             badges += ('<span class="badge b-warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>'
                        + esc(x["auth_badge"]) + "</span>")
-        elif (x.get("no_auth") or (setup and not secret and not setup.get("blocked"))):
+        elif x.get("no_auth") or auth_label(x, setup) == "No auth":
             badges += f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
+        elif auth_label(x, setup) not in ("Not declared", "No auth"):
+            badges += f'<span class="badge b-warn">{esc(auth_label(x, setup))}</span>'
         cmd = install_command(x) or code
         install = (f'<button class="cbtn copy" type="button" data-copy="{esc(cmd)}" aria-label="Copy install for {esc(display_name(x.get("title"), x["name"]))}">{shell.ICON_COPY}Install</button>'
                    if cmd else f'<span class="cbtn cbtn-slot" aria-hidden="true">{shell.ICON_COPY}Install</span>')

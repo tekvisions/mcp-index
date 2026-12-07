@@ -587,6 +587,59 @@ def install_command(server):
     return (dict(setup.get("blocks") or {}).get("Claude Code") or "").strip()
 
 
+# ── auth label ──────────────────────────────────────────────────────────────
+# The registry has no field that says "this server needs no auth": an empty header list is silence,
+# not evidence. A label therefore comes from (1) declared env vars / headers, (2) for hosted remotes
+# only, an explicit OAuth / API-key statement in the publisher's own description, and otherwise
+# says "Not declared". "No auth" is kept for local stdio packages that declare no credential.
+_OAUTH_RE = re.compile(r"\boauth(?:\s*2(?:\.[01])?)?\b", re.I)
+# "API key" counts only where the sentence says the server takes one ("needs an API key", "OAuth or API key",
+# "API-key access"); a server that merely manages or lists keys ("projects, API keys, models") does not.
+_APIKEY_RE = re.compile(
+    r"\b(?:needs?|requires?|required|requiring|use|using|via|bring|provide|supply|with)\b(?:\W+\w+){0,3}?\W+api[\s_-]?keys?\b"
+    r"|(?:\bor\b|/)\s*(?:an?\s+|your\s+)?api[\s_-]?keys?\b"
+    r"|\bapi[\s_-]?keys?\s+(?:access|auth\w*|required|needed)\b"
+    r"|\bapi[\s_-]?keys?\s*(?:or|/)\s*oauth", re.I)
+_NEGATION_RE = re.compile(r"\b(?:no|without|non|zero|never|not)\b(?:\W+\w+){0,3}\W*$", re.I)
+_NEGATED_INSIDE_RE = re.compile(r"\b(?:no|without|non|zero|never|not)\b", re.I)
+_OPTIONAL_RE = re.compile(r"^\W*(?:\w+\W+){0,2}?(?:optional|not (?:required|needed)|isn't (?:required|needed))\b", re.I)
+
+
+def text_auth_methods(server):
+    """OAuth / API key, only when a remote's own description states it (negated or optional mentions ignored)."""
+    if server.get("transport") != "Remote" and not any(isinstance(r, dict) for r in server.get("remotes") or []):
+        return []
+    text = " ".join(str(server.get(k) or "") for k in ("description",))
+    found = []
+    for label, rx in (("OAuth", _OAUTH_RE), ("API key", _APIKEY_RE)):
+        for m in rx.finditer(text):
+            if (_NEGATED_INSIDE_RE.search(m.group(0)) or _NEGATION_RE.search(text[max(0, m.start() - 40):m.start()])
+                    or _OPTIONAL_RE.search(text[m.end():m.end() + 30])):
+                continue
+            found.append(label)
+            break
+    return found
+
+
+def auth_label(server, setup):
+    """One honest auth word: "OAuth", "API key", "OAuth or API key", "Auth header", "No auth" or "Not declared"."""
+    setup = setup or {}
+    methods = []
+    env = setup.get("env") or []
+    headers = setup.get("headers") or []
+    if any(isinstance(x, dict) and (x.get("isSecret") or x.get("isRequired")) for x in env):
+        methods.append("API key")
+    methods += [m for m in text_auth_methods(server) if m not in methods]
+    if methods:
+        return " or ".join(sorted(methods, key=("OAuth", "API key").index))
+    if headers:
+        return "Auth header"
+    if setup.get("kind") == "local" and not setup.get("blocked"):
+        return "No auth"
+    return "Not declared"
+
+
+
 # A small, HONEST recency timeline. The registry exposes a single publish moment
 # (published_at == updated_at), so we render a lifecycle arc: how long the server
 # has existed and how fresh it is — not fabricated commit history.
@@ -854,7 +907,7 @@ def _quick_install(setup, e, attr):
     return f'<div class="quick-install"><div class="tabs tw" role="group" aria-label="Install by AI app">{tabs}</div>{panels}</div>'
 
 
-def _access_badges(name, transport, setup):
+def _access_badges(name, transport, setup, server=None):
     bits = []
     owner, _kind = owner_of(name)
     if owner:
@@ -868,16 +921,13 @@ def _access_badges(name, transport, setup):
         bits.append('<span class="badge">Local · stdio</span>')
     else:
         bits.append('<span class="badge">Transport not declared</span>')
-    env = (setup or {}).get("env") or []
-    headers = (setup or {}).get("headers") or []
-    if any(isinstance(x, dict) and (x.get("isSecret") or x.get("isRequired")) for x in env):
-        bits.append('<span class="badge b-warn">API key</span>')
-    elif headers:
-        bits.append('<span class="badge b-warn">Auth header</span>')
-    elif setup and not setup.get("blocked"):
+    word = auth_label(server or {"transport": transport}, setup)
+    if word == "No auth":
         bits.append(f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>')
-    else:
+    elif word == "Not declared":
         bits.append('<span class="badge">Auth not declared</span>')
+    else:
+        bits.append(f'<span class="badge b-warn">{html.escape(word)}</span>')
     return '<div class="chips badges">' + "".join(bits) + "</div>"
 
 
@@ -1291,7 +1341,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         mono = _monogram(shown)
         ver = s.get("version")
         ns_line = f'<span class="slug">{e(name)}</span>' + (f'<span class="sep"> · </span><span class="ver">v{e(ver)}</span>' if ver and ver not in ("—", "-") else "")
-        badges = _access_badges(name, transport, setup)
+        badges = _access_badges(name, transport, setup, s)
         extra_pills = []
         if _pkg_ident(s, "npm") or "npm" in (s.get("registries") or []):
             extra_pills.append('<span class="badge">npm</span>')
@@ -1321,13 +1371,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         if s.get("updated_at"):
             prov_bits.append(f"registry updated {shell.human_short(s.get('updated_at'))}")
         prov_html = f'<p class="note" style="margin-top:8px">{" · ".join(prov_bits)}.</p>' if prov_bits else ""
-        auth_word = "None"
-        setup_auth = client_setup(s) or {}
-        decl_auth = setup_auth.get("env") or setup_auth.get("headers") or []
-        if any(isinstance(x, dict) and x.get("isSecret") for x in decl_auth):
-            auth_word = "API key"
-        elif setup_auth.get("headers"):
-            auth_word = "Auth header"
+        auth_word = auth_label(s, client_setup(s))
+        if auth_word == "No auth":
+            auth_word = "None"
         transport_word = {"Local": "stdio", "Remote": "HTTP"}.get(transport, transport or "—")
         trust = ["<dt>Registry</dt><dd><span class=\"badge b-ok\">" + shell.ICON_SHIELD + "Verified</span></dd>",
                  f"<dt>Publisher</dt><dd>{e(owner or '—')}</dd>",
