@@ -132,6 +132,16 @@ class FontSwapLayoutShift(unittest.TestCase):
         for name in ("schibsted-grotesk-latin", "instrument-serif-latin", "jetbrains-mono-latin"):
             self.assertRegex(head, rf'<link rel="preload" href="/fonts/{name}\.woff2" as="font" type="font/woff2" crossorigin>')
 
+    def test_packed_server_detail_pages_skip_the_two_extra_preloads(self):
+        # ~36k detail pages sit inside the 220 MB function budget; two more preload links (~224 B each page)
+        # pushed the daily build over it (ReleaseError: Function package byte budget exceeded).
+        slim = shell.head(preload_display_fonts=False)
+        self.assertIn("schibsted-grotesk-latin", slim)
+        for name in ("instrument-serif-latin", "jetbrains-mono-latin"):
+            self.assertNotIn(name, slim)
+        src = (ROOT / "build_data.py").read_text()
+        self.assertIn("shell.head(preload_display_fonts=False)", src)
+
     def test_web_fonts_still_swap_and_nothing_else_changed(self):
         self.assertIn("font-display:swap", self.face("Instrument Serif"))
         self.assertIn("font-display:swap", self.face("JetBrains Mono"))

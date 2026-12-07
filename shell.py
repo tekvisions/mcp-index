@@ -126,13 +126,19 @@ def wordmark():
     return '<span class="mk" aria-hidden="true">/</span><span class="wm">get<span class="s">/</span>mcp<span class="s">/</span>index</span>'
 
 
-def head():
-    """Assets shared by every page: fonts, stylesheet, no-flash theme init."""
+def head(preload_display_fonts=True):
+    """Assets shared by every page: fonts, stylesheet, no-flash theme init.
+
+    The serif and mono preloads are skipped for the ~36k packed server detail pages (function byte budget);
+    their swap is covered by the metric-matched fallback faces in style.css."""
+    display = (
+        '<link rel="preload" href="/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>'
+        '<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>'
+    ) if preload_display_fonts else ""
     return (
         f'<meta name="theme-color" content="{THEME_DARK}">'
         '<link rel="preload" href="/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>'
-        '<link rel="preload" href="/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>'
-        '<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>'
+        + display +
         '<link rel="icon" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">'
         '<link rel="alternate" type="text/plain" title="LLM-readable summary" href="/llms.txt">'
         '<link rel="alternate" type="application/json" title="Machine-readable site summary" href="/.well-known/ai.json">'

@@ -941,7 +941,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         '<!DOCTYPE html><html lang="en"><head>\n'
         '<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
     )
-    head_static = shell.head() + f'<meta property="og:site_name" content="{shell.BRAND}">'
+    head_static = shell.head(preload_display_fonts=False) + f'<meta property="og:site_name" content="{shell.BRAND}">'
     nav = '</head><body>' + shell.header()
     footer = shell.footer()
     theme_js = shell.scripts() + '</body></html>'
