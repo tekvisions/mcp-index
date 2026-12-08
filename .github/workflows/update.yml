@@ -119,11 +119,26 @@ jobs:
             flags+=(--promote)
           fi
           python publish_release.py --package .release/candidate --receipts .release/receipts "${flags[@]}"
-      - name: Notify IndexNow of changed URLs (Bing, Yandex, DuckDuckGo via Bing)
+      - name: Restore IndexNow queue state
+        if: success() && env.PROMOTE == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: .indexnow-state.json
+          key: indexnow-${{ github.run_id }}
+          restore-keys: indexnow-
+      - name: Notify IndexNow of changed URLs, at most 100 a day (Bing, Yandex, DuckDuckGo via Bing)
         if: success() && env.PROMOTE == 'true'
         continue-on-error: true
         timeout-minutes: 3
-        run: python indexnow_release.py --package .release/candidate
+        run: python indexnow_release.py --package .release/candidate --state .indexnow-state.json
+      - name: Save IndexNow queue state
+        if: success() && env.PROMOTE == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .indexnow-state.json
+          key: indexnow-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

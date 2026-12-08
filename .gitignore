@@ -7,3 +7,4 @@ __pycache__/
 .signals-cache.json.gz
 .review/
 node_modules/
+.indexnow-state.json
