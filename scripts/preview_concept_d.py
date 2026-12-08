@@ -151,6 +151,8 @@ def build(out):
     shutil.copytree(ROOT / "fonts", out / "fonts")
     data = fixture()
     (out / "data.json").write_text(json.dumps(data))
+    made, topic_map = hubs.topic_index(data["servers"], data.get("extended") or [])
+    hubs.shell.set_hubs(s for s, _, _ in made)
     render(out, (ROOT / "index.source.html").read_text())
     (out / "llms.txt").write_text("# getmcpindex\n> Searchable index of the official MCP registry.\n")
     (out / "llms-full.txt").write_text("# getmcpindex: full\n## Playwright MCP\n")
@@ -163,7 +165,7 @@ def build(out):
     trust_pages.write(out, data, 30, 120, 40)
     (out / "404.html").write_text(hubs.not_found(data))
     build_data.mark_index_tier(data["servers"])
-    build_data.generate_details(data, str(out))
+    build_data.generate_details(data, str(out), topics=topic_map)
     return out
 
 

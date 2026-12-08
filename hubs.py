@@ -339,6 +339,20 @@ def topic_matches(rows, pattern):
     return [x for x in rows if rx.search(" ".join([x.get("title") or "", x.get("description") or "", x.get("keywords") or "", (x.get("name") or "").split("/", 1)[-1]]).lower())]
 
 
+def topic_index(listed_all, ext_all):
+    """(made, by_name): the product hubs write_topics builds, as (slug, label, n), and for each server name the
+    hubs that list it, so server pages can link only to hub URLs that exist."""
+    made, by_name = [], {}
+    for slug, label, pattern, _vendors in TOPICS:
+        hits = topic_matches(listed_all, pattern) + topic_matches(ext_all, pattern)
+        if len(hits) < MIN_TOPIC:
+            continue
+        made.append((slug, label, len(hits)))
+        for x in hits:
+            by_name.setdefault(x.get("name") or "", []).append((slug, label, len(hits)))
+    return made, by_name
+
+
 DOMAIN_TLDS = ("com", "io", "ai", "dev", "app", "so", "co", "net", "org", "sh", "tech", "cloud")
 
 

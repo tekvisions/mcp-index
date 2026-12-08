@@ -276,6 +276,7 @@ def build(capture,out,root=ROOT,signals=None):
  writejson(static/'data.json',public)
  # Stream rendered HTML into the bounded compressed package. Do not materialize
  # tens of thousands of temporary pages on the publisher's disk.
+ hub_made,topic_map=hubs.topic_index(data['servers'],data['extended']);hubs.shell.set_hubs(s for s,_,_ in hub_made)
  badges=legacy.generate_badges(data['servers'],str(static));legacy.generate_feed(data,badges,str(static));legacy.generate_rss(data,str(static))
  pages={};route_status={};offset=0;dictionary=None
  by_slug={x['slug']:x for x in data['servers']}
@@ -292,9 +293,9 @@ def build(capture,out,root=ROOT,signals=None):
    packed.write(zipped);pages[slug]={'offset':offset,'length':len(zipped),'bytes':len(body),'sha256':sha(body),'identity':row['name'],'state':state};route_status[slug]=state;offset+=len(zipped)
    if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
   titles=legacy.unique_titles(data['servers']+data['extended']);descs=legacy.unique_descriptions(data['servers']+data['extended'])
-  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],force_index=True)
+  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],force_index=True,topics=topic_map)
   ext_by_slug={x['slug']:x for x in data['extended']}
-  if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'])
+  if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],topics=topic_map)
   for slug,row in sorted(history['routes'].items()):
    if slug in pages:continue
    active=current.get(row['name'])

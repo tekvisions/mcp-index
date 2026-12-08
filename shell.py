@@ -190,9 +190,26 @@ FOOT_NAV = (
                ("Registry stats", "/stats/"))),
     ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
               ("JSON feed", "/feed.json"), ("RSS", "/rss.xml"), ("Sitemap", "/sitemap.xml"))),
+    # Highest-demand product hubs (Dec 2026 "<product> mcp" volumes). footer() keeps only hubs this build writes (set_hubs).
+    ("Popular products", (("Playwright MCP", "/servers/playwright/"), ("GitHub MCP", "/servers/github/"), ("Git MCP", "/servers/git/"),
+                          ("AWS MCP", "/servers/aws/"), ("Slack MCP", "/servers/slack/"), ("Jira & Atlassian MCP", "/servers/jira/"),
+                          ("Notion MCP", "/servers/notion/"), ("Figma MCP", "/servers/figma/"), ("Supabase MCP", "/servers/supabase/"),
+                          ("PostgreSQL MCP", "/servers/postgres/"))),
     ("Company", (("About", "/about/"), ("Editorial policy", "/editorial-policy/"), ("Corrections", "/corrections/"),
                  ("Advertising", "/advertising/"), ("Terms", "/terms/"), ("Privacy", "/privacy/"), ("Contact", "/contact/"))),
 )
+
+
+HUBS = set()  # product hub slugs (/servers/<slug>/) this build writes
+
+
+def set_hubs(slugs):
+    global HUBS
+    HUBS = set(slugs)
+
+
+def _foot_links(links):
+    return [(n, u) for n, u in links if not u.startswith("/servers/") or u == "/servers/" or u.strip("/").split("/")[-1] in HUBS]
 
 
 def footer(year=None, late=False):
@@ -201,8 +218,8 @@ def footer(year=None, late=False):
     phrase = search_phrase()
     cols = "".join(
         f'<div><h2 class="ft-h">{html.escape(h)}</h2><div class="ft-list">'
-        + "".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in links) + "</div></div>"
-        for h, links in FOOT_NAV)
+        + "".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in kept) + "</div></div>"
+        for h, kept in ((h, _foot_links(links)) for h, links in FOOT_NAV) if kept)
     snap = snapshot_label(SNAPSHOT)
     badge = f'<p class="ft-snap"><span class="badge b-ok">{ICON_SHIELD}{html.escape(snap)}</span></p>' if snap else ""
     family = ", ".join(f'<a href="{u}" title="{html.escape(t)}">{html.escape(n)}</a>' for n, u, t in FAMILY[:-1])
