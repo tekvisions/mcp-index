@@ -351,11 +351,11 @@ h1 .new:not(.d-move){margin-left:12px}
 :where(main p,main li,main dd,main td) a:where(:not(.btn,.chip,.link,.btn-line,.copy)),.d-desc a,.run-note a,.cell-link,.ai-file a{color:var(--acc);text-decoration:underline;text-decoration-color:var(--accline);text-underline-offset:3px;text-decoration-thickness:1px}
 :where(main p,main li,main dd,main td) a:where(:not(.btn,.chip,.link,.btn-line,.copy)):hover,.d-desc a:hover,.run-note a:hover,.cell-link:hover,.ai-file a:hover,.jobs a:hover{text-decoration-color:currentColor}
 .inl:hover{text-decoration-color:currentColor}
-/* footer: brand + 4 link columns, trust row, sister sites, base row (kymatahealth.com structure) */
+/* footer: brand + 5 link columns, trust row, sister sites, base row (kymatahealth.com structure) */
 .ft-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,3fr);gap:40px;padding-top:56px;padding-bottom:32px}
 .ft-brand{min-width:0}.ft-tag{color:var(--ink2);font-size:15px;line-height:1.6;margin-top:14px;max-width:320px}
 .ft-snap{margin-top:16px}
-.ft-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.ft-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px}
 .ft-list{display:flex;flex-direction:column;align-items:flex-start}
 .ft-cols a{display:inline-flex;align-items:center;min-height:32px;color:var(--ink2);font-size:14px;line-height:1.35}
 .ft-cols a:hover,.ft-cols a:focus-visible{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accline);text-underline-offset:3px}

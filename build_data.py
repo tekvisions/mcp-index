@@ -950,7 +950,7 @@ def _inspector(s, e):
     return f'<section class="d-card insp" id="capabilities"><h2 class="d-h">Tools, prompts and resources</h2>{body}</section>'
 
 
-def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None, descriptions=None, pool=None, day=None, force_index=False):
+def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, titles=None, descriptions=None, pool=None, day=None, force_index=False, topics=None):
     """Static-generate /s/<slug>/index.html for every server — the SEO surface.
     Reuses the hub's exact header/nav/footer/theme (style.css). Shared head/footer
     built once for speed; only the per-server body is templated in the loop.
@@ -1407,9 +1407,15 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<span class="n muted" style="font-size:13.5px;flex:none">{e(alt_metric(x))}</span></a>'
             for x in (alts or [])[:3])
         alt_card = f'<div class="card"><b>Alternatives</b><div style="margin-top:8px">{alt_rows}</div></div>'
+        hub_rows = "".join(
+            f'<a href="/servers/{e(hs)}/" style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--line)">'
+            f'<b style="font-size:15px;min-width:0">{e(hl)} MCP servers</b><span class="n muted" style="font-size:13.5px;flex:none">{hn:,}</span></a>'
+            for hs, hl, hn in ((topics or {}).get(name) or [])[:3])
+        hub_card = f'<div class="card"><b>Product hubs</b><div style="margin-top:8px">{hub_rows}</div></div>' if hub_rows else ""
+
         aside = ('<aside class="stack" aria-label="Trust and access" style="position:sticky;top:84px">'
                  f'<div class="card"><b>Trust &amp; access</b><dl class="kv" style="margin-top:14px">{"".join(trust)}</dl></div>'
-                 f'{momentum}{alt_card}</aside>')
+                 f'{momentum}{alt_card}{hub_card}</aside>')
         body = (
             '<main class="detail"><div class="wrap">'
             '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><i>/</i>'
