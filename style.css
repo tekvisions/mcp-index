@@ -620,7 +620,7 @@ pre.code+.run-head,pre.code+.note+.run-head{margin-top:16px}.run-head+pre.code{m
 @media(max-width:640px){.w.br,.quick-install .code .w.br,.code .tx .w.br,pre.code .w.br{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;max-width:100%}}
 button.copy.cbtn,button.cbtn.copy{min-width:6em} /* wide enough for the Copied label so the button does not jump */
 /* one-click installs + bottom share bar (server pages) */
-.oneclick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.oneclick[hidden]{display:none}
+.oneclick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .share-bar{display:flex;flex-direction:column;gap:12px}
 .shr-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
 .shr-t{font-size:15px}

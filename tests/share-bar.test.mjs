@@ -26,10 +26,20 @@ test('share links point at each network with the canonical URL and title', () =>
   assert.equal(l.email, `mailto:?subject=${t}&body=${u}`);
 });
 
-test('one-click links are built from the Cursor JSON and the VS Code line', () => {
+test('VS Code line uses code --add-mcp with the same declaration', () => {
+  const g = boot();
+  const local = {mcpServers: {pw: {command: 'npx', args: ['-y', '@playwright/mcp'], env: {KEY: '<KEY>'}}}};
+  assert.equal(g.vscodeLine(JSON.stringify(local)), `code --add-mcp '{"name":"pw","command":"npx","args":["-y","@playwright/mcp"],"env":{"KEY":"<KEY>"}}'`);
+  const http = {mcpServers: {acme: {url: 'https://mcp.acme.com/mcp', headers: {'X-Api-Key': '<X-Api-Key>'}}}};
+  assert.equal(g.vscodeLine(JSON.stringify(http)), `code --add-mcp '{"name":"acme","type":"http","url":"https://mcp.acme.com/mcp","headers":{"X-Api-Key":"<X-Api-Key>"}}'`);
+  const sse = {mcpServers: {acme: {url: 'https://mcp.acme.com/sse'}}};
+  assert.equal(g.vscodeLine(JSON.stringify(sse)), `code --add-mcp '{"name":"acme","type":"sse","url":"https://mcp.acme.com/sse"}'`);
+  assert.equal(g.vscodeLine(`{"mcpServers":{"x":{"command":"it's"}}}`), null); // a quote would break the shell line
+});
+
+test('one-click links are built from the Cursor JSON', () => {
   const cfg = {mcpServers: {pw: {command: 'npx', args: ['-y', '@playwright/mcp']}}};
-  const vs = `code --add-mcp '{"name":"pw","command":"npx","args":["-y","@playwright/mcp"]}'`;
-  const o = boot().oneClick(JSON.stringify(cfg, null, 2), vs);
+  const o = boot().oneClick(JSON.stringify(cfg, null, 2));
   const cursor = new URL(o.cursor);
   assert.equal(cursor.origin + cursor.pathname, 'https://cursor.com/en/install-mcp');
   assert.equal(cursor.searchParams.get('name'), 'pw');
@@ -41,6 +51,7 @@ test('one-click links are built from the Cursor JSON and the VS Code line', () =
   assert.deepEqual(JSON.parse(decodeURIComponent(inner.slice('vscode:mcp/install?'.length))), {name: 'pw', command: 'npx', args: ['-y', '@playwright/mcp']});
 });
 
-test('one-click returns null on anything that is not a usable config', () => {
-  assert.equal(boot().oneClick('Settings → MCP servers', 'nope'), null);
+test('one-click and VS Code return null on anything that is not a usable config', () => {
+  assert.equal(boot().oneClick('Settings → MCP servers'), null);
+  assert.equal(boot().vscodeLine('{"mcpServers":{}}'), null);
 });

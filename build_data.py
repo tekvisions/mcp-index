@@ -501,11 +501,6 @@ _RUNNERS = {"npm": ("npx", lambda c: ["-y", c]), "pypi": ("uvx", lambda c: [c]),
             "oci": ("docker", lambda c: ["run", "-i", "--rm", c])}
 
 
-def _vscode_line(cfg):
-    """VS Code's own CLI form (code --add-mcp '<json>'), per code.visualstudio.com/docs/copilot/customization/mcp-servers."""
-    return "code --add-mcp '" + json.dumps(cfg, separators=(",", ":")) + "'"
-
-
 def client_setup(server):
     """Per-client setup derived only from registry declarations. Returns None when a
     safe, complete snippet cannot be built (unknown runner, required arguments,
@@ -544,10 +539,6 @@ def client_setup(server):
                 oc["headers"] = {n: f"<{n}>" for n in required}
             blocks.append(("OpenCode (opencode.json)", json.dumps({"mcp": {key: oc}}, indent=2)))
             blocks.append(("ChatGPT", f"Settings → MCP servers → Add server\nName: {key}\nType: Streamable HTTP\nURL: {url}" + (f"\nHeaders: " + ", ".join(required) if required else "") + "\nSave, then Restart (Authenticate if it asks you to sign in)."))
-        vs = {"name": key, "type": "http" if remote["type"] == "streamable-http" else "sse", "url": url}
-        if required:
-            vs["headers"] = {n: f"<{n}>" for n in required}
-        blocks.append(("VS Code", _vscode_line(vs)))
         return {"kind": "remote", "key": key, "headers": headers, "transport": remote["type"], "blocks": blocks}
     for pkg in server.get("packages") or []:
         if not isinstance(pkg, dict) or (pkg.get("transport") or {}).get("type") != "stdio":
@@ -583,8 +574,7 @@ def client_setup(server):
             ("Gemini CLI", "gemini mcp add " + "".join(f"-e {n}=<{n}> " for n in required) + f"{key} {line}"),
             ("OpenCode", f"opencode mcp add {key}{env_flags} -- {line}"),
             ("OpenCode (opencode.json)", json.dumps({"mcp": {key: oc}}, indent=2)),
-            ("ChatGPT", f"Settings → MCP servers → Add server\nName: {key}\nType: STDIO\nCommand: {line}" + (f"\nEnvironment: " + ", ".join(required) if required else "") + "\nSave, then Restart."),
-            ("VS Code", _vscode_line({"name": key, **cfg}))]}
+            ("ChatGPT", f"Settings → MCP servers → Add server\nName: {key}\nType: STDIO\nCommand: {line}" + (f"\nEnvironment: " + ", ".join(required) if required else "") + "\nSave, then Restart.")]}
     return None
 
 
@@ -874,7 +864,6 @@ def _answer_summary(s, title, name, transport, version, setup=None):
 QUICK_APPS = (
     ("Claude Code", ("Claude Code",), ""),
     ("Cursor", ("Claude Desktop / Cursor (mcpServers JSON)", "Cursor (mcpServers JSON)"), ""),
-    ("VS Code", ("VS Code",), ""),
     ("Codex", ("Codex CLI", "Codex (~/.codex/config.toml)"), ""),
     ("ChatGPT", ("ChatGPT",), ""),
     ("Gemini", ("Gemini CLI",), ""),
@@ -915,29 +904,7 @@ def _quick_install(setup, e, attr):
             f'<button class="copy" type="button" aria-label="Copy {attr(n)} install">{shell.ICON_COPY}<span class="hide-m">Copy</span></button></div>'
             + (f'<p class="note">{e(note)}</p>' if note else "") + "</div>")
     panels = "".join(panels)
-    # one-click buttons: site.js builds both links from the Cursor JSON and VS Code line above, so the
-    # markup is the same on every page (the packed pages share one deflate dictionary)
-    oneclick = ONECLICK if cursor and "VS Code" in blocks else ""
-    return f'<div class="quick-install"><div class="tabs tw" role="group" aria-label="Install by AI app">{tabs}</div>{panels}{oneclick}</div>'
-
-
-ONECLICK = ('<div class="oneclick" hidden><a class="btn-line" data-oneclick="cursor" href="#install" target="_blank" rel="noopener nofollow">Add to Cursor</a>'
-            '<a class="btn-line" data-oneclick="vscode" href="#install" target="_blank" rel="noopener nofollow">Install in VS Code</a></div>')
-
-# Bottom-of-page share bar, modelled on kymatahealth.com article pages. Identical on every page; site.js
-# adds the icons and the URLs (canonical link + h1) and shows the native Share button where supported.
-SHARE_NETS = (("native", "Share", "Share"), ("copy", "Copy link", "Copy link"), ("x", "Share on X", ""), ("linkedin", "Share on LinkedIn", ""),
-              ("reddit", "Share on Reddit", ""), ("hn", "Share on Hacker News", ""), ("facebook", "Share on Facebook", ""), ("email", "Share by email", ""))
-SHARE_BAR = (
-    '<section class="d-card share-bar" aria-label="Share this server"><div class="shr-row"><b class="shr-t">Share this server</b>'
-    '<div class="shr" role="group" aria-label="Share links">'
-    + "".join(f'<button type="button" class="shr-b{" shr-w" if txt else ""}" data-share="{k}" aria-label="{lab}" title="{lab}"{" hidden" if k == "native" else ""}>'
-              + (f'<span>{txt}</span>' if txt else "") + '</button>' for k, lab, txt in SHARE_NETS)
-    + '<span class="shr-toast" role="status" aria-live="polite"></span></div></div>'
-    '<p class="shr-own">Maintain this server? This page rebuilds every day from its '
-    '<a href="https://modelcontextprotocol.io/registry/about" target="_blank" rel="noopener">official MCP registry</a> entry, so publishing a new version updates it. '
-    'Something wrong or missing? <a data-report href="mailto:contact@kymatalabs.com?subject=getmcpindex%20listing%20correction">Report a problem</a>.</p></section>'
-)
+    return f'<div class="quick-install"><div class="tabs tw" role="group" aria-label="Install by AI app">{tabs}</div>{panels}</div>'
 
 
 def _access_badges(name, transport, setup, server=None):
@@ -1478,7 +1445,6 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'{alts_html or ""}'
             f'{faq_html}'
             f'{embed_block}'
-            f'{SHARE_BAR}'
             '<div class="d-meta">'
             f'<div>Published · <b>{e(shell.human_day(s.get("published_at") or ""))}</b></div>'
             f'<div>Updated · <b>{e(shell.human_day(s.get("updated_at") or ""))}</b></div>'

@@ -3,9 +3,6 @@ a maintainer/report line, and category pages that lead with the most used server
 import json, re, tempfile, pathlib, unittest
 import build_data, hubs
 
-NETWORKS = ("native", "copy", "x", "linkedin", "reddit", "hn", "facebook", "email")
-
-
 def srv(name, title, npm=None, cat='Browser Automation', **kw):
     row = {'name': name, 'title': title, 'description': f'{title} does a thing', 'transport': 'Local',
            'updated_at': '2026-12-01T00:00:00Z', 'slug': re.sub('[^a-z0-9]+', '-', name.lower()).strip('-'),
@@ -21,60 +18,25 @@ def render(rows):
     return pages
 
 
-def share_bar(page):
-    m = re.search(r'<section class="d-card share-bar".*?</section>', page, re.S)
-    return m.group(0) if m else ""
+class DetailPageBytes(unittest.TestCase):
+    """The share bar, report line, VS Code tab and one-click buttons are built by site.js. Server pages are
+    packed against one shared deflate dictionary that cannot reach the bottom of a page, so the same
+    markup rendered server-side cost ~650 B per page: a Dec 4 capture went from 151 MB to 208 MB of
+    pages.bin and failed the function budget (227 MB > 220 MB)."""
 
-
-class ShareBar(unittest.TestCase):
-    def test_every_server_page_has_the_share_bar_after_the_faq(self):
+    def test_server_html_carries_none_of_the_client_built_parts(self):
         page = render([srv('io.github.acme/one', 'One', 10)])['io-github-acme-one']
-        bar = share_bar(page)
-        self.assertTrue(bar, "no share bar")
-        for n in NETWORKS:
-            self.assertIn(f'data-share="{n}"', bar)
-        self.assertLess(page.index('id="faq"'), page.index('share-bar'))
-        self.assertLess(page.index('share-bar'), page.index('class="d-meta"'))
-        self.assertIn('role="status"', bar)  # copy-link toast is announced
+        self.assertIn('id="faq"', page)
+        self.assertIn('class="d-meta"', page)
+        self.assertIn('<script src="/site.js" defer>', page)
+        for marker in ('data-share', 'oneclick', 'code --add-mcp', 'share-bar'):
+            self.assertNotIn(marker, page)
 
-    def test_native_share_starts_hidden_and_buttons_have_labels(self):
-        bar = share_bar(render([srv('io.github.acme/one', 'One')])['io-github-acme-one'])
-        self.assertRegex(bar, r'<button[^>]*data-share="native"[^>]*hidden')
-        for b in re.findall(r'<button[^>]*data-share="[^"]+"[^>]*>', bar):
-            self.assertIn('aria-label="', b)
-
-    def test_share_markup_is_identical_on_every_page(self):
-        # the packed detail pages are deflated against one shared page: identical markup costs ~0 bytes
-        pages = render([srv('io.github.acme/one', 'One'), srv('com.beta/two', 'Two Server')])
-        self.assertEqual(share_bar(pages['io-github-acme-one']), share_bar(pages['com-beta-two']))
-
-    def test_report_and_maintainer_links(self):
-        bar = share_bar(render([srv('io.github.acme/one', 'One')])['io-github-acme-one'])
-        self.assertIn('data-report', bar)
-        self.assertIn('mailto:contact@kymatalabs.com', bar)
-        self.assertIn('https://modelcontextprotocol.io/registry', bar)
-
-
-class VSCodeInstall(unittest.TestCase):
-    def test_local_package_gets_a_vscode_add_mcp_line(self):
-        b = dict(build_data.client_setup(srv('io.github.acme/one', 'One'))['blocks'])
-        line = b['VS Code']
-        self.assertTrue(line.startswith("code --add-mcp '") and line.endswith("'"))
-        self.assertEqual(json.loads(line[len("code --add-mcp '"):-1]), {'name': 'one', 'command': 'npx', 'args': ['-y', '@acme/one']})
-
-    def test_remote_gets_type_http_and_required_headers(self):
-        b = dict(build_data.client_setup({'name': 'com.acme/api', 'remotes': [{'type': 'streamable-http', 'url': 'https://mcp.acme.com/mcp', 'headers': [{'name': 'X-Api-Key', 'isRequired': True}]}]})['blocks'])
-        cfg = json.loads(b['VS Code'][len("code --add-mcp '"):-1])
-        self.assertEqual(cfg, {'name': 'acme', 'type': 'http', 'url': 'https://mcp.acme.com/mcp', 'headers': {'X-Api-Key': '<X-Api-Key>'}})
-
-    def test_quick_install_has_vscode_tab_and_one_click_row(self):
+    def test_six_install_tabs_on_phones(self):
+        # VS Code is added after Cursor by site.js; Windsurf and Claude Desktop hide on phones so 6 tabs fill 2 rows of 3
         page = render([srv('io.github.acme/one', 'One')])['io-github-acme-one']
-        start = page.index('id="install"')
-        quick = page[start:page.index('</section>', start)]
-        self.assertIn('>VS Code</button>', quick)
-        self.assertRegex(quick, r'<div class="oneclick" hidden>')
-        self.assertIn('data-oneclick="cursor"', quick)
-        self.assertIn('data-oneclick="vscode"', quick)
+        self.assertIn('class="qtab hide-m" data-qtab="5">Windsurf<', page)
+        self.assertIn('class="qtab hide-m" data-qtab="6">Claude Desktop<', page)
 
 
 class CategoryMostUsed(unittest.TestCase):

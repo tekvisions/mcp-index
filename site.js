@@ -213,34 +213,54 @@
       email: "mailto:?subject=" + t + "&body=" + u
     };
   }
-  function oneClick(cursorJson, vscodeLine) {
-    try {
-      var servers = JSON.parse(cursorJson).mcpServers, name = Object.keys(servers)[0];
-      var m = /^code --add-mcp '(.*)'$/.exec(vscodeLine || ""); if (!name || !m) return null;
-      JSON.parse(m[1]);
-      return {
-        cursor: "https://cursor.com/en/install-mcp?name=" + enc(name) + "&config=" + enc(window.btoa(unescape(enc(JSON.stringify(servers[name]))))),
-        vscode: "https://insiders.vscode.dev/redirect?url=" + enc("vscode:mcp/install?" + enc(m[1]))
-      };
-    } catch (x) { return null; }
+  function firstServer(cursorJson) {
+    try { var all = JSON.parse(cursorJson).mcpServers, name = Object.keys(all)[0]; return name ? { name: name, cfg: all[name] } : null; } catch (x) { return null; }
   }
-  window.gmiShare = { links: links, oneClick: oneClick };
+  /* VS Code's own CLI form, from the same mcpServers declaration (code.visualstudio.com/docs/copilot/customization/mcp-servers) */
+  function vscodeObj(s) {
+    var c = s.cfg, o = { name: s.name };
+    if (c.url) { o.type = /\/sse\/?$/.test(c.url) ? "sse" : "http"; o.url = c.url; if (c.headers) o.headers = c.headers; }
+    else { o.command = c.command; if (c.args) o.args = c.args; if (c.env) o.env = c.env; }
+    return o;
+  }
+  function vscodeLine(cursorJson) {
+    var s = firstServer(cursorJson); if (!s) return null;
+    var j = JSON.stringify(vscodeObj(s));
+    return j.indexOf("'") >= 0 ? null : "code --add-mcp '" + j + "'";
+  }
+  function oneClick(cursorJson) {
+    var s = firstServer(cursorJson); if (!s) return null;
+    return {
+      cursor: "https://cursor.com/en/install-mcp?name=" + enc(s.name) + "&config=" + enc(window.btoa(unescape(enc(JSON.stringify(s.cfg))))),
+      vscode: "https://insiders.vscode.dev/redirect?url=" + enc("vscode:mcp/install?" + enc(JSON.stringify(vscodeObj(s))))
+    };
+  }
+  window.gmiShare = { links: links, oneClick: oneClick, vscodeLine: vscodeLine };
 
+  /* Built here, not in the page HTML: server pages are packed against one shared dictionary that cannot reach
+     the bottom of a page, so the same markup server-side cost ~650 B on each of 85k pages (see tests/test_share_bar.py). */
+  var NETS = [["native", "Share", "Share"], ["copy", "Copy link", "Copy link"], ["x", "Share on X"], ["linkedin", "Share on LinkedIn"],
+              ["reddit", "Share on Reddit"], ["hn", "Share on Hacker News"], ["facebook", "Share on Facebook"], ["email", "Share by email"]];
   function pageUrl() { var c = document.querySelector('link[rel="canonical"]'); return c ? c.href : location.href; }
-  function pageTitle() { var h = document.querySelector("h1"); var t = h ? h.textContent.trim() : document.title; return t + (/\bmcp\b/i.test(t) ? "" : " MCP server") + " on getmcpindex"; }
-  document.querySelectorAll("[data-share]").forEach(function (b) {
-    var k = b.getAttribute("data-share");
-    if (ICONS[k]) b.insertAdjacentHTML("afterbegin", ICONS[k]);
-    if (k === "native" && navigator.share) b.hidden = false;
-  });
-  document.querySelectorAll("a[data-report]").forEach(function (a) {
-    a.href = "mailto:contact@kymatalabs.com?subject=" + enc("getmcpindex listing correction: " + ((document.querySelector("h1") || {}).textContent || "").trim()) + "&body=" + enc(pageUrl() + "\n\nWhat is wrong or missing:\n");
-  });
+  function pageName() { var h = document.querySelector("h1"); return h ? h.textContent.trim() : document.title; }
+  function pageTitle() { var t = pageName(); return t + (/\bmcp\b/i.test(t) ? "" : " MCP server") + " on getmcpindex"; }
+  var detail = document.querySelector("main.detail .d-main"), meta = detail && detail.querySelector(".d-meta");
+  if (meta && meta.parentNode === detail) {
+    var bar = document.createElement("section");
+    bar.className = "d-card share-bar"; bar.setAttribute("aria-label", "Share this server");
+    bar.innerHTML = '<div class="shr-row"><b class="shr-t">Share this server</b><div class="shr" role="group" aria-label="Share links">'
+      + NETS.map(function (n) { return '<button type="button" class="shr-b' + (n[2] ? " shr-w" : "") + '" data-share="' + n[0] + '" aria-label="' + n[1] + '" title="' + n[1] + '"'
+        + (n[0] === "native" && !navigator.share ? " hidden" : "") + ">" + ICONS[n[0]] + (n[2] ? "<span>" + n[2] + "</span>" : "") + "</button>"; }).join("")
+      + '<span class="shr-toast" role="status" aria-live="polite"></span></div></div>'
+      + '<p class="shr-own">Maintain this server? This page rebuilds every day from its <a href="https://modelcontextprotocol.io/registry/about" target="_blank" rel="noopener">official MCP registry</a> entry, so publishing a new version updates it. '
+      + 'Something wrong or missing? <a data-report href="mailto:contact@kymatalabs.com?subject=' + enc("getmcpindex listing correction: " + pageName()) + "&body=" + enc(pageUrl() + "\n\nWhat is wrong or missing:\n") + '">Report a problem</a>.</p>';
+    detail.insertBefore(bar, meta);
+  }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-share]"); if (!b) return;
     var k = b.getAttribute("data-share"), url = pageUrl(), title = pageTitle();
     var toast = b.parentNode.querySelector(".shr-toast");
-    function say(t) { if (!toast) return; toast.textContent = t; toast.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(function () { toast.classList.remove("on"); toast.textContent = ""; }, 2000); }
+    function say(t) { if (!toast) return; toast.textContent = t; clearTimeout(toast._t); toast._t = setTimeout(function () { toast.textContent = ""; }, 2500); }
     if (k === "native") { if (navigator.share) navigator.share({ title: title, url: url }).catch(function () {}); return; }
     if (k === "copy") {
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function () { legacy(url); }); else legacy(url);
@@ -250,17 +270,28 @@
     if (k === "email") { location.href = href; say("Opening your email app"); return; }
     window.open(href, "_blank", "noopener,width=640,height=640");
   });
+
+  /* quick install: a VS Code tab after Cursor, and one-click Cursor / VS Code buttons, from the Cursor JSON */
   document.querySelectorAll(".quick-install").forEach(function (box) {
-    var row = box.querySelector(".oneclick"); if (!row) return;
-    var cfg = null, vs = null;
-    box.querySelectorAll("[data-copy]").forEach(function (h) {
-      var t = h.getAttribute("data-copy");
-      if (!cfg && t.indexOf('"mcpServers"') >= 0) cfg = t;
-      if (!vs && t.indexOf("code --add-mcp ") === 0) vs = t;
-    });
-    var o = cfg && vs && oneClick(cfg, vs); if (!o) return;
-    row.querySelector('[data-oneclick="cursor"]').href = o.cursor;
-    row.querySelector('[data-oneclick="vscode"]').href = o.vscode;
-    row.hidden = false;
+    var json = null;
+    box.querySelectorAll("[data-copy]").forEach(function (h) { var t = h.getAttribute("data-copy"); if (!json && t.indexOf('"mcpServers"') >= 0) json = t; });
+    var line = json && vscodeLine(json), o = json && oneClick(json);
+    if (!line || !o) return;
+    var tabs = box.querySelector(".tabs"), panels = box.querySelectorAll(".qpanel"), cursorTab = null;
+    box.querySelectorAll(".qtab").forEach(function (t) { if (t.textContent.trim() === "Cursor") cursorTab = t; });
+    var i = String(panels.length), copyIcon = (box.querySelector(".copy svg") || { outerHTML: "" }).outerHTML;
+    var tab = document.createElement("button");
+    tab.type = "button"; tab.className = "qtab"; tab.setAttribute("data-qtab", i); tab.textContent = "VS Code";
+    tabs.insertBefore(tab, cursorTab ? cursorTab.nextSibling : null);
+    var panel = document.createElement("div");
+    panel.className = "qpanel"; panel.setAttribute("data-qpanel", i);
+    panel.innerHTML = '<div class="code" data-copy="' + esc(line) + '"><span class="pr">$</span><span class="tx" tabindex="0">' + esc(line) + '</span>'
+      + '<button class="copy" type="button" aria-label="Copy VS Code install">' + copyIcon + '<span class="hide-m">Copy</span></button></div>';
+    panels[panels.length - 1].parentNode.insertBefore(panel, panels[panels.length - 1].nextSibling);
+    var row = document.createElement("div");
+    row.className = "oneclick";
+    row.innerHTML = '<a class="btn-line" data-oneclick="cursor" href="' + esc(o.cursor) + '" target="_blank" rel="noopener nofollow">Add to Cursor</a>'
+      + '<a class="btn-line" data-oneclick="vscode" href="' + esc(o.vscode) + '" target="_blank" rel="noopener nofollow">Install in VS Code</a>';
+    box.appendChild(row);
   });
 })();
