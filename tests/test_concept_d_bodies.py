@@ -175,7 +175,10 @@ class UnportedBodies(unittest.TestCase):
         strip = strip[:strip.index("</div>")]
         for dup in ("GitHub stars", "forks", "Last commit", "npm downloads / week"):
             self.assertNotIn(dup, strip)
-        self.assertIn("License <b>Apache-2.0</b>", strip)
+        self.assertNotIn("License", strip)
+        self.assertNotIn("Apache-2.0", strip)
+        self.assertIn("Apache-2.0", page)  # the license still shows in Trust & access
+        self.assertIn("GitHub data fetched", page)
 
     def test_server_detail_sidebar_tabs_and_icons(self):
         data = _data()

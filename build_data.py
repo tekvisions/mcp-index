@@ -686,6 +686,8 @@ def display_name(title, name):
     """Readable server name. Publisher titles that are slug-shaped
     ("playwright-mcp", "mcp_aws_s3-server") become "Playwright MCP"; real titles stay."""
     base = re.sub(r"\s+", " ", (title or (name or "server").split("/")[-1])).strip()
+    if re.fullmatch(r"[a-z0-9]+(?:\.[a-z0-9]+)+", base):
+        return base  # a domain such as "ohmyho.st" is already a name
     if re.fullmatch(r"[a-z0-9]+(?:[-_.][a-z0-9]+)+|[a-z0-9]+", base):
         base = " ".join(_ACRONYMS.get(w, w.capitalize()) for w in re.split(r"[-_.]+", base) if w)
     return base
@@ -1248,19 +1250,17 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             setup_block = f'<section class="d-card run" id="setup"><h2 class="d-h">Set up in your MCP client</h2><p class="run-note">{e(setup["blocked"])}</p></section>'
 
         # ── popularity signals (GitHub + npm), each with its fetch date ──
-        # stars, forks, last commit and npm/week already show as stat cards above; this strip adds only what they don't
+        # stars, forks, last commit, npm/week and the license already show in the stat cards and Trust & access; this strip adds only the rank and an archived warning
         chips = []
-        if gh and isinstance(gh.get("stars"), int):
-            if gh.get("license"):
-                chips.append(f'<span class="stat">License <b>{e(gh["license"])}</b></span>')
-            if gh.get("archived"):
-                chips.append('<span class="stat warn">Repository archived</span>')
+        if gh and isinstance(gh.get("stars"), int) and gh.get("archived"):
+            chips.append('<span class="stat warn">Repository archived</span>')
         if isinstance(s.get("npm_weekly"), int):
             place = npm_rank.get(name)
             if place:
                 chips.append(f'<span class="stat"><b>#{place}</b> of {len(npm_order):,} by weekly npm installs</span>')
         notes = ([f'GitHub data fetched {e(shell.human_day(gh.get("fetched") or ""))}'] if gh else []) + ([f'npm: 7 days to {e(shell.human_day(s.get("npm_fetched") or ""))}'] if isinstance(s.get("npm_weekly"), int) else [])
-        signals_html = (f'<div class="d-stats" id="popularity">{"".join(chips)}</div><p class="run-note">{" · ".join(notes)}.</p>') if chips else ""
+        signals_html = ((f'<div class="d-stats" id="popularity">{"".join(chips)}</div>' if chips else "")
+                        + (f'<p class="run-note">{" · ".join(notes)}.</p>' if notes else ""))
 
         # ── facts grid (exactly 6 cells → clean 3×2; "Last updated" lives in the
         #    Freshness card, so it's omitted here to avoid a ragged 7th cell) ──
@@ -1549,7 +1549,7 @@ def main():
                 continue
             cur = {
                 "name": name,
-                "title": s.get("title") or name.split("/")[-1],
+                "title": display_name(s.get("title"), name),
                 "description": s.get("description", ""),
                 "version": s.get("version"),
                 "transport": transport_of(s),
