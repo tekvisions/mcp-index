@@ -129,6 +129,21 @@ for (const [bname, bt] of [['chromium', chromium], ['webkit', webkit]]) {
         if (ai && ai.ai !== ai.plain) fails.push(`${at} home: AI-app chips tinted differently from plain pills ${JSON.stringify(ai)}`);
       }
     }
+    // pass 3: install counts on AI-app hub cards sit at the card's right edge even when the badges wrap; guide sidebar chips are links
+    await go('/chatgpt/');
+    const cnt = await page.evaluate(() => [...document.querySelectorAll('.card .n.muted')].filter((n) => /\/wk/.test(n.textContent)).map((n) => {
+      const c = n.closest('.card'); const cs = getComputedStyle(c); return Math.round(c.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth) - n.getBoundingClientRect().right); }));
+    if (!cnt.length || cnt.some((d) => Math.abs(d) > 2)) fails.push(`${at} /chatgpt/: install counts not at the card edge (${cnt})`);
+    await go('/best-mcp-servers/');
+    const orphans = await page.evaluate(() => [...document.querySelectorAll('.kicker')].filter((k) => k.getClientRects().length).map((k) => {
+      const r = document.createRange(); r.selectNodeContents(k); const rows = {};
+      for (const q of r.getClientRects()) { const t = Math.round(q.top); rows[t] = Math.max(rows[t] || 0, q.right - q.left + (rows[t] ? 0 : 0)); }
+      const w = Object.entries(rows).sort((a, b) => a[0] - b[0]).map((e) => e[1]); return w.length > 1 && w[w.length - 1] < 0.3 * Math.max(...w) ? k.textContent.trim().slice(-20) : null; }).filter(Boolean));
+    if (orphans.length) fails.push(`${at} /best-mcp-servers/: kicker leaves an orphan word on its last line (${orphans})`);
+    await go('/guides/add-mcp-server-to-chatgpt/');
+    const gd = await page.evaluate(() => ({faq: document.querySelectorAll('.faq details').length, deadPills: [...document.querySelectorAll('span.pill')].length,
+      toc: [...document.querySelectorAll('.toc a')].filter((a) => !a.getAttribute('href')).length}));
+    if (!gd.faq || gd.deadPills || gd.toc) fails.push(`${at} guide: empty Questions, pills that are not links, or dead TOC entries ${JSON.stringify(gd)}`);
     await ctx.close();
   }
   await browser.close();

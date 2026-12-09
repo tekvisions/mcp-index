@@ -126,9 +126,9 @@ def write(static, data):
         f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">Updated weekly · npm installs, 7 days to {esc(shell.human_short(fetched))}</span>'
         '<h1>The best MCP servers, <em>ranked by real installs</em></h1>'
         f'<p class="lead" style="margin-top:14px">Top 10 of {listed_n:,} by weekly npm downloads. Remote-only servers have no npm count, so they appear in their own list below.</p></div>'
-        '<div class="scrollx" tabindex="0" aria-label="Filter the ranking" style="margin-top:24px"><span class="pill on">All</span>'
-        + "".join(f'<span class="pill ai">{esc(n)}</span>' for n in ("Claude Code", "Cursor", "Codex", "ChatGPT", "Gemini", "Windsurf"))
-        + '<span class="pill">Local</span><span class="pill">Remote</span><span class="pill">No auth</span></div>'
+        '<div class="scrollx" tabindex="0" aria-label="Install lines by AI app" style="margin-top:24px">'
+        + "".join(f'<a class="pill ai" href="/{slug}/">{esc(n)}</a>' for n, slug in (("Claude Code", "claude-code"), ("Cursor", "cursor"), ("Codex", "codex"), ("ChatGPT", "chatgpt"), ("Gemini", "gemini")))
+        + '</div>'
         + _rank_table(ranked)
         + '<p class="run-note rank-note">Counts are npm downloads per week. Install lines for each AI app are on each server page.</p>'
         + _stack(ranked)
@@ -144,6 +144,8 @@ def write(static, data):
             setup = client_setup(x) or {}
             blocks = dict(setup.get("blocks") or [])
             code = x.get("claude_code") if slug == "claude-code" and x.get("claude_code") else next((blocks[lab] for lab in labels if lab in blocks), None)
+            if code and slug == "chatgpt":
+                code = "\n".join(l for l in str(code).split("\n") if not l.startswith("Settings →")).strip()  # the menu path is said once, in the hero
             if code:
                 shown.append((x, code))
             if len(shown) == 5:
@@ -159,7 +161,7 @@ def write(static, data):
         ]
         template_lines = {
             "claude-code": ("claude mcp add --transport http NAME URL", "claude mcp add --transport stdio NAME -- npx -y PACKAGE"),
-            "cursor": ("npx -y PACKAGE",),
+            "cursor": ('{\n  "mcpServers": {\n    "NAME": {\n      "command": "npx",\n      "args": ["-y", "PACKAGE"]\n    }\n  }\n}',),
             "codex": ("codex mcp add NAME -- npx -y PACKAGE",),
             "chatgpt": ("Settings → MCP servers → Add server",),
             "gemini": ("gemini mcp add --transport http NAME URL",),
@@ -187,17 +189,18 @@ def write(static, data):
             title = esc(display_name(x.get("title"), x["name"]))
             return (f'<div class="card" style="min-width:0"><div class="chips" style="align-items:center;justify-content:space-between">'
                     f'<span class="chips" style="align-items:center"><b style="font-size:16px">{title}</b>{badge}</span>'
-                    f'<span class="n muted" style="font-size:14px">{x["npm_weekly"]:,}/wk</span></div>'
+                    f'<span class="n muted" style="font-size:14px;margin-left:auto">{x["npm_weekly"]:,}/wk</span></div>'
                     f'<div style="margin-top:12px">{code_block(code)}</div></div>')
         examples = (f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>Most installed with a {esc(name)} line</h2></div></div><div class="stack">'
                     + "".join(example_card(x, code) for x, code in shown) + "</div></div>") if shown else "<p>No server in this snapshot has both a weekly npm count and a ready command for this app.</p>"
-        line_card = f'<div class="card"><b>Add any server in one line</b>{templates}</div>' if templates else ""
+        line_title = "Add any server in one line" if slug in ("claude-code", "codex", "gemini") else f"Add any server in {esc(name)}"
+        line_card = f'<div class="card"><b>{line_title}</b>{templates}</div>' if templates else ""
         lead = ("Every server here has a ready claude mcp add line. Copy, paste, then check with /mcp."
                 if slug == "claude-code" else how)
         body = (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">AI app hub</span>'
                 f'<h1>MCP servers for {esc(name)}</h1>'
                 f'<p class="lead" style="margin-top:14px">{esc(lead)}</p></div>'
-                + (f'<div class="card" style="margin-top:24px;border-color:var(--accline)"><b>Add any server in one line</b>{templates}'
+                + (f'<div class="card" style="margin-top:24px;border-color:var(--accline)"><b>{line_title}</b>{templates}'
                    f'<a class="link" href="{guide}" style="margin-top:12px;display:inline-flex">Full setup guide →</a></div>' if templates else "")
                 + examples
                 + '<section class="d-card" id="faq"><h2 class="d-h">Questions</h2>'

@@ -1,6 +1,6 @@
 """Offline presentation candidate. Does not collect data or release the publication hold."""
 import hashlib,html,json,pathlib,re
-from build_data import assign_slugs, install_command, client_setup
+from build_data import assign_slugs, install_command, client_setup, display_name
 import shell
 from shell import SUFFIX
 PAGE_SIZE=120
@@ -34,7 +34,7 @@ def _terminal(top,e):
   badge=f'<span class="badge">{e(feat.get("transport") or "Listed")}</span>'
   code='<p class="mono dim">No Claude Code line is stored for this server.</p>'
  return ('<div class="card hide-m termcard"><div class="termbar"><i></i><i></i><i></i><span>~/project · claude</span></div>'
-         f'<div class="termpad"><div class="termhead"><div><b>{e(feat.get("title") or "")}</b><div class="mono dim">{e(feat.get("name") or "")}</div></div>'
+         f'<div class="termpad"><div class="termhead"><div><b>{e(display_name(feat.get("title"),feat.get("name")) if feat.get("title") else "")}</b><div class="mono dim">{e(feat.get("name") or "")}</div></div>'
          f'{badge}</div>'
          '<div class="tabs"><span class="on">Claude Code</span><span>Cursor</span><span>Codex</span><span>ChatGPT</span><span>Gemini</span></div>'
          +code+'</div></div>')
@@ -59,9 +59,9 @@ def home_sections(text,data,total):
    if x.get('auth_badge'):
     badge+=('<span class="badge b-warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>'
             + e(x['auth_badge']) + '</span>')
-   cmd=install_command(x); copy=(f'<button class="cbtn copy" type="button" data-copy="{e(cmd)}" aria-label="Install {e(x["title"])}">{shell.ICON_COPY}Install</button>') if cmd else ''
+   cmd=install_command(x); copy=(f'<button class="cbtn copy" type="button" data-copy="{e(cmd)}" aria-label="Install {e(display_name(x["title"],x.get("name")))}">{shell.ICON_COPY}Install</button>') if cmd else ''
    return (f'<div class="rank" data-rank="{i}" data-terms="{e(terms)}"><span class="no{" top" if i<3 else ""}">{i+1:02d}</span>'
-           f'<div style="min-width:0"><div class="chips">{(f'<a class="rk-name" href="/s/{e(x["slug"])}">{e(x["title"])}</a>' if x.get("slug") else f'<b>{e(x["title"])}</b>')}{badge}</div><p class="d">{e(x.get("description") or "")}</p>'
+           f'<div style="min-width:0"><div class="chips">{(f'<a class="rk-name" href="/s/{e(x["slug"])}">{e(display_name(x["title"],x.get("name")))}</a>' if x.get("slug") else f'<b>{e(display_name(x["title"],x.get("name")))}</b>')}{badge}</div><p class="d">{e(x.get("description") or "")}</p>'
            f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
            f'<div class="hide-m mono dim">{e(x.get("name") or "")}</div>'
            f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim" style="font-size:13px">/wk</span></span>{copy}</div></div>')
@@ -77,7 +77,7 @@ def home_sections(text,data,total):
  cats=[c for c,_ in sorted((data.get('category_counts') or {}).items(),key=lambda x:-x[1]) if c!='Other']
  counts=data.get('category_counts') or {}
  jobs=''.join(f'<a class="chip" href="/category/{category_slug(c)}/">{e(c)}<span class="n">{counts[c]:,}</span></a>' for c in cats[:8])+(f'<a class="chip" href="/categories/">All {len(cats)} categories</a>' if cats else '')
- cards=''.join(f'<a class="card" href="/s/{e(x["slug"])}"><b>{e(x["title"])}</b><span>{x["npm_weekly"]:,} npm / week</span></a>' for x in top[:3])
+ cards=''.join(f'<a class="card" href="/s/{e(x["slug"])}"><b>{e(display_name(x["title"],x.get("name")))}</b><span>{x["npm_weekly"]:,} npm / week</span></a>' for x in top[:3])
  if not cards:cards='<p>No weekly npm counts in this snapshot, so this box does not guess a stack.</p>'
  return text.replace('<!--home:jobs-->',jobs).replace('<!--home:stack-->',cards)
 def shell_parts(text, late=False):
@@ -118,7 +118,7 @@ def render(root,template):
    esc=lambda k:html.escape(str(x.get(k) or ''),quote=True)
    when=str(x.get('updated_at') or '')
    stamp=f'Updated <time datetime="{esc("updated_at")}">{html.escape(when[:10])}</time>' if when else 'Update date not recorded'
-   cards.append(f'<a class="row" href="/s/{esc("slug")}"><div class="nm"><h3>{esc("title")}</h3><div class="ns">{esc("name")}</div><p>{esc("description")}</p></div><div class="cat">{esc("category")}</div><div class="health">{stamp}</div><div class="cat tcell">{esc("transport")}</div></a>')
+   cards.append(f'<a class="row" href="/s/{esc("slug")}"><div class="nm"><h3>{html.escape(display_name(x.get("title"),x.get("name")),quote=True)}</h3><div class="ns">{esc("name")}</div><p>{esc("description")}</p></div><div class="cat">{esc("category")}</div><div class="health">{stamp}</div><div class="cat tcell">{esc("transport")}</div></a>')
   visible=sorted({1,pages,*range(max(1,page-2),min(pages,page+2)+1)})
   link=lambda n,label:f'<a class="chip" href="{("/" if n==1 else "/catalog/"+str(n)+"/")}"'+(' aria-current="page"' if n==page else '')+f'>{label}</a>'
   links=([link(page-1,'Previous')] if page>1 else [])

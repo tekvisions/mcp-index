@@ -118,7 +118,7 @@ def make_row(server,meta,now):
  if published:
   try:pd=(now-datetime.datetime.fromisoformat(published.replace('Z','+00:00'))).total_seconds()/86400
   except (ValueError,TypeError):raise ReleaseError('Invalid publication timestamp')
- row={'name':name,'title':title,'description':desc,'version':server.get('version'),'registry_status':meta['status'],'status_message':meta.get('statusMessage'),
+ row={'name':name,'title':legacy.display_name(title,name),'description':desc,'version':server.get('version'),'registry_status':meta['status'],'status_message':meta.get('statusMessage'),
       'transport':legacy.transport_of(server),'registries':legacy.registries(server),
       'pkg_ids':{x['registryType']:x['identifier'] for x in packages if isinstance(x.get('registryType'),str) and isinstance(x.get('identifier'),str)},
       'packages':packages,'remotes':remotes,'repository':legacy.safe_url((server.get('repository') or {}).get('url')) if isinstance(server.get('repository'),dict) else None,
