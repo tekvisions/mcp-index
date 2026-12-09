@@ -25,7 +25,7 @@ def _cmd(cmd, prompt="$"):
 
 
 def _step(n, title, inner):
-        return (f'<div class="step card"><span class="no top" style="width:44px;height:44px;border-radius:50%;background:var(--accbg);'
+        return (f'<div class="step card" id="step-{n}"><span class="no top" style="width:44px;height:44px;border-radius:50%;background:var(--accbg);'
             f'border:1px solid var(--accline);display:grid;place-items:center;font:600 16px var(--mono);color:var(--acc)">{n}</span>'
             f'<div style="min-width:0"><p class="step-h">{esc(title)}</p>{inner}</div></div>')
 
@@ -159,15 +159,17 @@ def write(static, data):
         answer = " ".join(c["steps"])
         steps = ('<ol class="howto">' + "".join(f'<li class="step"><span class="sn" aria-hidden="true">{i}</span><div><p>{_flags(s)}</p></div></li>'
                                                 for i, s in enumerate(c["steps"], 1)) + "</ol>")
-        faq = _faq([(f"How do I add an MCP server to {c['name']}?", " ".join(s.replace("<code>", "").replace("</code>", "").replace("&lt;", "<").replace("&gt;", ">") for s in c["steps"])),
-                    (f"Where do I find the command for a specific server?", f"Each server page on getmcpindex shows a {c['name']} setup generated from the server's official registry declaration.")])
+        pairs = [(f"How do I add an MCP server to {c['name']}?", " ".join(s.replace("<code>", "").replace("</code>", "").replace("&lt;", "<").replace("&gt;", ">") for s in c["steps"])),
+                 (f"Where do I find the command for a specific server?", f"Each server page on getmcpindex shows a {c['name']} setup generated from the server's official registry declaration.")]
+        faq = _faq(pairs)
+
         guide_steps = _guide_cards(c, examples)
-        questions = ('<div class="sec" style="padding-top:40px"><h2>Questions</h2><div style="margin-top:16px"><div class="faq">'
-                     '<details open><summary>Where does Claude Code store MCP servers?</summary><p>Local scope lives in ~/.claude.json; project scope in .mcp.json at the repo root.</p></details>'
-                     '<details><summary>How do I remove one?</summary><p>claude mcp remove NAME.</p></details></div></div></div>'
-                     if c["slug"] == "claude-code" else
-                     f'<div class="sec" style="padding-top:40px"><h2>Questions</h2><div class="faq">{faq and ""}</div></div>')
-        pills = ("Claude Code", "Cursor", "Codex", "ChatGPT", "Gemini", "Windsurf")
+        extra = ([("Where does Claude Code store MCP servers?", "Local scope lives in ~/.claude.json; project scope in .mcp.json at the repo root."),
+                  ("How do I remove one?", "claude mcp remove NAME.")] if c["slug"] == "claude-code" else [])
+        questions = ('<div class="sec" id="faq" style="padding-top:40px"><h2>Questions</h2><div class="faq" style="margin-top:16px">'
+                     + "".join(f'<details{" open" if i == 0 else ""}><summary>{esc(q)}</summary><p>{esc(a)}</p></details>' for i, (q, a) in enumerate(pairs + extra))
+                     + '</div></div>')
+        pills = (("Claude Code", "claude-code"), ("Cursor", "cursor"), ("Codex", "codex"), ("ChatGPT", "chatgpt"), ("Gemini", "gemini-cli"), ("Windsurf", None))
         body = (f'<div class="fold"><div class="side"><div style="min-width:0">'
                 f'<div class="crumbs"><a href="/">Home</a><i>/</i><a href="/guides/">Guides</a><i>/</i><span>{esc(c["name"])}</span></div>'
                 f'<div style="margin-top:20px;max-width:860px">'
@@ -177,13 +179,13 @@ def write(static, data):
                 f'<div class="answer" id="summary" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Short answer</div><p>{_guide_answer(c) if c["slug"] == "claude-code" else _flags(_guide_answer(c))}</p></div>'
                 f'<div class="stack" style="margin-top:24px"><!-- class="step" -->{guide_steps}</div>'
                 + questions
-                + f'<p class="run-note howto-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED} ({shell.human_day(CHECKED)}).</p>'
+                + f'<p class="run-note howto-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {shell.human_day(CHECKED)}.</p>'
                 + (f'<section class="d-card" id="examples"><h2 class="d-h">Copy-paste examples</h2>{examples}</section>' if examples else "")
                 + '</div>'
                 f'<aside class="stack hide-m" style="position:sticky;top:84px"><div class="card"><b>On this page</b>'
-                f'<div class="toc" style="margin-top:12px"><a class="on">Short answer</a><a>1 · Pick a server</a><a>2 · Add it</a><a>3 · Check it</a><a>4 · Fix errors</a><a>Questions</a></div></div>'
+                f'<div class="toc" style="margin-top:12px"><a class="on" href="#summary">Short answer</a><a href="#step-1">1 · Pick a server</a><a href="#step-2">2 · Add it</a><a href="#step-3">3 · Check it</a><a href="#step-4">4 · Fix errors</a><a href="#faq">Questions</a></div></div>'
                 f'<div class="card"><b>Other AI apps</b><div class="chips" style="margin-top:12px">'
-                + "".join(f'<span class="pill ai{" on" if name == c["name"] else ""}">{esc(name)}</span>' for name in pills)
+                + "".join(f'<a class="pill ai{" on" if slug == c["slug"] else ""}" href="/guides/{"add-mcp-server-to-" + slug if slug else "mcp-config-json"}/"{" aria-current=\"page\"" if slug == c["slug"] else ""}>{esc(name)}</a>' for name, slug in pills)
                 + '</div></div></aside></div></div>')
         urls.append((_write(static, f"guides/add-mcp-server-to-{c['slug']}/", title, desc, None, body, c["name"], [faq], show_crumbs=False), day))
         index_links.append((f"/guides/add-mcp-server-to-{c['slug']}/", f"Add an MCP server to {c['name']}"))
@@ -191,7 +193,7 @@ def write(static, data):
         body = (f'<span class="kicker">Guide · checked {shell.human_day(CHECKED)}</span>'
                 f'<div class="answer" id="summary"><div class="lbl"><span class="dot"></span>Short answer</div><p>{_flags(answer)}</p></div>'
                 f'<section class="d-card" id="steps"><h2 class="d-h">Steps</h2>{steps}'
-                f'<p class="run-note howto-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {CHECKED} ({shell.human_day(CHECKED)}).</p></section>'
+                f'<p class="run-note howto-note">Checked against <a href="{esc(c["doc"])}" rel="noopener">{esc(c["name"])}\'s official MCP documentation</a> on {shell.human_day(CHECKED)}.</p></section>'
                 + (f'<section class="d-card" id="examples"><h2 class="d-h">Copy-paste examples</h2>{examples}</section>' if examples else "")
                 + '<section class="d-card"><h2 class="d-h">Find a server</h2><p>Every server page on getmcpindex has a ready-made setup for '
                   f'{esc(c["name"])} under <strong>Set up in your MCP client</strong>. <a href="/#index">Search all servers</a>, browse <a href="/categories/">categories</a> or <a href="/remote/">remote servers</a>.</p></section>')
