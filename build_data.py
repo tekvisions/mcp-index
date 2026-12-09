@@ -867,7 +867,7 @@ QUICK_APPS = (
     ("Codex", ("Codex CLI", "Codex (~/.codex/config.toml)"), ""),
     ("ChatGPT", ("ChatGPT",), ""),
     ("Gemini", ("Gemini CLI",), ""),
-    ("Windsurf", (), ""),
+    ("Windsurf", (), " hide-m"),
     ("Claude Desktop", ("Claude Desktop / Cursor (mcpServers JSON)",), " hide-m"),
 )
 

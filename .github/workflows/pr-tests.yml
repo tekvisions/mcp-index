@@ -30,3 +30,4 @@ jobs:
           node tests/e2e/layout-rules.mjs _site
           node tests/e2e/controls.mjs _site
           node tests/e2e/cls-fonts.mjs _site
+          node tests/e2e/share-bar.mjs _site
