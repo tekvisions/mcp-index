@@ -37,6 +37,8 @@ MIN_DESCRIPTION=40
 # extended detail pages. 220 MB stays 30 MB under the 250 MB function limit.
 MAX_PACKAGE_BYTES=300_000_000
 MAX_FUNCTION_BYTES=220_000_000
+DICT_BYTES=32768  # zlib zdict and deflate window
+DICT_SCAN=64  # rendered pages to look through for one that fits the dictionary whole
 MAX_FILES=1600
 # Former production hosts: every path 308s to the same path on the canonical host (site move).
 # Per-deployment *-techtalevisions-projects.vercel.app URLs are untouched so candidates stay verifiable.
@@ -280,13 +282,27 @@ def build(capture,out,root=ROOT,signals=None):
  badges=legacy.generate_badges(data['servers'],str(static));legacy.generate_feed(data,badges,str(static));legacy.generate_rss(data,str(static))
  pages={};route_status={};offset=0;dictionary=None
  by_slug={x['slug']:x for x in data['servers']}
+ pending=[]
  with (func/'pages.bin').open('w+b') as packed:
   def append_page(slug,body,row,state):
-   nonlocal offset,dictionary
+   nonlocal dictionary
    if not isinstance(body,bytes) or len(body)>1_000_000:raise ReleaseError('Detail page exceeds bound')
    if dictionary is None:
-    if slug!=data['servers'][0]['slug']:raise ReleaseError('Unexpected first rendered identity')
-    dictionary=body[-32768:];(func/'dictionary.bin').write_bytes(dictionary)
+    if not pending and slug!=data['servers'][0]['slug']:raise ReleaseError('Unexpected first rendered identity')
+    # Deflate reaches back only 32 KB, so the shared dictionary must be one whole page: a long top page's
+    # last 32 KB drops the shared <head>/header and every page packs ~3x larger (Dec 8: 129 MB -> 298 MB).
+    pending.append((slug,body,row,state))
+    if len(body)<=DICT_BYTES or len(pending)>=DICT_SCAN:settle()
+    return
+   pack_page(slug,body,row,state)
+  def settle():
+   nonlocal dictionary
+   dictionary=next((b for _,b,_,_ in pending if len(b)<=DICT_BYTES),None) or pending[0][1][:DICT_BYTES//2]+pending[0][1][-DICT_BYTES//2:]
+   (func/'dictionary.bin').write_bytes(dictionary)
+   for item in pending:pack_page(*item)
+   pending.clear()
+  def pack_page(slug,body,row,state):
+   nonlocal offset
    body=body.replace(b'checks freshness.',b'checks recorded update timestamps, not runtime health.')
    body=body.replace(b'Updated daily from the official registry',b'Last successful snapshot: '+data['generated_at'].encode())
    encoder=zlib.compressobj(9,zlib.DEFLATED,-15,zdict=dictionary);zipped=encoder.compress(body)+encoder.flush()
@@ -294,6 +310,7 @@ def build(capture,out,root=ROOT,signals=None):
    if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
   titles=legacy.unique_titles(data['servers']+data['extended']);descs=legacy.unique_descriptions(data['servers']+data['extended'])
   legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],force_index=True,topics=topic_map)
+  if pending:settle()
   ext_by_slug={x['slug']:x for x in data['extended']}
   if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],topics=topic_map)
   for slug,row in sorted(history['routes'].items()):
