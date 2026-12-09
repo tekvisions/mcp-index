@@ -79,7 +79,7 @@ class TabsMarkup(unittest.TestCase):
         page = next(iter(seen.values()))
         tabs = _re.findall(r'<button[^>]*role="tab"[^>]*>([^<]+)</button>', page)
         self.assertEqual(tabs, ['Claude Code', 'Claude Desktop / Cursor', 'Codex', 'Gemini CLI', 'OpenCode', 'ChatGPT', 'VS Code'])
-        self.assertEqual(page.count('role="tabpanel"'), 6)
+        self.assertEqual(page.count('role="tabpanel"'), 7)
         self.assertEqual(page.count('aria-selected="true"'), 1)
         self.assertRegex(page.split('</head>')[0], r"classList\.add\(['\"]js['\"]\)")
         self.assertIn('codex mcp add acme-mcp', page)  # non-default panels are still in the HTML
