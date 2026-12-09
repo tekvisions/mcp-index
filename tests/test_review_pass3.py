@@ -76,6 +76,24 @@ class Review(unittest.TestCase):
         self.assertIn("Settings → MCP servers → Add server", t)  # still said once in the hero
         self.assertIn("margin-left:auto", re.search(r'<span class="n muted"[^>]*>[\d,]+/wk', cards).group(0), "install count floats left when the badges wrap")
 
+    def test_oauth_badge_has_one_colour_on_every_page_type(self):
+        seen = set()
+        for p in self.site.rglob("*.html"):
+            for cls in re.findall(r'<span class="(badge[^"]*)">(?:<svg[^>]*>(?:(?!</svg>).)*</svg>)?OAuth</span>', p.read_text(), flags=re.S):
+                seen.add(cls)
+        self.assertTrue(seen, "fixture shows no OAuth badge")
+        self.assertEqual(seen, {"badge b-warn"}, "OAuth is tinted differently on different pages")
+
+    def test_cursor_hub_hero_shows_the_json_shape_not_a_shell_prompt(self):
+        t = self.page("cursor/index.html")
+        hero = t[t.index("<b>Add any server in Cursor</b>"):]
+        hero = hero[:hero.index("Full setup guide")]
+        self.assertIn("mcpServers", hero)
+        self.assertNotIn('<span class="pr">$</span>', hero)
+
+    def test_kickers_balance_their_lines(self):
+        self.assertRegex((ROOT / "style.css").read_text(), r"\.kicker\{[^}]*text-wrap:balance")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -161,7 +161,7 @@ def write(static, data):
         ]
         template_lines = {
             "claude-code": ("claude mcp add --transport http NAME URL", "claude mcp add --transport stdio NAME -- npx -y PACKAGE"),
-            "cursor": ("npx -y PACKAGE",),
+            "cursor": ('{\n  "mcpServers": {\n    "NAME": {\n      "command": "npx",\n      "args": ["-y", "PACKAGE"]\n    }\n  }\n}',),
             "codex": ("codex mcp add NAME -- npx -y PACKAGE",),
             "chatgpt": ("Settings → MCP servers → Add server",),
             "gemini": ("gemini mcp add --transport http NAME URL",),

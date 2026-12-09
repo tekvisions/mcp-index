@@ -497,7 +497,7 @@ def _topic_body(label, rows, faq_html):
     def auth(x):
         if x.get("auth_badge"):
             lock = shell.ICON_LOCK.replace("7.5-2", "8 0v4")
-            tone = "b-ai" if x["auth_badge"] == "OAuth" else "b-warn"
+            tone = "b-warn"
             return f'<span class="badge {tone}">{lock}{esc(x["auth_badge"])}</span>'
         if x.get("no_auth"):
             return f'<span class="badge b-ok">{shell.ICON_LOCK}No auth</span>'
