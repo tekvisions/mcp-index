@@ -112,6 +112,17 @@ def row(x):
             f'<div class="cat">{esc(x.get("transport"))}</div><div class="health">{stamp}</div><div class="cat tcell"></div></a>')
 
 
+def used_row(x):
+    """A category row ranked by weekly npm installs: the count replaces the update date."""
+    html = row(x)
+    a, b = html.index('<div class="health">'), html.index('<div class="cat tcell">')
+    return html[:a] + f'<div class="health">{int(x["npm_weekly"]):,} npm installs / week</div>' + html[b:]
+
+
+def most_used(rows, cap=10):
+    return sorted((x for x in rows if isinstance(x.get("npm_weekly"), int) and x["npm_weekly"] > 0), key=lambda x: -x["npm_weekly"])[:cap]
+
+
 def groups(data):
     out = {}
     for state, rows in (("listed", data["servers"]), ("extended", data.get("extended") or [])):
@@ -151,8 +162,12 @@ def write(static, data):
                  f'{remote:,} remote (hosted) and {local:,} local (stdio). '
                  + (f'Another {len(ext):,} were last updated 31–120 days ago and still declare a source repository and install details. ' if ext else '')
                  + 'Categories are inferred from each server\'s name and description; servers are listed newest registry update first, not ranked by quality.</p>')
+        top = most_used(listed + ext)
         body = (f'<h1>{esc(c)} MCP servers</h1>{intro}'
-                f'<section class="d-card" id="recent"><h2 class="d-h">Updated in the last 30 days <span class="d-h-n">{n:,}</span></h2>'
+                + (f'<section class="d-card" id="most-used"><h2 class="d-h">Most used this week</h2>'
+                   f'<div class="rows">{"".join(used_row(x) for x in top)}</div>'
+                   '<p class="run-note">Ranked by npm installs in the last 7 days; servers without an npm package are not counted. Installs are not a quality or safety review.</p></section>' if top else '')
+                + f'<section class="d-card" id="recent"><h2 class="d-h">Updated in the last 30 days <span class="d-h-n">{n:,}</span></h2>'
                 f'<div class="rows">{"".join(row(x) for x in listed[:LISTED_CAP])}</div>'
                 + (f'<p class="run-note">Showing the {LISTED_CAP} most recently updated. <a href="/#index">Search and filter all {n:,}</a>.</p>' if n > LISTED_CAP else '')
                 + '</section>'

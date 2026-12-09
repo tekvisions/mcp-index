@@ -78,7 +78,7 @@ class TabsMarkup(unittest.TestCase):
         generate_details({'servers': [server]}, None, set(), page_sink=lambda slug, body: seen.setdefault(slug, body.decode()))
         page = next(iter(seen.values()))
         tabs = _re.findall(r'<button[^>]*role="tab"[^>]*>([^<]+)</button>', page)
-        self.assertEqual(tabs, ['Claude Code', 'Claude Desktop / Cursor', 'Codex', 'Gemini CLI', 'OpenCode', 'ChatGPT'])
+        self.assertEqual(tabs, ['Claude Code', 'Claude Desktop / Cursor', 'Codex', 'Gemini CLI', 'OpenCode', 'ChatGPT', 'VS Code'])
         self.assertEqual(page.count('role="tabpanel"'), 6)
         self.assertEqual(page.count('aria-selected="true"'), 1)
         self.assertRegex(page.split('</head>')[0], r"classList\.add\(['\"]js['\"]\)")
