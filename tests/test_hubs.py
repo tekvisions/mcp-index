@@ -40,6 +40,18 @@ class Hubs(unittest.TestCase):
             self.assertFalse((pathlib.Path(d) / 'category/other').exists())
 
 
+    def test_category_pages_mark_categories_in_nav_and_describe_the_real_order(self):
+        used = dict(srv('com.example/pg', 'PG', 'Query PostgreSQL with read-only SQL', 'Local'), npm_weekly=500)
+        data = {'generated_date': '2026-12-01', 'server_count': 2, 'servers': [used, srv('org.example/mysql', 'My', 'MySQL database access')], 'extended': []}
+        with tempfile.TemporaryDirectory() as d:
+            hubs.write(d, data)
+            page = (pathlib.Path(d) / 'category/databases/index.html').read_text()
+            self.assertIn('<a href="/categories/" aria-current="page" class="on">Categories</a>', page)
+            self.assertIn('id="most-used"', page)
+            intro = re.search(r'<p class="d-desc">(.*?)</p>', page).group(1)
+            self.assertIn('most used this week first', intro)
+            self.assertNotIn('servers are listed newest registry update first', intro)
+
     def test_topic_pages_label_vendor_namespace_without_ranking_claims(self):
         rows = [srv('io.github.github/github-mcp-server', 'GitHub', 'Manage GitHub issues and pull requests'),
                 srv('io.github.someone/gh-helper', 'GH helper', 'Search GitHub code', 'Local')] + \

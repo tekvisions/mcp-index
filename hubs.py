@@ -58,7 +58,7 @@ def page(title, desc, canonical, crumbs, body, extra_ld=(), late_dock=False, sho
     cut = body.find("</h1>")
     heading, rest = (body[:cut + 5], body[cut + 5:]) if body.startswith("<h1>") and cut > 0 else ("", body)
     path = canonical.replace(SITE, "")
-    active = "/" if path.startswith("/servers/") else next((u for _, u in shell.NAV if u != "/" and path.startswith(u.rstrip("/"))), "")
+    active = "/" if path.startswith("/servers/") else "/categories/" if path.startswith("/category/") else next((u for _, u in shell.NAV if u != "/" and path.startswith(u.rstrip("/"))), "")
     return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
             f"<title>{esc(title)}</title><meta name=\"description\" content=\"{esc(desc)}\"><link rel=\"canonical\" href=\"{esc(canonical)}\">"
             f"<meta property=\"og:title\" content=\"{esc(title)}\"><meta property=\"og:description\" content=\"{esc(desc)}\"><meta property=\"og:type\" content=\"website\">"
@@ -160,9 +160,11 @@ def write(static, data):
         desc = clamp(f"{n:,} {c} MCP servers in the official MCP registry as of {day}: {remote:,} remote and {local:,} local, each with its install command or endpoint and update date.")
         intro = (f'<p class="d-desc"><strong>As of {esc(day)}, the official MCP registry lists {n:,} active {esc(c)} MCP servers updated in the last 30 days</strong>: '
                  f'{remote:,} remote (hosted) and {local:,} local (stdio). '
-                 + (f'Another {len(ext):,} were last updated 31–120 days ago and still declare a source repository and install details. ' if ext else '')
-                 + 'Categories are inferred from each server\'s name and description; servers are listed newest registry update first, not ranked by quality.</p>')
+                 + (f'Another {len(ext):,} were last updated 31–120 days ago and still declare a source repository and install details. ' if ext else ''))
         top = most_used(listed + ext)
+        order = ('the page lists the most used this week first (by npm installs), then every server by newest registry update. Neither order is a quality ranking.' if top
+                 else 'servers are listed newest registry update first, not ranked by quality.')
+        intro += f'Categories are inferred from each server\'s name and description; {order}</p>'
         body = (f'<h1>{esc(c)} MCP servers</h1>{intro}'
                 + (f'<section class="d-card" id="most-used"><h2 class="d-h">Most used this week</h2>'
                    f'<div class="rows">{"".join(used_row(x) for x in top)}</div>'

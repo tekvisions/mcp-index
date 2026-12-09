@@ -15,7 +15,10 @@ CARDS = {
 
 def font(name, size, weight=400):
     f = ImageFont.truetype(str(ROOT/'.build-assets'/'fonts'/name), size)
-    axes = f.get_variation_axes()
+    try:
+        axes = f.get_variation_axes()
+    except OSError:  # static font (Instrument Serif): nothing to set
+        return f
     values = []
     for axis in axes:
         label = axis['name'].decode().lower()
@@ -25,32 +28,38 @@ def font(name, size, weight=400):
     return f
 
 def render(data, output):
+    """Dark Forge share card: the site's orange "/" mark, get/mcp/index wordmark and Instrument Serif headline."""
     card=CARDS[SITE]
     entries=data.get(card['key'])
     if not isinstance(entries,list) or not entries:
         raise ValueError('A non-empty current public catalog snapshot is required')
     count=len(entries)
-    ink='#191714'; accent='#c84808'; teal='#007f7b'; muted='#7d776b'
-    img=Image.new('RGB',(1200,630),'#f5f2eb'); d=ImageDraw.Draw(img)
-    d.arc((-60,187,1280,757),188,355,fill='#ebe6dd',width=1)
-    d.arc((-240,250,1440,910),190,350,fill='#eee9e1',width=1)
-    d.ellipse((81,78,119,116),outline=ink,width=2)
-    d.ellipse((91,88,109,106),fill=accent)
-    d.text((136,81),card['name'],font=font('fraunces.ttf',28,600),fill=ink,anchor='lt')
-    kicker=card['kicker']; kfont=font('jetbrainsmono.ttf',15,500); x=80
-    for char in '● '+kicker:
-        d.text((x,180),char,font=kfont,fill=teal,anchor='lt'); x+=d.textlength(char,font=kfont)+2
-    title_size=86
-    while title_size>58:
-        regular=font('fraunces.ttf',title_size); italic=font('fraunces-italic.ttf',title_size)
-        if max(sum(d.textlength(v,font=italic if i==1 else regular) for i,v in enumerate(line)) for line in card['lines'])<=1040:break
-        title_size-=1
-    for row,line in enumerate(card['lines']):
-        x=80; y=224+row*94
-        for i,value in enumerate(line):
-            f=italic if i==1 else regular;d.text((x,y),value,font=f,fill=accent if i==1 else ink,anchor='lt');x+=d.textlength(value,font=f)
+    bg=(13,12,11); ink='#F7F5F0'; ink2='#BDB5AC'; muted='#9A9188'; accent='#FF6B2C'; ok='#34D399'; line='#2E2A27'
+    img=Image.new('RGB',(1200,630),bg)
+    glow=Image.new('L',(1200,630),0); g=ImageDraw.Draw(glow)
+    for i in range(60):  # soft orange wash, top left (the hero glow)
+        r=520-i*8; g.ellipse((160-r*1.4,130-r*.7,160+r*1.4,130+r*.7),fill=int(46*i/60))
+    img.paste(Image.new('RGB',(1200,630),(255,107,44)),(0,0),glow.point(lambda v:int(v*.75)))
+    d=ImageDraw.Draw(img)
+    d.rounded_rectangle((80,72,132,124),radius=12,fill=accent)
+    d.line((112,86,100,110),fill='#1A0B03',width=6); d.ellipse((109,83,115,89),fill='#1A0B03'); d.ellipse((97,107,103,113),fill='#1A0B03')
+    wm=font('instrumentserif.ttf',44); x=150
+    for part in ('get','/','mcp','/','index'):
+        d.text((x,98),part,font=wm,fill=accent if part=='/' else ink,anchor='lm'); x+=d.textlength(part,font=wm)
+    kfont=font('jetbrainsmono.ttf',16,600)
+    d.ellipse((80,183,90,193),fill=ok)
+    d.text((102,188),'OFFICIAL MCP REGISTRY · READ DAILY',font=kfont,fill=ok,anchor='lm')
+    size=104
+    while size>64:
+        reg=font('instrumentserif.ttf',size); ita=font('instrumentserif-italic.ttf',size)
+        if d.textlength('The searchable ',font=reg)+d.textlength('official',font=ita)+d.textlength(' MCP',font=reg)<=1040:break
+        size-=2
+    y=222; x=80
+    for value,f in (('The searchable ',reg),('official',ita),(' MCP',reg)):
+        d.text((x,y),value,font=f,fill=accent if f is ita else ink,anchor='lt'); x+=d.textlength(value,font=f)
+    d.text((80,y+size*1.02),'registry.',font=reg,fill=ink,anchor='lt')
     description=card['description'].format(count=f'{count:,}')
-    mono=font('jetbrainsmono.ttf',22)
+    mono=font('jetbrainsmono.ttf',21)
     lines=[];current=''
     for word in description.split():
         candidate=(current+' '+word).strip()
@@ -58,13 +67,14 @@ def render(data, output):
         else:current=candidate
     if current:lines.append(current)
     if len(lines)>3:raise ValueError('Card description exceeds its reserved layout')
-    for i,line in enumerate(lines):d.text((80,421+i*31),line,font=mono,fill=ink,anchor='lt')
+    for i,text in enumerate(lines):d.text((80,452+i*30),text,font=mono,fill=ink2,anchor='lt')
+    d.line((80,532,1120,532),fill=line,width=1)
     footer=font('jetbrainsmono.ttf',16)
-    d.text((80,540),'A Kymata Labs product',font=footer,fill=muted,anchor='lt')
+    d.text((80,560),'A Kymata Labs product',font=footer,fill=muted,anchor='lt')
     host_font=font('jetbrainsmono.ttf',16,600);host=card['host']
-    d.text((1120-d.textlength(host,font=host_font),540),host,font=host_font,fill=accent,anchor='lt')
+    d.text((1120-d.textlength(host,font=host_font),560),host,font=host_font,fill=accent,anchor='lt')
     meta=PngImagePlugin.PngInfo();meta.add_text('Title',card['name']);meta.add_text('Description',description);meta.add_text('CanonicalURL','https://'+host+'/');meta.add_text('Publisher','Kymata Labs LLC')
-    output=Path(output);tmp=output.with_suffix('.tmp.png');img.save(tmp,pnginfo=meta);tmp.replace(output)
+    output=Path(output);tmp=output.with_suffix('.tmp.png');img.save(tmp,pnginfo=meta,optimize=True);tmp.replace(output)
     return {'site':SITE,'count':count,'size':[1200,630],'canonical':'https://'+host+'/','description':description}
 
 if __name__=='__main__':

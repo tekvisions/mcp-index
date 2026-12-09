@@ -1,0 +1,106 @@
+/**
+ * Design polish rules from the Dec 8 2026 A+ audit, Chromium + WebKit, 390 and 1280, dark and light.
+ *
+ *   node tests/e2e/design-polish.mjs <built-site-dir>
+ *   LIVE_BASE=https://getmcpindex.com node tests/e2e/design-polish.mjs
+ *
+ * Each rule is a visible defect the audit found: a clipped hero glow, wrapped footer labels, CTAs at
+ * different heights, hidden command text, browser-default chip fonts, a glued meta line, a missing
+ * brand mark on phones, and a nav that forgets where you are.
+ */
+import {createServer} from 'node:http';
+import {readFileSync, existsSync, statSync} from 'node:fs';
+import {extname, join, normalize} from 'node:path';
+import {chromium, webkit} from 'playwright';
+
+const SITE = process.argv[2];
+const LIVE = (process.env.LIVE_BASE || '').replace(/\/$/, '');
+const TYPES = {html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml', woff2: 'font/woff2', json: 'application/json'};
+let server = null, BASE = LIVE;
+if (!LIVE) {
+  server = await new Promise((ok) => { const s = createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname); if (p.endsWith('/')) p += 'index.html';
+    let f = normalize(join(SITE, p)); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+    if (!f.startsWith(normalize(SITE)) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); return res.end('missing'); }
+    res.writeHead(200, {'content-type': TYPES[extname(f).slice(1)] || 'application/octet-stream'}); res.end(readFileSync(f));
+  }); s.listen(0, '127.0.0.1', () => ok(s)); });
+  BASE = `http://127.0.0.1:${server.address().port}`;
+}
+const fails = [];
+const DETAIL = process.env.DETAIL_PATH || '/s/io-github-microsoft-playwright-mcp/';
+for (const [bname, bt] of [['chromium', chromium], ['webkit', webkit]]) {
+  const browser = await bt.launch();
+  for (const w of [390, 1280]) for (const theme of ['dark', 'light']) {
+    const at = `${bname} ${w} ${theme}`;
+    const ctx = await browser.newContext({viewport: {width: w, height: 900}, colorScheme: theme});
+    await ctx.route((u) => !u.href.startsWith(BASE), (r) => r.fulfill({status: 200, contentType: 'text/plain', body: ''}));
+    const page = await ctx.newPage();
+    const go = async (p) => { await page.goto(BASE + p, {waitUntil: 'load'}); await page.evaluate(() => document.fonts.ready); };
+
+    await go('/');
+    const hero = await page.evaluate(() => {
+      const s = document.querySelector('#home-hero'), amb = document.querySelector('#amb');
+      const ms = amb ? getComputedStyle(amb) : null;
+      return {overflow: s && getComputedStyle(s).overflowX, ambMask: ms ? (ms.maskImage || ms.webkitMaskImage || 'none') : 'n/a',
+        chipFonts: [...document.querySelectorAll('button.chip')].map((c) => getComputedStyle(c).fontSize)};
+    });
+    if (hero.overflow === 'hidden') fails.push(`${at} home: hero clips its glow into a box (overflow hidden)`);
+    if (hero.ambMask === 'none') fails.push(`${at} home: ambient canvas has hard edges (no mask)`);
+    if (hero.chipFonts.some((f) => f === '13.3333px')) fails.push(`${at} home: filter chips use the browser default button font`);
+
+    // footer labels sit on one line
+    const wrapped = await page.evaluate(() => [...document.querySelectorAll('.ft-cols a')].filter((a) => {
+      const r = document.createRange(); r.selectNodeContents(a); const lines = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+      return lines.size > 1;
+    }).map((a) => a.textContent.trim()));
+    if (w >= 1280 && wrapped.length) fails.push(`${at} footer: wrapped labels ${wrapped.join(', ')}`);
+
+    // brand mark visible on every width
+    const mk = await page.evaluate(() => [...document.querySelectorAll('.hd .logo .mk, .ft .logo .mk')].map((m) => m.getBoundingClientRect().width));
+    if (!mk.length || mk.some((x) => x < 20)) fails.push(`${at}: brand mark hidden (${mk})`);
+    const ovf = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (ovf > 0) fails.push(`${at} home: horizontal overflow ${ovf}`);
+
+    await go('/guides/');
+    const ctas = await page.evaluate(() => [...document.querySelectorAll('.gcards .card, .grid .card')].map((c) => {
+      const links = [...c.querySelectorAll('.link')].filter((a) => /Read guide/.test(a.textContent)); const r = c.getBoundingClientRect();
+      return links.length ? {top: Math.round(r.top), gap: Math.round(r.bottom - links[links.length - 1].getBoundingClientRect().bottom)} : null;
+    }).filter(Boolean));
+    const rows = {}; for (const c of ctas) (rows[c.top] ||= []).push(c.gap);
+    for (const [top, gaps] of Object.entries(rows)) if (Math.max(...gaps) - Math.min(...gaps) > 2) fails.push(`${at} guides: CTAs at different heights in row ${top} (${gaps})`);
+
+    await go('/guides/add-mcp-server-to-cursor/');
+    const steps = await page.evaluate(() => [...document.querySelectorAll('.step.card')].map((s) => {
+      const n = s.querySelector('.no'), h = s.querySelector('.step-h'); if (!n || !h) return null;
+      const a = n.getBoundingClientRect(), b = h.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom;
+    }).filter((x) => x !== null));
+    if (steps.some((x) => !x)) fails.push(`${at} guide: step number sits on its own row`);
+
+    await go('/category/browser-automation/');
+    const cat = await page.evaluate(() => {
+      const on = document.querySelector('.nav a.on'); const h1 = document.querySelector('main h1'); const p = h1 && h1.nextElementSibling;
+      const fs = p ? parseFloat(getComputedStyle(p).fontSize) : 16;
+      return {on: on && on.getAttribute('href'), gap: p ? Math.round(p.getBoundingClientRect().top - h1.getBoundingClientRect().bottom) : 99,
+        measure: p ? p.getBoundingClientRect().width / fs : 0};
+    });
+    const wrapsUsed = await page.evaluate(() => [...document.querySelectorAll('#most-used .health')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).length);
+    if (w >= 1280 && wrapsUsed) fails.push(`${at} category: ${wrapsUsed} most-used install counts wrap`);
+    if (w >= 1280 && cat.on !== '/categories/') fails.push(`${at} category: nav highlights ${cat.on}, not Categories`);
+    if (cat.gap < 12) fails.push(`${at} category: intro glued to the H1 (${cat.gap}px)`);
+    if (cat.measure > 46) fails.push(`${at} category: intro line too long (${cat.measure.toFixed(0)}em)`);
+
+    await go(DETAIL);
+    const d = await page.evaluate(() => {
+      const hidden = [...document.querySelectorAll('pre.code > code')].filter((c) => c.offsetParent && c.scrollWidth > c.clientWidth + 1).length;
+      const m = document.querySelector('.d-meta'); const prev = m && m.previousElementSibling;
+      return {hidden, metaGap: m && prev ? Math.round(m.getBoundingClientRect().top - prev.getBoundingClientRect().bottom) : 99};
+    });
+    if (d.hidden) fails.push(`${at} detail: ${d.hidden} code block(s) hide text behind the edge`);
+    if (d.metaGap < 12) fails.push(`${at} detail: meta line glued to the card above (${d.metaGap}px)`);
+    await ctx.close();
+  }
+  await browser.close();
+}
+if (server) server.close();
+console.log(JSON.stringify({fails}, null, 1));
+process.exit(fails.length ? 1 : 0);
