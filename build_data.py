@@ -1162,7 +1162,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
         actions_html = "".join(actions)
 
         lead = s.get("blurb") or desc
-        desc_html = f'<p class="lead d-desc" style="margin-top:16px;font-size:17px">{e(lead)}</p>' if lead else ""
+        desc_html = f'<p class="lead d-desc" style="margin-top:16px;font-size:18px">{e(lead)}</p>' if lead else ""
 
         # ── install / connect panel ──
         if snippet:
@@ -1248,20 +1248,17 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             setup_block = f'<section class="d-card run" id="setup"><h2 class="d-h">Set up in your MCP client</h2><p class="run-note">{e(setup["blocked"])}</p></section>'
 
         # ── popularity signals (GitHub + npm), each with its fetch date ──
+        # stars, forks, last commit and npm/week already show as stat cards above; this strip adds only what they don't
         chips = []
         if gh and isinstance(gh.get("stars"), int):
-            chips.append(f'<span class="stat"><b>{gh["stars"]:,}</b> GitHub stars</span>')
-            chips.append(f'<span class="stat"><b>{int(gh.get("forks") or 0):,}</b> forks</span>')
-            if gh.get("pushed_at"):
-                chips.append(f'<span class="stat">Last commit <b>{e(shell.human_day(gh["pushed_at"]))}</b></span>')
             if gh.get("license"):
                 chips.append(f'<span class="stat">License <b>{e(gh["license"])}</b></span>')
             if gh.get("archived"):
                 chips.append('<span class="stat warn">Repository archived</span>')
         if isinstance(s.get("npm_weekly"), int):
             place = npm_rank.get(name)
-            rank_txt = f' · #{place} of {len(npm_order)} with a weekly npm count' if place else ""
-            chips.append(f'<span class="stat"><b>{s["npm_weekly"]:,}</b> npm downloads / week{rank_txt}</span>')
+            if place:
+                chips.append(f'<span class="stat"><b>#{place}</b> of {len(npm_order):,} by weekly npm installs</span>')
         notes = ([f'GitHub data fetched {e(shell.human_day(gh.get("fetched") or ""))}'] if gh else []) + ([f'npm: 7 days to {e(shell.human_day(s.get("npm_fetched") or ""))}'] if isinstance(s.get("npm_weekly"), int) else [])
         signals_html = (f'<div class="d-stats" id="popularity">{"".join(chips)}</div><p class="run-note">{" · ".join(notes)}.</p>') if chips else ""
 
@@ -1404,12 +1401,12 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'<a href="/s/{e(x["slug"])}" style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--line)">'
             f'<span style="min-width:0"><b style="display:block;font-size:15px">{e(x.get("title") or x.get("name"))}</b>'
             f'<span class="mono dim" style="display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{e(x.get("name") or "")}</span></span>'
-            f'<span class="n muted" style="font-size:13.5px;flex:none">{e(alt_metric(x))}</span></a>'
+            f'<span class="n muted" style="font-size:13px;flex:none">{e(alt_metric(x))}</span></a>'
             for x in (alts or [])[:3])
         alt_card = f'<div class="card"><b>Alternatives</b><div style="margin-top:8px">{alt_rows}</div></div>'
         hub_rows = "".join(
             f'<a href="/servers/{e(hs)}/" style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--line)">'
-            f'<b style="font-size:15px;min-width:0">{e(hl)} MCP servers</b><span class="n muted" style="font-size:13.5px;flex:none">{hn:,}</span></a>'
+            f'<b style="font-size:15px;min-width:0">{e(hl)} MCP servers</b><span class="n muted" style="font-size:13px;flex:none">{hn:,}</span></a>'
             for hs, hl, hn in ((topics or {}).get(name) or [])[:3])
         hub_card = f'<div class="card"><b>Product hubs</b><div style="margin-top:8px">{hub_rows}</div></div>' if hub_rows else ""
 

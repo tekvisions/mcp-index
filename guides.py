@@ -60,7 +60,7 @@ def _guide_cards(c, examples):
     elif c["slug"] == "codex":
         sample, check, prompt = "codex mcp add context7 -- npx -y @upstash/context7-mcp", "codex mcp list", "$"
     elif c["slug"] == "chatgpt":
-        add = _cmd("Settings → MCP servers → Add", "›")
+        add = _cmd("Settings → MCP servers → Add server", "›")
         check, prompt = "Restart ChatGPT", "›"
     elif c["slug"] == "gemini-cli":
         sample, check, prompt = "gemini mcp add --transport http context7 https://mcp.context7.com/mcp", "gemini mcp list", "$"
@@ -263,7 +263,7 @@ def write(static, data):
     index_links.append(("/guides/free-mcp-servers/", "MCP servers with no API key"))
 
     hints = {"claude-code": "claude mcp add", "cursor": "~/.cursor/mcp.json", "codex": "codex mcp add",
-             "chatgpt": "Settings → Connectors", "gemini-cli": "gemini mcp add", "claude-desktop": "claude_desktop_config.json",
+             "chatgpt": "Settings → MCP servers", "gemini-cli": "gemini mcp add", "claude-desktop": "claude_desktop_config.json",
              "opencode": "opencode.json"}
     shown = [next(c for c in CLIENTS if c["slug"] == s) for s in ("claude-code", "cursor", "codex", "chatgpt", "gemini-cli")]
     cards = "".join(

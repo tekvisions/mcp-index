@@ -6,7 +6,8 @@
  *
  * Each rule is a visible defect the audit found: a clipped hero glow, wrapped footer labels, CTAs at
  * different heights, hidden command text, browser-default chip fonts, a glued meta line, a missing
- * brand mark on phones, and a nav that forgets where you are.
+ * brand mark on phones, and a nav that forgets where you are. Pass 2 adds one type scale, chip job
+ * links and AI-app chips that match plain pills.
  */
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, statSync} from 'node:fs';
@@ -97,6 +98,37 @@ for (const [bname, bt] of [['chromium', chromium], ['webkit', webkit]]) {
     });
     if (d.hidden) fails.push(`${at} detail: ${d.hidden} code block(s) hide text behind the edge`);
     if (d.metaGap < 12) fails.push(`${at} detail: meta line glued to the card above (${d.metaGap}px)`);
+    // pass 2: one type scale everywhere, job links as chips, AI-app chips match plain pills
+    const SCALE = [12, 13, 14, 15, 16, 18, 24, 28, 34, 44, 52, 64];
+    for (const p of ['/', '/?q=postgres', '/category/browser-automation/', DETAIL, '/best-mcp-servers/', '/categories/', '/guides/', '/guides/add-mcp-server-to-cursor/', '/about/', ...(LIVE ? [] : ['/404.html'])]) {
+      await go(p);
+      const off = await page.evaluate((scale) => {
+        const out = {};
+        for (const e of document.querySelectorAll('body *')) {
+          if (!e.getClientRects().length || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+          const fs = Math.round(parseFloat(getComputedStyle(e).fontSize) * 100) / 100;
+          if (!scale.includes(fs)) (out[fs] ||= e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : ''));
+        }
+        return out;
+      }, SCALE);
+      if (Object.keys(off).length) fails.push(`${at} ${p}: text sizes off the scale ${JSON.stringify(off)}`);
+      if (p === '/') {
+        const jobs = await page.evaluate(() => {
+          const box = document.querySelector('.jobs'); if (!box) return null;
+          const links = [...box.querySelectorAll('a')];
+          return {n: links.length, notChip: links.filter((a) => !a.classList.contains('chip')).length,
+            underlined: links.filter((a) => getComputedStyle(a).textDecorationLine.includes('underline')).length, slashes: / \/ /.test(box.textContent)};
+        });
+        if (!jobs || !jobs.n || jobs.notChip || jobs.underlined || jobs.slashes) fails.push(`${at} home: job links are not chips ${JSON.stringify(jobs)}`);
+        const ai = await page.evaluate(() => {
+          const a = document.querySelector('.pill.ai'); if (!a) return null;
+          const ref = document.createElement('span'); ref.className = 'pill'; ref.textContent = 'x'; a.parentElement.appendChild(ref);
+          const pick = (e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopColor, c.color].join(' '); };
+          const r = {ai: pick(a), plain: pick(ref)}; ref.remove(); return r;
+        });
+        if (ai && ai.ai !== ai.plain) fails.push(`${at} home: AI-app chips tinted differently from plain pills ${JSON.stringify(ai)}`);
+      }
+    }
     await ctx.close();
   }
   await browser.close();

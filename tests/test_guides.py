@@ -39,6 +39,16 @@ class Guides(unittest.TestCase):
             if p.parent.name != 'add-mcp-server-to-claude-code':
                 self.assertNotIn('--scope project</span> to share it', t, p.parent.name)
 
+    def test_chatgpt_path_matches_openai_docs_everywhere(self):
+        # learn.chatgpt.com/docs/extend/mcp, read 2026-12-08: desktop app Settings > MCP servers > Add server
+        d, _ = self.build()
+        idx = html.unescape((pathlib.Path(d) / 'guides/index.html').read_text())
+        gpt = html.unescape((pathlib.Path(d) / 'guides/add-mcp-server-to-chatgpt/index.html').read_text())
+        for t in (idx, gpt):
+            self.assertNotIn('Settings → Connectors', t)
+        self.assertIn('Settings → MCP servers', idx)
+        self.assertIn('Settings → MCP servers → Add server', gpt)
+
     def test_client_guides_use_real_server_snippets_and_link_official_docs(self):
         d, _ = self.build()
         cc = (pathlib.Path(d) / 'guides/add-mcp-server-to-claude-code/index.html').read_text()

@@ -52,6 +52,13 @@ class Hubs(unittest.TestCase):
             self.assertIn('most used this week first', intro)
             self.assertNotIn('servers are listed newest registry update first', intro)
 
+    def test_not_found_matches_show_readable_names_not_slugs(self):
+        hit = {'title': 'playwright-mcp', 'name': 'io.github.microsoft/playwright-mcp', 'slug': 'io-github-microsoft-playwright-mcp',
+               'description': 'Playwright Tools for MCP', 'transport': 'Local', 'updated': '2026-11-18'}
+        page = hubs.not_found({'generated_date': '2026-12-01', 'servers': [], 'not_found_hits': [hit]})
+        self.assertIn('<b>Playwright MCP</b>', page)
+        self.assertNotIn('<b>playwright-mcp</b>', page)
+
     def test_topic_pages_label_vendor_namespace_without_ranking_claims(self):
         rows = [srv('io.github.github/github-mcp-server', 'GitHub', 'Manage GitHub issues and pull requests'),
                 srv('io.github.someone/gh-helper', 'GH helper', 'Search GitHub code', 'Local')] + \
