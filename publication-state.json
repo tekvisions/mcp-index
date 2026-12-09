@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "candidate_verified_pending_promotion",
+  "status": "production_verified",
   "previous_id": "dpl_79UTHPxbSzKkd5q2TRSwekfskNpi",
   "pending_id": "dpl_D2UGcfifsUGbHThXTmdtC1pXh6fR",
   "pending_url": "https://mcp-index-lywot1vtd-techtalevisions-projects.vercel.app",
@@ -11,5 +11,6 @@
   "files": {
     "route-history.json": "3cc4d47eb48f6c303b4e5af19565dff5acc9141a5486fc34a16584a1123cff49",
     ".catalog-state.json.gz": "580f9c33df137673a696c04add17329ce6f81070617f462b5cfb15a74c4882fd"
-  }
+  },
+  "production_verification_sha256": "ac515514d5305fb5a2208aa2faa6fd5c4b7705be10863fea42833c44865a27cb"
 }
