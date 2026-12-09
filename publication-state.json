@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "candidate_verified_pending_promotion",
+  "status": "production_verified",
   "previous_id": "dpl_GPGhjkc3tYXcjGC25zstGzMAUGPp",
   "pending_id": "dpl_GkW1C27ZcRdAbsmN2dCDygmj9Ac8",
   "pending_url": "https://mcp-index-kx3nsaz1h-techtalevisions-projects.vercel.app",
@@ -11,5 +11,6 @@
   "files": {
     "route-history.json": "3b272cf1172f10348100b4c636f153470fa32f5bf47afc415b6661df9d5b6482",
     ".catalog-state.json.gz": "0bd6efe1f9db07f4a436d6137f4586bde502829886fe791d63ce854a4d9843a5"
-  }
+  },
+  "production_verification_sha256": "1bed1d1bdc6791dca8c278a1c7735ba755635a68ac9d65dd2a3430414f117b72"
 }
