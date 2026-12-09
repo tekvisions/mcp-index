@@ -699,7 +699,8 @@ def write_stats(static, data):
     desc = clamp(f"MCP registry statistics as of {day}: {total:,} server records, {listed:,} updated in 30 days, {pct(remote, listed)} remote, new servers per day and counts by category.")
     dataset = {"@context": "https://schema.org", "@type": "Dataset", "name": "State of the MCP registry", "description": lede, "url": url,
                "dateModified": at, "creator": {"@type": "Organization", "name": "Kymata Labs", "url": "https://kymatalabs.com/"},
-               "isBasedOn": "https://registry.modelcontextprotocol.io/", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "/stats.json"}]}
+               "isBasedOn": "https://registry.modelcontextprotocol.io/", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "/stats.json"}],
+               "license": SITE + "/terms/#reuse"}
     dest = static / "stats" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
     html_page = page(f"MCP Server Stats {day[:4]}: {listed:,} Servers Tracked" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("Registry statistics", url)], body, [dataset])

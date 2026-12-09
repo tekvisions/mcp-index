@@ -97,6 +97,23 @@ class Hubs(unittest.TestCase):
             self.assertIn('"@type":"Dataset"', page)
             self.assertLessEqual(len(html.unescape(re.search('<title>(.*?)</title>', page).group(1))), 60)
 
+    def test_stats_dataset_markup_has_license(self):
+        # Search Console, Dec 8 2026: Dataset on /stats/ is missing the recommended "license" field.
+        # The license must be an absolute URL to the site's own terms on reusing the data.
+        rows = [srv('a/one', 'One', 'Query PostgreSQL', 'Remote')]
+        data = {'generated_date': '2026-12-01', 'generated_at': '2026-12-01T05:15:34+00:00', 'server_count': 1, 'servers': rows, 'extended': [],
+                'registry_records': 10, 'deleted_count': 3, 'deprecated_count': 1, 'outside_window_count': 4, 'new_this_week': 1,
+                'category_counts': {'Databases': 1}}
+        with tempfile.TemporaryDirectory() as d:
+            hubs.write_stats(d, data)
+            page = (pathlib.Path(d) / 'stats/index.html').read_text()
+        blocks = [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)]
+        nodes = [n for b in blocks for n in (b if isinstance(b, list) else b.get('@graph', [b]))]
+        datasets = [n for n in nodes if n.get('@type') == 'Dataset']
+        self.assertEqual(len(datasets), 1)
+        for ds in datasets:
+            self.assertEqual(ds.get('license'), 'https://getmcpindex.com/terms/#reuse')
+
 if __name__ == '__main__':
     unittest.main()
 
