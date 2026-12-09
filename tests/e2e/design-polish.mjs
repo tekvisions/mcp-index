@@ -144,6 +144,15 @@ for (const [bname, bt] of [['chromium', chromium], ['webkit', webkit]]) {
     const gd = await page.evaluate(() => ({faq: document.querySelectorAll('.faq details').length, deadPills: [...document.querySelectorAll('span.pill')].length,
       toc: [...document.querySelectorAll('.toc a')].filter((a) => !a.getAttribute('href')).length}));
     if (!gd.faq || gd.deadPills || gd.toc) fails.push(`${at} guide: empty Questions, pills that are not links, or dead TOC entries ${JSON.stringify(gd)}`);
+    // pass 4: license once on server pages; AI-app hub list headings say "ready to paste"
+    await go(DETAIL);
+    const lic = await page.evaluate(() => [...document.querySelectorAll('dt')].filter((d) => d.textContent.trim() === 'License').length);
+    if (lic > 1) fails.push(`${at} detail: license shown ${lic} times`);
+    for (const hub of ['/chatgpt/', '/cursor/', '/claude-code/', '/codex/', '/gemini/']) {
+      await go(hub);
+      const h2 = await page.evaluate(() => [...document.querySelectorAll('h2')].map((h) => h.textContent.trim()).filter((t) => /^Most installed/.test(t)));
+      if (h2.some((t) => / line$/.test(t))) fails.push(`${at} ${hub}: list heading says "line" over pasted blocks (${h2})`);
+    }
     await ctx.close();
   }
   await browser.close();

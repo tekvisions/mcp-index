@@ -47,7 +47,6 @@ class Maintenance(unittest.TestCase):
         labels = [k for k, _, _ in sv.maintenance(row("x/a", github={"stars": 3}), "2026-12-02")]
         self.assertNotIn("License", labels)
         got = {k: (v, st) for k, v, st in sv.maintenance(row("x/a", github={"stars": 3, "license": None, "pushed_at": "2026-01-02", "fetched": "2026-12-02"}), "2026-12-02")}
-        self.assertEqual(got["License"], ("None detected by GitHub", "warn"))
         self.assertEqual(got["Last commit pushed"][1], "warn")  # over 180 days
         self.assertEqual(sv.maintenance(row("x/a", github={"stars": 3, "archived": True}), "2026-12-02")[1][2], "warn")
 
