@@ -75,7 +75,8 @@ def home_sections(text,data,total):
  text=text.replace('<!--home:ranking-->',ranking)
  from build_data import category_slug
  cats=[c for c,_ in sorted((data.get('category_counts') or {}).items(),key=lambda x:-x[1]) if c!='Other']
- jobs=' / '.join(f'<a href="/category/{category_slug(c)}/">{e(c)}</a>' for c in cats[:8])+(f' / <a class="all" href="/categories/">all {len(cats)}</a>' if cats else '')
+ counts=data.get('category_counts') or {}
+ jobs=''.join(f'<a class="chip" href="/category/{category_slug(c)}/">{e(c)}<span class="n">{counts[c]:,}</span></a>' for c in cats[:8])+(f'<a class="chip" href="/categories/">All {len(cats)} categories</a>' if cats else '')
  cards=''.join(f'<a class="card" href="/s/{e(x["slug"])}"><b>{e(x["title"])}</b><span>{x["npm_weekly"]:,} npm / week</span></a>' for x in top[:3])
  if not cards:cards='<p>No weekly npm counts in this snapshot, so this box does not guess a stack.</p>'
  return text.replace('<!--home:jobs-->',jobs).replace('<!--home:stack-->',cards)

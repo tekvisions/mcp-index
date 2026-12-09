@@ -62,7 +62,7 @@ class Home(unittest.TestCase):
         self.assertNotIn('canvas class="terrain"', home)
         self.assertIn('class="mk"', home)
         self.assertIn("Context7", home.split("termcard")[1])
-        self.assertIn('<a href="/category/browser-automation/">Browser Automation</a>', home)
+        self.assertRegex(home, r'<a class="chip" href="/category/browser-automation/">Browser Automation<span class="n">[0-9,]+</span></a>')
         self.assertNotIn('id="home-hero"', page2)
         self.assertNotIn('id="rank-h"', page2)
         hero = home.split('id="home-hero"')[1].split('id="rank-h"')[0]

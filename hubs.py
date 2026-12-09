@@ -80,7 +80,8 @@ def not_found(data=None):
             when = (x.get("updated") or x.get("updated_at") or "")[:10]
             cat = f'<div class="meta hide-m">{esc(x.get("category") or "")}</div>' if x.get("category") else ""
             date = f'<div class="meta r n dim" style="font-size:13px">{esc(when)}</div>' if when else ""
-            return (f'<a class="row" href="/s/{esc(x.get("slug") or "")}"><div class="nm"><b>{esc(x.get("title") or x.get("name"))}</b>'
+            from build_data import display_name
+            return (f'<a class="row" href="/s/{esc(x.get("slug") or "")}"><div class="nm"><b>{esc(display_name(x.get("title"), x.get("name")))}</b>'
                     f'<span class="id">{esc(x.get("name") or "")}</span><p>{esc(x.get("description") or "")}</p></div>'
                     f'{cat}<div class="meta chips"><span class="badge">{kind}</span></div>{date}</a>')
         matches = ('<div class="kicker" style="color:var(--ink3)">Closest matches</div><div class="list" style="margin-top:10px">'
@@ -509,7 +510,7 @@ def _topic_body(label, rows, faq_html):
                 f'<div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x.get("slug") or "")}"><b>{esc(x.get("title") or x.get("name"))}</b></a>'
                 f'<span class="badge{klass}">{esc(label_k)}</span>{auth(x)}</div>'
                 f'<p class="d">{esc(x.get("description") or "")}</p><div class="bar"><i style="width:{width}%"></i></div></div>'
-                f'<div class="hide-m mono dim" style="font-size:12.5px">{esc(x.get("name") or "")}</div>'
+                f'<div class="hide-m mono dim" style="font-size:12px">{esc(x.get("name") or "")}</div>'
                 f'<div class="r"><span><span class="big">{weekly:,}</span> <span class="dim" style="font-size:13px">/wk</span></span>{button}</div></div>')
 
     lead_n = max((int(x.get("npm_weekly") or 0) for x in ranked), default=1) or 1

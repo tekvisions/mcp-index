@@ -42,7 +42,7 @@ class ServerDetailA11y(unittest.TestCase):
         self.assertIn(".new-flag{margin:12px 0 0}", text)
         self.assertRegex(
             text,
-            r"\.new-flag \.new,h1 \.new:not\(\.d-move\)\{[^}]*font:650 12\.5px/1 var\(--sans\)",
+            r"\.new-flag \.new,h1 \.new:not\(\.d-move\)\{[^}]*font:650 12px/1 var\(--sans\)",
         )
         self.assertRegex(text, r"\.new-flag \.new,h1 \.new:not\(\.d-move\)\{[^}]*border-radius:999px")
         self.assertIn("h1 .new:not(.d-move){margin-left:12px}", text)

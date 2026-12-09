@@ -68,7 +68,7 @@ def _rank_table(rows):
             f'<div class="rank"><span class="no{" top" if i <= 3 else ""}">{i:02d}</span><div style="min-width:0"><div class="chips" style="align-items:center"><a class="rk-name" href="/s/{esc(x["slug"])}"><b>{esc(display_name(x.get("title"), x["name"]))}</b></a>{badges}</div>'
             f'<p class="d">{esc(x.get("description") or "")}</p>'
             f'<div class="bar" aria-hidden="true"><i style="width:{width}%"></i></div></div>'
-            f'<div class="hide-m mono dim" style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{esc(x.get("name") or "")}</div>'
+            f'<div class="hide-m mono dim" style="font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{esc(x.get("name") or "")}</div>'
             f'<div class="r"><span><span class="big">{x["npm_weekly"]:,}</span> <span class="dim" style="font-size:13px">/wk</span></span>{install}</div></div>')
     return '<div class="sec" style="padding-top:20px"><div class="list">' + "".join(body) + "</div></div>"
 

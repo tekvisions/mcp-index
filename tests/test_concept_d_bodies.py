@@ -163,6 +163,20 @@ class UnportedBodies(unittest.TestCase):
         self.assertIn(">Quick answer</div>", topic)
         self.assertNotRegex(topic, r"30 days\d")
 
+    def test_server_detail_shows_stars_and_forks_once(self):
+        data = _data()
+        build_data.mark_index_tier(data["servers"])
+        pages = {}
+        build_data.generate_details(data, page_sink=lambda slug, body: pages.__setitem__(slug, body.decode()))
+        page = pages["io-github-microsoft-playwright-mcp"]
+        self.assertEqual(page.count('<div class="k">GitHub stars</div>'), 1)
+        self.assertEqual(page.count('<div class="k">Forks</div>'), 1)
+        strip = page[page.index('id="popularity"'):]
+        strip = strip[:strip.index("</div>")]
+        for dup in ("GitHub stars", "forks", "Last commit", "npm downloads / week"):
+            self.assertNotIn(dup, strip)
+        self.assertIn("License <b>Apache-2.0</b>", strip)
+
     def test_server_detail_sidebar_tabs_and_icons(self):
         data = _data()
         build_data.mark_index_tier(data["servers"])
