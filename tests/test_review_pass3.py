@@ -69,7 +69,7 @@ class Review(unittest.TestCase):
         t = self.page("chatgpt/index.html")
         self.assertIn("<b>Add any server in ChatGPT</b>", t)
         self.assertNotIn("Add any server in one line", t)
-        cards = t[t.index("Most installed with a ChatGPT line"):]
+        cards = t[t.index("Most installed, ready to paste"):]
         cards = cards[:cards.index('id="faq"')]
         self.assertNotIn("Settings → MCP servers → Add server", cards, "every server card repeats the same menu path")
         self.assertRegex(cards, r"Name: [a-z0-9-]+")

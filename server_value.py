@@ -95,8 +95,7 @@ def maintenance(s, day):
             except ValueError:
                 stale = False
             out.append(("Last commit pushed", f"{_d(pushed)} (GitHub, read {_d(gh.get('fetched') or day)})", "warn" if stale else "ok"))
-        if "license" in gh:  # absent means never fetched; None means GitHub found no license
-            out.append(("License", gh.get("license") or "None detected by GitHub", "ok" if gh.get("license") else "warn"))
+        # the license lives in Trust & access, so it is not repeated here
     elif s.get("repository"):
         out.append(("Source repository", "Linked, not on GitHub, so no commit or license data", "none"))
     else:

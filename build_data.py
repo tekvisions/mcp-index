@@ -1376,8 +1376,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
                  f"<dt>Publisher</dt><dd>{e(owner or '—')}</dd>",
                  f"<dt>Auth</dt><dd>{e(auth_word)}</dd>",
                  f"<dt>Transport</dt><dd>{e(transport_word)}</dd>"]
-        if gh and gh.get("license"):
-            trust.append(f"<dt>License</dt><dd>{e(gh['license'])}</dd>")
+        if isinstance(gh, dict) and "license" in gh:  # absent means never fetched; None means GitHub found no license
+            trust.append(f"<dt>License</dt><dd>{e(gh['license'])}</dd>" if gh.get("license") else "<dt>License</dt><dd>None detected by GitHub</dd>")
         trust.append(f"<dt>Version</dt><dd class=\"n\">{e(version)}</dd>")
         trust.append(f"<dt>Category</dt><dd>{e(cat)}</dd>")
         npm_order = sorted((x for x in servers if isinstance(x.get("npm_weekly"), int)), key=lambda x: -x["npm_weekly"])

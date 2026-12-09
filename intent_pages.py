@@ -191,7 +191,7 @@ def write(static, data):
                     f'<span class="chips" style="align-items:center"><b style="font-size:16px">{title}</b>{badge}</span>'
                     f'<span class="n muted" style="font-size:14px;margin-left:auto">{x["npm_weekly"]:,}/wk</span></div>'
                     f'<div style="margin-top:12px">{code_block(code)}</div></div>')
-        examples = (f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>Most installed with a {esc(name)} line</h2></div></div><div class="stack">'
+        examples = (f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>Most installed, ready to paste</h2></div></div><div class="stack">'
                     + "".join(example_card(x, code) for x, code in shown) + "</div></div>") if shown else "<p>No server in this snapshot has both a weekly npm count and a ready command for this app.</p>"
         line_title = "Add any server in one line" if slug in ("claude-code", "codex", "gemini") else f"Add any server in {esc(name)}"
         line_card = f'<div class="card"><b>{line_title}</b>{templates}</div>' if templates else ""
