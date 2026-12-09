@@ -28,6 +28,17 @@ class Guides(unittest.TestCase):
             self.assertLessEqual(len(title), 60, title); self.assertTrue(120 <= len(desc) <= 160, (p, len(desc), desc))
             self.assertEqual(t.count('<h1>'), 1)
 
+    def test_step_cards_only_show_a_shell_prompt_before_real_commands(self):
+        d, _ = self.build()
+        for p in pathlib.Path(d).glob('guides/add-mcp-server-to-*/index.html'):
+            t = html.unescape(p.read_text())
+            for cmd, prompt in re.findall(r'<div class="code" data-copy="(.*?)"><span class="pr">(.*?)</span>', t):
+                if prompt == '$':
+                    self.assertRegex(cmd, r'^(claude|codex|gemini|npx|code) ', (p.parent.name, cmd))
+                    self.assertNotIn('→', cmd, p.parent.name)
+            if p.parent.name != 'add-mcp-server-to-claude-code':
+                self.assertNotIn('--scope project</span> to share it', t, p.parent.name)
+
     def test_client_guides_use_real_server_snippets_and_link_official_docs(self):
         d, _ = self.build()
         cc = (pathlib.Path(d) / 'guides/add-mcp-server-to-claude-code/index.html').read_text()

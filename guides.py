@@ -51,17 +51,23 @@ def _guide_answer(c):
 def _guide_cards(c, examples):
     sample = "claude mcp add --transport http context7 https://mcp.context7.com/mcp"
     check, prompt = "/mcp", "›"
+    add = None
+    tip = 'Add <span class="ic">--scope project</span> to share it with your team in .mcp.json.' if c["slug"] == "claude-code" else ""
     if c["slug"] == "cursor":
-        sample, check, prompt = "cursor mcp.json", "~/.cursor/mcp.json", "$"
+        add = _code(".cursor/mcp.json", '{\n  "mcpServers": {\n    "context7": { "url": "https://mcp.context7.com/mcp" }\n  }\n}')
+        check, prompt = "Cursor Settings → MCP", "›"
+        tip = 'Use <span class="ic">~/.cursor/mcp.json</span> instead to have it in every project.'
     elif c["slug"] == "codex":
         sample, check, prompt = "codex mcp add context7 -- npx -y @upstash/context7-mcp", "codex mcp list", "$"
     elif c["slug"] == "chatgpt":
-        sample, check, prompt = "Settings → MCP servers → Add", "Restart ChatGPT", "$"
+        add = _cmd("Settings → MCP servers → Add", "›")
+        check, prompt = "Restart ChatGPT", "›"
     elif c["slug"] == "gemini-cli":
         sample, check, prompt = "gemini mcp add --transport http context7 https://mcp.context7.com/mcp", "gemini mcp list", "$"
+    tip = f'<p class="note" style="margin-top:10px">{tip}</p>' if tip else ""
     return "".join((
         _step(1, "Pick a server", '<p class="muted" style="margin-top:6px">Search the index or start with Context7 for live docs.</p>'),
-        _step(2, "Add it", f'<div style="margin-top:12px">{_cmd(sample)}</div><p class="note" style="margin-top:10px">Add <span class="ic">--scope project</span> to share it with your team{" in .mcp.json" if c["slug"] == "claude-code" else ""}.</p>'),
+        _step(2, "Add it", f'<div style="margin-top:12px">{add or _cmd(sample)}</div>{tip}'),
         _step(3, "Check it", f'<div style="margin-top:12px">{_cmd(check, prompt)}</div><p class="muted" style="margin-top:10px">You should see <b>context7 · connected</b>.</p>'),
         _step(4, "Fix common errors", '<ul class="prose" style="margin-top:8px;padding-left:20px"><li><b>spawn npx ENOENT</b>: install Node 18+ or use the full npx path.</li><li><b>401</b>: the server needs a key; add <span class="ic">--header</span>.</li></ul>'),
     ))
@@ -264,11 +270,11 @@ def write(static, data):
         f'<a class="card" href="/guides/add-mcp-server-to-{c["slug"]}/"><span class="pill ai on" style="pointer-events:none">{esc(c["name"])}</span>'
         f'<h3 style="margin-top:14px">How to {"connect" if c["slug"]=="chatgpt" else "add"} an MCP server to {esc(c["name"])}</h3>'
         f'<div class="mono dim" style="font-size:13px;margin-top:10px">{esc(hints[c["slug"]])}</div>'
-        f'<span class="link" style="margin-top:12px;display:inline-flex">Read guide →</span></a>' for c in shown)
+        f'<span class="link">Read guide →</span></a>' for c in shown)
     cards += ('<a class="card" href="/guides/mcp-config-json/"><span class="pill ai on" style="pointer-events:none">Windsurf</span>'
               '<h3 style="margin-top:14px">How to add an MCP server to Windsurf</h3>'
               '<div class="mono dim" style="font-size:13px;margin-top:10px">mcp_config.json</div>'
-              '<span class="link" style="margin-top:12px;display:inline-flex">Read guide →</span></a>')
+              '<span class="link">Read guide →</span></a>')
     explainers = [
         ("/guides/what-is-an-mcp-server/", "What is an MCP server?", "Plain-English explainer, 6 min"),
         ("/guides/mcp-config-json/", "MCP config JSON, explained", "Every field in mcp.json"),
@@ -284,7 +290,7 @@ def write(static, data):
     guide_body = (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">Setup guides</span>'
                   f'<h1>Add any MCP server to <em>your</em> AI app</h1>'
                   f'<p class="lead" style="margin-top:14px">Step-by-step, copy-paste setup for each AI app, plus short explainers. Checked against each app\'s docs on {shell.human_day(CHECKED)}.</p></div>'
-                  f'<div class="sec" style="padding-top:32px"><h2>By AI app</h2><div class="grid g3" style="margin-top:16px">{cards}</div></div>'
+                  f'<div class="sec" style="padding-top:32px"><h2>By AI app</h2><div class="grid g3 gcards" style="margin-top:16px">{cards}</div></div>'
                   f'<div class="sec" style="padding-top:40px"><h2>Explainers</h2><div class="list" style="margin-top:16px">{rows}</div></div></div>')
     urls.append((_write(static, "guides/", "MCP Server Guides: Install, Config & Basics" + SUFFIX,
                         clamp(f"How to add MCP servers to Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, OpenCode and ChatGPT, plus config JSON and MCP basics. Checked {CHECKED}."),
