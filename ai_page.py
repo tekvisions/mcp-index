@@ -48,6 +48,8 @@ def files(day):
         ("/.well-known/ai.json", "One-file summary for AI systems: what the index is, counts, every file, crawl and citation policy."),
         ("/ai.json", "The same summary as /.well-known/ai.json, plus the read-only search and GLM helper endpoints."),
         ("/.well-known/tdmrep.json", "W3C TDM Reservation Protocol: text and data mining rights are not reserved for any path (tdm-reservation 0)."),
+        ("/rsl.json", "Content reuse notice: public pages may be used for search indexing, AI training and text and data mining, under the terms on reusing the data."),
+        ("/.well-known/rsl.json", "The same reuse notice as /rsl.json at the well-known path."),
         ("/.well-known/security.txt", "RFC 9116 security contact, expiry and canonical location."),
         ("/ai.txt", "One-paragraph statement of what the index is and is not."),
         ("/badge/{slug}.svg", "Embeddable rank badge for listed servers."),
@@ -88,6 +90,15 @@ def write(static, data, hub_urls, recency_days, indexable_days, min_description)
     _openapi(static, day)
     (static / ".well-known").mkdir(exist_ok=True)
     (static / ".well-known/tdmrep.json").write_text(json.dumps([{"location": "/", "tdm-reservation": 0}], indent=2) + "\n")
+    rsl = json.dumps({
+        "@context": "https://schema.org", "@type": "CreativeWork", "name": "getmcpindex content reuse notice",
+        "url": SITE + "/rsl.json", "license": SITE + "/terms/#reuse",
+        "copyrightHolder": {"@type": "Organization", "name": shell.ORG, "url": "https://www.kymatalabs.com"},
+        "ai": {"indexing": "allowed", "training": "allowed", "tdm": "allowed", "policy": SITE + "/ai/"},
+        "description": "Public pages may be used for search indexing, AI training, search grounding and text and data mining. "
+                       "Listings repeat what publishers declare in the official MCP registry; see the terms on reusing the data."}, indent=2) + "\n"
+    (static / "rsl.json").write_text(rsl)
+    (static / ".well-known/rsl.json").write_text(rsl)
     expires = (datetime.date.fromisoformat(day) + datetime.timedelta(days=180)).isoformat()
     (static / ".well-known/security.txt").write_text(
         f"Contact: mailto:{shell.CONTACT}\nExpires: {expires}T00:00:00Z\nPreferred-Languages: en\nCanonical: {SITE}/.well-known/security.txt\n")
@@ -113,6 +124,7 @@ def write(static, data, hub_urls, recency_days, indexable_days, min_description)
         "source": {"name": "Official MCP registry", "url": "https://registry.modelcontextprotocol.io/", "snapshot": at},
         "files": [{"path": p, "url": SITE + p, "description": d} for p, d in listed],
         "crawlPolicy": {"allAICrawlers": True, "training": True, "searchAugmentation": True, "robots": SITE + "/robots.txt"},
+        "ai_use": {"indexing": "allowed", "training": "allowed", "tdm": "allowed", "policy": SITE + "/rsl.json"},
         "citation": {"preferred": "Cite the server's page URL (https://getmcpindex.com/s/<slug>), its registry name and the snapshot date shown on the page.",
                      "limits": "Listings are what publishers declare in the registry. getmcpindex does not run, test or certify servers."},
         "search": {"path": "/api/search", "method": "GET", "query": "q", "description": "Read-only JSON search of the listed catalog."},
