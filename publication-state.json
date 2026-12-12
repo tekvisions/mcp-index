@@ -1,16 +1,15 @@
 {
   "schema_version": 1,
-  "status": "production_verified",
-  "previous_id": "dpl_2gsp3ScFQzx8rQF9krKDdT69XdQc",
-  "pending_id": "dpl_AGkeyzshQGrTmETdWDtTLuyRpJEF",
-  "pending_url": "https://mcp-index-pe3jku1g4-techtalevisions-projects.vercel.app",
+  "status": "candidate_verified_pending_promotion",
+  "previous_id": "dpl_AGkeyzshQGrTmETdWDtTLuyRpJEF",
+  "pending_id": "dpl_5eUdYp2Kw895o4YAeSBDji31Hau7",
+  "pending_url": "https://mcp-index-bb72picb1-techtalevisions-projects.vercel.app",
   "project_id": "prj_SAGAzK3ApYyopzV82TdMlS6vNXqO",
   "team_id": "team_L6hpqgg8pEHznOzrnU66JuoW",
-  "package_sha256": "b2dda5e0c5ef7391af6a39ed7f57236f5f1bdc774b764c39a03ba2e67a577012",
-  "source_revision": "a78749506725889255cdf652b22be615bd5177ee",
+  "package_sha256": "2a3bf42ee7e7f30b92d95c8d9dcf896e25081c5757a4d5cac27ada5d38515a37",
+  "source_revision": "4113faf812a5211abaabb3e71acddeafc5b40f12",
   "files": {
-    "route-history.json": "149337a89a6ef1a91c6e2d75144fba60d257d9f7919535a1d3529a0ffd185803",
-    ".catalog-state.json.gz": "01c806cb7ad22c75d71140106ed430030a6605a5055a73f2d9e676d78b25a019"
-  },
-  "production_verification_sha256": "e313ad8a6c38c7183c6125e437b2c8fd60e7c4c0372a6cb1e271b625d652f6ac"
+    "route-history.json": "593d5da71b629e5ae6454b13822eb77a5ac6b9f4b38c937b2b67bf8ae01a31b2",
+    ".catalog-state.json.gz": "d8dc5c4d4b76c08d218b38e608d6b294f05035dfb244ab21be9ede755794fdfd"
+  }
 }
