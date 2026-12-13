@@ -14,14 +14,30 @@ on:
         type: boolean
         required: true
         default: false
+  push:
+    # A merge to main deploys on its own (Niko, Dec 13, 2026). The release bot commits only its state
+    # files, as mcp-index-bot with messages starting "data:", and those pushes never start a run.
+    branches: [main]
+    paths-ignore:
+      - publication-state.json
+      - .catalog-state.json.gz
+      - route-history.json
 permissions:
   contents: write
-# No push trigger. The bot state commit must not create a refresh loop.
+# Push to main deploys (see the push trigger above). The bot's state commits are excluded by
+# paths-ignore and by the should-refresh guard, so they cannot create a refresh loop.
 concurrency:
   group: update
   cancel-in-progress: false
 jobs:
   should-refresh:
+    # Push guard: skip a push by the Actions bot, a bot "data:" state commit, or a [skip ci] commit.
+    # Scheduled and dispatched runs are never skipped here.
+    if: >-
+      github.event_name != 'push' ||
+      (github.actor != 'github-actions[bot]' &&
+      !startsWith(github.event.head_commit.message, 'data:') &&
+      !contains(github.event.head_commit.message, '[skip ci]'))
     timeout-minutes: 5
     runs-on: ubuntu-latest
     outputs:
@@ -36,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" != "schedule" ]; then
-            echo "Manual dispatch; always run."
+            echo "Push or manual dispatch; always run."
             echo "go=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -63,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      PROMOTE: ${{ github.event_name == 'schedule' || inputs.promote == true }}
+      PROMOTE: ${{ github.event_name == 'schedule' || github.event_name == 'push' || inputs.promote == true }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
