@@ -239,6 +239,16 @@ def top_installed(rows,n=5):
   cmd=next((c for label,c in setup.get('blocks') or [] if label=='Claude Code'),None)
   out.append({'slug':x['slug'],'name':x['name'],'title':legacy.display_name(x.get('title'),x['name']),'description':(x.get('description') or '')[:140],'category':x.get('category'),'transport':x.get('transport'),'npm_weekly':x['npm_weekly'],'npm_fetched':x.get('npm_fetched'),'claude_code':cmd})
  return out
+def npm_args(x):
+ """What follows `npx -y` for the npm package when its registry arguments add to the bare identifier, as the server page shows it; else None."""
+ pkg=(x.get('pkg_ids') or {}).get('npm')
+ for p in x.get('packages') or []:
+  if isinstance(p,dict) and p.get('registryType')=='npm' and p.get('identifier')==pkg:
+   rt,why=legacy._cli_args(p.get('runtimeArguments') if isinstance(p.get('runtimeArguments'),list) else [])
+   pa,why2=legacy._cli_args(p.get('packageArguments') if isinstance(p.get('packageArguments'),list) else [])
+   if why or why2 or not (rt or pa):return None
+   return rt+[pkg]+pa
+ return None
 def _ship_api(output, servers):
  """One function serves /api/search, /api/ai/stack and /api/ai/config. The catalog is stored once, gzipped, and inflated on cold start."""
  slim=[]
@@ -246,7 +256,7 @@ def _ship_api(output, servers):
   remotes=[]
   for r in x.get('remotes') or []:
    if isinstance(r,dict) and isinstance(r.get('url'),str) and r['url'].startswith('https://'): remotes.append(r['url'])
-  slim.append({'slug':x.get('slug'),'name':x.get('name'),'title':x.get('title'),'description':(x.get('description') or '')[:240],'category':x.get('category'),'transport':x.get('transport'),'npm_weekly':x.get('npm_weekly') if isinstance(x.get('npm_weekly'),int) else None,'pkg':(x.get('pkg_ids') or {}).get('npm'),'remotes':remotes[:2]})
+  slim.append({'slug':x.get('slug'),'name':x.get('name'),'title':x.get('title'),'description':(x.get('description') or '')[:240],'category':x.get('category'),'transport':x.get('transport'),'npm_weekly':x.get('npm_weekly') if isinstance(x.get('npm_weekly'),int) else None,'pkg':(x.get('pkg_ids') or {}).get('npm'),'npx_args':npm_args(x),'remotes':remotes[:2]})
  raw=json.dumps(slim,separators=(',',':')).encode()
  dest=pathlib.Path(output)/'functions'/'api.func'; dest.mkdir(parents=True,exist_ok=True)
  for name,src in (('index.js',ROOT/'api'/'index.js'),('lib.js',ROOT/'api'/'lib.js'),('search.js',ROOT/'api'/'search.js'),('stack.js',ROOT/'api'/'ai'/'stack.js'),('config.js',ROOT/'api'/'ai'/'config.js')):

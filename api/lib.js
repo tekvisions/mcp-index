@@ -101,7 +101,8 @@ function installLine(server) {
     return { kind: "remote", command: "claude mcp add --transport http " + key + " " + remote, note: "Remote URL from the registry entry." };
   }
   if (typeof pkg === "string" && pkg) {
-    return { kind: "local", command: "npx -y " + pkg, note: "npm package declared in the registry." };
+    const args = Array.isArray(server.npx_args) && server.npx_args.length ? server.npx_args : [pkg];
+    return { kind: "local", command: "npx -y " + args.join(" "), note: "npm package declared in the registry." };
   }
   return { kind: "unknown", command: null, note: "No package or remote URL in the registry record. Open the server page before connecting." };
 }
