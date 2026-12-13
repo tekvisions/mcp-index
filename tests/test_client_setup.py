@@ -145,3 +145,13 @@ class PackageArguments(unittest.TestCase):
         page = next(iter(seen.values()))
         self.assertIn('npx -y brain-os serve', page)
         self.assertIn('Needs Node 20+.', page); self.assertNotIn('Node 18', page)
+
+    def test_skipped_positional_before_a_fixed_one_blocks_instead_of_shifting(self):
+        r = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[{'type': 'positional', 'valueHint': 'dir'}, {'type': 'positional', 'value': 'serve'}])]})
+        self.assertIn('cannot be shown safely', r['blocked'])
+
+    def test_api_catalog_npx_args(self):
+        import release_pipeline as rp
+        self.assertEqual(rp.npm_args({'pkg_ids': {'npm': 'brain-os'}, 'packages': self.BRAINOS['packages']}), ['brain-os', 'serve'])
+        self.assertIsNone(rp.npm_args({'pkg_ids': {'npm': '@acme/mcp'}, 'packages': [pkg()]}))
+        self.assertEqual(rp.npm_args({'pkg_ids': {'npm': 'x'}, 'packages': [pkg(ident='x', packageArguments=[{'type': 'named', 'name': '--with', 'value': 'a>=1'}])]}), ['x', '--with', "'a>=1'"])

@@ -4,7 +4,7 @@ Produces immutable Build Output API v3 artifacts from a hash-bound completed
 registry traversal. Pre-rendered detail HTML is packed behind a read-only
 function to bound provider upload count without dropping public routes.
 """
-import argparse, collections, datetime, gzip, hashlib, html, json, pathlib, re, shutil, tempfile, zlib
+import argparse, collections, datetime, gzip, hashlib, html, json, pathlib, re, shlex, shutil, tempfile, zlib
 import build_data as legacy
 import registry_collect
 from render_catalog import render
@@ -247,7 +247,7 @@ def npm_args(x):
    rt,why=legacy._cli_args(p.get('runtimeArguments') if isinstance(p.get('runtimeArguments'),list) else [])
    pa,why2=legacy._cli_args(p.get('packageArguments') if isinstance(p.get('packageArguments'),list) else [])
    if why or why2 or not (rt or pa):return None
-   return rt+[pkg]+pa
+   return [shlex.quote(t) for t in rt+[pkg]+pa]
  return None
 def _ship_api(output, servers):
  """One function serves /api/search, /api/ai/stack and /api/ai/config. The catalog is stored once, gzipped, and inflated on cold start."""

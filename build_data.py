@@ -511,7 +511,7 @@ def _cli_args(items):
     Positional arguments contribute their fixed `value` (else `default`); named ones `--name value`.
     Optional arguments without a fixed value are left out; a required one without a value, or a
     value that cannot be shown safely on a command line, blocks the snippet."""
-    out = []
+    out, gap = [], False
     for a in items or []:
         if not isinstance(a, dict):
             continue
@@ -520,7 +520,10 @@ def _cli_args(items):
         if not fixed:
             if a.get("isRequired"):
                 return None, "This package declares required command-line arguments; follow the publisher's documentation."
+            gap = gap or a.get("type") != "named"  # a skipped positional would shift every later one
             continue
+        if gap and a.get("type") != "named":
+            return None, "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
         val = str(val)
         if a.get("type") == "named":
             flag = a.get("name")

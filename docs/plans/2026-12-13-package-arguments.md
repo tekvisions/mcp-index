@@ -32,6 +32,8 @@ registry.npmjs.org/brain-os/0.12.0 has `engines.node: ">=20"`.
   listing and is a separate decision; the daily rebuild tracks the registry's latest.
 - `default` is treated like `value`, as the brief asked.
 - Gemini CLI documents `--` before dash-arguments; existing lines don't use it (pre-existing).
+- An optional positional with no fixed value followed by a fixed positional blocks the
+  snippet rather than shifting later positionals. API install lines are shell-quoted.
 
 ## Verification
 - tests/test_client_setup.py (PackageArguments), tests/api-install-line.test.mjs.
