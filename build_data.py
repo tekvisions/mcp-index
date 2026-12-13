@@ -6,7 +6,7 @@ dedupes to the latest version per server, derives category + freshness + transpo
 and writes data.json. Authoritative source, no fabricated signals — every field
 comes from the registry response.
 """
-import json, os, re, html, math, shutil, sys, time, urllib.request, urllib.parse
+import json, os, re, html, math, shlex, shutil, sys, time, urllib.request, urllib.parse
 from datetime import datetime, timezone
 import shell
 from shell import SUFFIX
@@ -499,6 +499,42 @@ _SAFE_ENV = re.compile(r"[A-Z_][A-Z0-9_]{0,63}")
 _SAFE_HEADER = re.compile(r"[A-Za-z0-9-]{1,64}")
 _RUNNERS = {"npm": ("npx", lambda c: ["-y", c]), "pypi": ("uvx", lambda c: [c]),
             "oci": ("docker", lambda c: ["run", "-i", "--rm", c])}
+_SAFE_ARG = re.compile(r"[ -~]{1,200}")  # printable ASCII; shell lines quote it with shlex.quote
+_SAFE_FLAG = re.compile(r"-{1,2}[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+# engines.node minimums read from the npm registry (registry.npmjs.org/<pkg>/<version>), keyed by npm package.
+# brain-os 0.12.0 declares "node": ">=20" (read 2026-12-13). Packages not listed keep the generic note.
+_NODE_MIN = {"brain-os": "20"}
+
+
+def _cli_args(items):
+    """Command-line tokens for server.json packageArguments / runtimeArguments, or (None, reason).
+    Positional arguments contribute their fixed `value` (else `default`); named ones `--name value`.
+    Optional arguments without a fixed value are left out; a required one without a value, or a
+    value that cannot be shown safely on a command line, blocks the snippet."""
+    out, gap = [], False
+    for a in items or []:
+        if not isinstance(a, dict):
+            continue
+        val = a.get("value") if a.get("value") is not None else a.get("default")
+        fixed = isinstance(val, (str, int, float)) and not isinstance(val, bool) and str(val) != "" and "{" not in str(val)
+        if not fixed:
+            if a.get("isRequired"):
+                return None, "This package declares required command-line arguments; follow the publisher's documentation."
+            gap = gap or a.get("type") != "named"  # a skipped positional would shift every later one
+            continue
+        if gap and a.get("type") != "named":
+            return None, "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
+        val = str(val)
+        if a.get("type") == "named":
+            flag = a.get("name")
+            if not isinstance(flag, str) or not _SAFE_FLAG.fullmatch(flag) or not _SAFE_ARG.fullmatch(val):
+                return None, "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
+            out += [flag, val]
+        else:
+            if not _SAFE_ARG.fullmatch(val):
+                return None, "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
+            out.append(val)
+    return out, None
 
 
 def client_setup(server):
@@ -546,18 +582,22 @@ def client_setup(server):
         rt, coord = pkg.get("registryType"), pkg.get("identifier")
         if rt not in _RUNNERS or not isinstance(coord, str) or not _SAFE_COORD.fullmatch(coord):
             continue
-        if any(isinstance(a, dict) and a.get("isRequired") for a in (pkg.get("packageArguments") or []) + (pkg.get("runtimeArguments") or [])):
-            return {"kind": "local", "key": key, "blocked": "This package declares required command-line arguments; follow the publisher's documentation."}
+        runtime_args, why = _cli_args(pkg.get("runtimeArguments") if isinstance(pkg.get("runtimeArguments"), list) else [])
+        package_args, why2 = _cli_args(pkg.get("packageArguments") if isinstance(pkg.get("packageArguments"), list) else [])
+        if why or why2:
+            return {"kind": "local", "key": key, "blocked": why or why2}
         env = [e for e in (pkg.get("environmentVariables") or []) if isinstance(e, dict) and isinstance(e.get("name"), str) and _SAFE_ENV.fullmatch(e["name"])]
         command, args = _RUNNERS[rt][0], _RUNNERS[rt][1](coord)
         required = [e["name"] for e in env if e.get("isRequired")]
         if rt == "oci":
             args = args[:-1] + [x for n in required for x in ("-e", n)] + args[-1:]
+        # runtime arguments go to the runner before the package coordinate, package arguments after it
+        args = args[:-1] + runtime_args + args[-1:] + package_args
         cfg = {"command": command, "args": args}
         if required:
             cfg["env"] = {n: f"<{n}>" for n in required}
-        cc = "claude mcp add --transport stdio " + "".join(f"--env {n}=<{n}> " for n in required) + key + " -- " + " ".join([command] + args)
-        line = " ".join([command] + args)
+        line = " ".join(shlex.quote(a) for a in [command] + args)
+        cc = "claude mcp add --transport stdio " + "".join(f"--env {n}=<{n}> " for n in required) + key + " -- " + line
         env_flags = "".join(f" --env {n}=<{n}>" for n in required)
         toml = f'[mcp_servers.{key}]\ncommand = {json.dumps(command)}\nargs = [' + ", ".join(json.dumps(a) for a in args) + "]"
         if required:
@@ -1173,7 +1213,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             setup_now = client_setup(s)
             decl_now = (setup_now or {}).get("env") or (setup_now or {}).get("headers") or []
             needs_secret = any(isinstance(x, dict) and (x.get("isSecret") or x.get("isRequired")) for x in decl_now)
-            foot = "Needs Node 18+. No keys or headers declared in the registry." if verb == "npx" and not needs_secret else snippet_note
+            foot = f"Needs Node {_NODE_MIN.get(npm_pkg, '18')}+. No keys or headers declared in the registry." if verb == "npx" and not needs_secret else snippet_note
             note = f'<p class="note" style="margin-top:10px">{e(foot)}</p>'
             if quick:
                 install_inner = quick + note

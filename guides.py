@@ -69,7 +69,7 @@ def _guide_cards(c, examples):
         _step(1, "Pick a server", '<p class="muted" style="margin-top:6px">Search the index or start with Context7 for live docs.</p>'),
         _step(2, "Add it", f'<div style="margin-top:12px">{add or _cmd(sample)}</div>{tip}'),
         _step(3, "Check it", f'<div style="margin-top:12px">{_cmd(check, prompt)}</div><p class="muted" style="margin-top:10px">You should see <b>context7 · connected</b>.</p>'),
-        _step(4, "Fix common errors", '<ul class="prose" style="margin-top:8px;padding-left:20px"><li><b>spawn npx ENOENT</b>: install Node 18+ or use the full npx path.</li><li><b>401</b>: the server needs a key; add <span class="ic">--header</span>.</li></ul>'),
+        _step(4, "Fix common errors", '<ul class="prose" style="margin-top:8px;padding-left:20px"><li><b>spawn npx ENOENT</b>: install Node.js (the version the server&rsquo;s package requires) or use the full npx path.</li><li><b>401</b>: the server needs a key; add <span class="ic">--header</span>.</li></ul>'),
     ))
 LOCAL_EXAMPLE = "io.github.microsoft/playwright-mcp"
 REMOTE_EXAMPLE = "io.github.github/github-mcp-server"

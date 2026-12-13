@@ -84,3 +84,74 @@ class TabsMarkup(unittest.TestCase):
         self.assertRegex(page.split('</head>')[0], r"classList\.add\(['\"]js['\"]\)")
         self.assertIn('codex mcp add acme-mcp', page)  # non-default panels are still in the HTML
         self.assertNotIn(' hidden', page[page.index('id="setup"'):page.index('</section>', page.index('id="setup"'))])
+
+
+class PackageArguments(unittest.TestCase):
+    """server.json packageArguments / runtimeArguments reach every generated command (BrainOS report, 2026-12-13)."""
+    BRAINOS = {'name': 'io.github.brainOS-HQ/brain-os', 'packages': [pkg(ident='brain-os', version='0.12.0', packageArguments=[{'type': 'positional', 'value': 'serve'}])]}
+
+    def test_brainos_serve_in_every_block(self):
+        from build_data import install_command
+        b = dict(client_setup(self.BRAINOS)['blocks'])
+        self.assertEqual(b['Claude Code'], 'claude mcp add --transport stdio brain-os -- npx -y brain-os serve')
+        self.assertEqual(json.loads(b['Claude Desktop / Cursor (mcpServers JSON)'])['mcpServers']['brain-os'], {'command': 'npx', 'args': ['-y', 'brain-os', 'serve']})
+        self.assertEqual(b['Codex CLI'], 'codex mcp add brain-os -- npx -y brain-os serve')
+        self.assertEqual(b['Codex (~/.codex/config.toml)'], '[mcp_servers.brain-os]\ncommand = "npx"\nargs = ["-y", "brain-os", "serve"]')
+        self.assertEqual(b['Gemini CLI'], 'gemini mcp add brain-os npx -y brain-os serve')
+        self.assertEqual(b['OpenCode'], 'opencode mcp add brain-os -- npx -y brain-os serve')
+        self.assertEqual(json.loads(b['OpenCode (opencode.json)'])['mcp']['brain-os']['command'], ['npx', '-y', 'brain-os', 'serve'])
+        self.assertIn('Command: npx -y brain-os serve\n', b['ChatGPT'])
+        self.assertEqual(install_command(self.BRAINOS), 'claude mcp add --transport stdio brain-os -- npx -y brain-os serve')
+
+    def test_named_default_and_runtime_arguments(self):
+        r = client_setup({'name': 'com.x/db', 'packages': [pkg('oci', 'ghcr.io/x/db:1.0',
+            runtimeArguments=[{'type': 'named', 'name': '--network', 'value': 'host'}],
+            packageArguments=[{'type': 'positional', 'default': 'stdio'}, {'type': 'named', 'name': '--port', 'value': '8080', 'isRequired': True},
+                              {'type': 'named', 'name': '--db', 'description': 'optional, no value'}],
+            environmentVariables=[{'name': 'DB_URL', 'isRequired': True}])]})
+        self.assertEqual(json.loads(r['blocks'][1][1])['mcpServers']['db']['args'],
+                         ['run', '-i', '--rm', '-e', 'DB_URL', '--network', 'host', 'ghcr.io/x/db:1.0', 'stdio', '--port', '8080'])
+
+    def test_npm_runtime_arguments_go_before_the_package(self):
+        r = client_setup({'name': 'a/tool', 'packages': [pkg(ident='tool', runtimeArguments=[{'type': 'positional', 'value': '--quiet'}], packageArguments=[{'type': 'positional', 'value': 'mcp'}])]})
+        self.assertEqual(dict(r['blocks'])['Claude Code'], 'claude mcp add --transport stdio tool -- npx -y --quiet tool mcp')
+
+    def test_required_without_value_or_unsafe_value_still_blocks(self):
+        for a in ({'type': 'named', 'name': '--out', 'isRequired': True}, {'type': 'positional', 'isRequired': True, 'valueHint': 'dir'},
+                  {'type': 'named', 'name': '--key', 'value': '{api_key}', 'isRequired': True}):
+            r = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[{'type': 'positional', 'value': 'serve'}, a])]})
+            self.assertIn('required command-line arguments', r['blocked'], a); self.assertNotIn('blocks', r)
+        for a in ({'type': 'positional', 'value': 'a\nb'}, {'type': 'named', 'name': '--x; y', 'value': '1'}, {'type': 'named', 'name': 'port', 'value': '1'}):
+            r = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[a])]})
+            self.assertIn('cannot be shown safely', r['blocked'], a); self.assertNotIn('blocks', r)
+
+    def test_shell_lines_quote_metacharacters_and_json_keeps_raw_tokens(self):
+        r = client_setup({'name': 'a/tool', 'packages': [pkg('pypi', 'tool', runtimeArguments=[{'type': 'named', 'name': '--with', 'value': 'mcp>=1.2,<3'}],
+                                                             packageArguments=[{'type': 'positional', 'value': 'serve; rm -rf /'}])]})
+        b = dict(r['blocks'])
+        self.assertEqual(b['Claude Code'], "claude mcp add --transport stdio tool -- uvx --with 'mcp>=1.2,<3' tool 'serve; rm -rf /'")
+        self.assertEqual(json.loads(b['Claude Desktop / Cursor (mcpServers JSON)'])['mcpServers']['tool']['args'], ['--with', 'mcp>=1.2,<3', 'tool', 'serve; rm -rf /'])
+
+    def test_optional_arguments_without_value_change_nothing(self):
+        plain = client_setup({'name': 'a/b', 'packages': [pkg()]})
+        opt = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[{'type': 'named', 'name': '--db'}, {'type': 'positional', 'valueHint': 'path'}])]})
+        self.assertEqual(plain, opt)
+
+    def test_server_page_shows_serve_and_declared_node_minimum(self):
+        from build_data import generate_details
+        server = dict(self.BRAINOS, title='BrainOS', transport='Local', registries=['npm'], pkg_ids={'npm': 'brain-os'})
+        seen = {}
+        generate_details({'servers': [server]}, None, set(), page_sink=lambda slug, body: seen.setdefault(slug, body.decode()))
+        page = next(iter(seen.values()))
+        self.assertIn('npx -y brain-os serve', page)
+        self.assertIn('Needs Node 20+.', page); self.assertNotIn('Node 18', page)
+
+    def test_skipped_positional_before_a_fixed_one_blocks_instead_of_shifting(self):
+        r = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[{'type': 'positional', 'valueHint': 'dir'}, {'type': 'positional', 'value': 'serve'}])]})
+        self.assertIn('cannot be shown safely', r['blocked'])
+
+    def test_api_catalog_npx_args(self):
+        import release_pipeline as rp
+        self.assertEqual(rp.npm_args({'pkg_ids': {'npm': 'brain-os'}, 'packages': self.BRAINOS['packages']}), ['brain-os', 'serve'])
+        self.assertIsNone(rp.npm_args({'pkg_ids': {'npm': '@acme/mcp'}, 'packages': [pkg()]}))
+        self.assertEqual(rp.npm_args({'pkg_ids': {'npm': 'x'}, 'packages': [pkg(ident='x', packageArguments=[{'type': 'named', 'name': '--with', 'value': 'a>=1'}])]}), ['x', '--with', "'a>=1'"])
