@@ -78,7 +78,7 @@ class RankingPages(unittest.TestCase):
         self.assertIn('<td class="num">9,999</td>', body.split('</tr>')[0])
         self.assertEqual(('/s/io-github-acme-s120"' in body) + ('/s/io-github-acme-s501"' in body), 1)  # one rank per repository
         self.assertIn('No npm count', body)
-        answer = re.search(r'<p class="d-desc" id="answer"><strong>(.*?)</strong></p>', page).group(1)
+        answer = re.search(r'<p class="d-desc" id="answer"[^>]*><strong>(.*?)</strong></p>', page).group(1)
         self.assertIn('As of', answer); self.assertIn('GitHub stars', answer)
 
     def test_new_page_lists_only_servers_first_published_in_the_last_7_days_ranked_by_stars(self):

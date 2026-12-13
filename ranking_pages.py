@@ -36,7 +36,7 @@ def _stamp(day):
 def _hero(kicker, h1, lead, answer):
     return (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">{kicker}</span>'
             f'<h1>{h1}</h1><p class="lead" style="margin-top:14px">{lead}</p></div>'
-            f'<p class="d-desc" id="answer"><strong>{esc(answer)}</strong></p></div>')
+            f'<p class="d-desc" id="answer" style="margin-top:16px"><strong>{esc(answer)}</strong></p></div>')
 
 
 def _sources(links):
