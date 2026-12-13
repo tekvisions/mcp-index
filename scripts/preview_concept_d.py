@@ -9,6 +9,7 @@ import build_data
 import guides
 import hubs
 import intent_pages
+import ranking_pages
 import trust_pages
 from render_catalog import render
 
@@ -161,6 +162,7 @@ def build(out):
     hubs.write_topics(out, data)
     hubs.write_stats(out, data)
     intent_pages.write(out, data)
+    ranking_pages.write(out, data)
     ai_page.write(out, data, [], 30, 120, 40)
     trust_pages.write(out, data, 30, 120, 40)
     (out / "404.html").write_text(hubs.not_found(data))

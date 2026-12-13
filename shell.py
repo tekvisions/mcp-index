@@ -12,7 +12,7 @@ SUFFIX = " | " + BRAND
 THEME_DARK = "#0D0C0B"
 THEME_LIGHT = "#FAFAF8"
 
-NAV = (("Servers", "/"), ("Best", "/best-mcp-servers/"), ("Categories", "/categories/"), ("Guides", "/guides/"), ("Stats", "/stats/"))
+NAV = (("Servers", "/"), ("Best", "/best-mcp-servers/"), ("Top 100", "/top-mcp-servers/"), ("Categories", "/categories/"), ("Guides", "/guides/"), ("Stats", "/stats/"))
 _MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 SEARCH_COUNT = None
 SNAPSHOT = None
@@ -182,10 +182,10 @@ FAMILY = (("Kymata Health", "https://kymatahealth.com", "Evidence-based health p
           ("Verse Made Simple", "https://www.versemadesimple.com", "Bible verses in three reading styles"),
           ("PercentEase", "https://www.percentease.com", "Percentage calculator"))
 FOOT_NAV = (
-    ("Browse", (("Search every server", "/#index"), ("Best MCP servers", "/best-mcp-servers/"), ("Categories", "/categories/"),
+    ("Browse", (("Search every server", "/#index"), ("Best MCP servers", "/best-mcp-servers/"), ("Top 100 MCP servers", "/top-mcp-servers/"), ("New MCP servers", "/new-mcp-servers/"), ("MCP clients", "/mcp-clients/"), ("Categories", "/categories/"),
                 ("Servers by product", "/servers/"), ("Remote servers", "/remote/"), ("Most installed this week", "/#rank-h"))),
     ("Learn", (("Setup guides", "/guides/"), ("Claude Code", "/claude-code/"), ("Cursor", "/cursor/"), ("Codex", "/codex/"),
-               ("ChatGPT", "/chatgpt/"), ("Gemini", "/gemini/"), ("What is an MCP server", "/guides/what-is-an-mcp-server/"),
+               ("ChatGPT", "/chatgpt/"), ("Gemini", "/gemini/"), ("What is an MCP server", "/guides/what-is-an-mcp-server/"), ("Model Context Protocol", "/model-context-protocol/"), ("What is WebMCP", "/what-is-webmcp/"),
                ("MCP config JSON", "/guides/mcp-config-json/"), ("Local vs remote", "/guides/local-vs-remote-mcp-servers/"),
                ("Registry stats", "/stats/"))),
     ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
