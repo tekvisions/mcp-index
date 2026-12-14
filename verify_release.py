@@ -14,6 +14,18 @@ def fetch(url,method='GET'):
    if len(body)>MAX_BODY:raise ReleaseError('Response byte bound')
    return r.status,dict(r.headers.items()),body
  except urllib.error.HTTPError as e:return e.code,dict(e.headers.items()),e.read(4096)
+class ReturnRedirect(urllib.request.HTTPRedirectHandler):
+ # Returning None hands the 3xx response back, so a reviewed 301 can be checked by status and Location.
+ def redirect_request(self,*a,**k):return None
+def fetch_redirect(url,method='GET'):
+ """Like fetch, but returns a redirect response (for routes that must answer 301) instead of raising."""
+ req=urllib.request.Request(url,method=method,headers={'User-Agent':'Kymata-MCP-Release-Verification/1.0','Accept-Encoding':'identity'})
+ try:
+  with urllib.request.build_opener(ReturnRedirect()).open(req,timeout=60) as r:
+   body=r.read(MAX_BODY+1)
+   if len(body)>MAX_BODY:raise ReleaseError('Response byte bound')
+   return r.status,dict(r.headers.items()),body
+ except urllib.error.HTTPError as e:return e.code,dict(e.headers.items()),e.read(4096)
 # After `vercel promote` the edge can serve the previous deployment for a short
 # while. On the production host only, a status/bytes mismatch is re-read for up to
 # SETTLE_ATTEMPTS*SETTLE_SECONDS before it counts as a failure (2026-11-28 rolled
@@ -44,7 +56,7 @@ def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15,sleeper
   # A reviewed deprecated duplicate must answer 301 to its successor's page, never 200, 404 or 410.
   target=routes[slug]['redirect']
   if not isinstance(target,str) or target not in routes or routes[target].get('redirect') or routes[target]['state'] not in ('current','extended'):raise ReleaseError('Invalid redirect target: '+slug)
-  code,h,b=fetcher(base.rstrip('/')+'/s/'+slug+'/',method);h={k.lower():v for k,v in h.items()}
+  code,h,b=(fetch_redirect if fetcher is fetch else fetcher)(base.rstrip('/')+'/s/'+slug+'/',method);h={k.lower():v for k,v in h.items()}
   observations.append({'path':'/s/'+slug+'/','method':method,'status':code,'location':h.get('location'),'bytes':len(b)})
   if code!=301 or h.get('location')!='https://getmcpindex.com/s/'+target:raise ReleaseError('Release redirect mismatch: /s/'+slug+'/')
   if delay:time.sleep(delay)
