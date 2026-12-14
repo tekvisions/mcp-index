@@ -64,6 +64,15 @@ FALLBACK_RULES = [
     ("Developer Tools", ["lint", "linting", "scaffold", "scaffolding", "boilerplate", "starter", "plugins", "plugin", "extensions", "components", "ui components", "react", "nextjs", "next.js", "laravel", "django", "rails", "flutter", "swift", "xcode", "android", "ios", "simulator", "simulators", "emulator", "emulators", "test", "tests", "qa", "e2e", "end-to-end", "locators", "codegen", "code generation", "accessibility", "wcag", "regex", "json schema", "benchmark", "benchmarks", "profiling", "node.js", "node_modules", "python", "typescript", "rust", "golang", "java", "unity", "godot", "unreal", "mcp servers", "mcp registry", "mcp proxy", "mcp gateway", "tool calls", "api", "apis", "rest api", "webhook", "webhooks", "sdk", "build", "builds"]),
     ("Data & Analytics", ["data", "metrics", "reports", "reporting", "charts", "chart", "records", "formats", "parquet", "json", "xml", "convert"]),
 ]
+# Publisher-requested category corrections, keyed by registry name. Applied after the
+# keyword rules on every rebuild, so the daily re-sync cannot undo them.
+# org.workgrade/benchmarks: the fallback Security rule matched "approvals" in
+# "...as approvals and instructions change"; its maker asked for AI & Models (2026-12-14).
+CATEGORY_OVERRIDES = {
+    "org.workgrade/benchmarks": "AI & Models",
+}
+
+
 _rx = lambda rules: [(n, re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(k) for k in kws) + r")(?![a-z0-9])")) for n, kws in rules]
 _CATEGORY_RX = _rx(CATEGORY_RULES)
 _FALLBACK_RX = _rx(FALLBACK_RULES)
@@ -110,6 +119,13 @@ def categorize(text):
         if rx.search(t):
             return name
     return "Other"
+
+
+def category_for(name, title, desc):
+    """Category for a registry record: an explicit override if one exists, else the keyword rules."""
+    if name in CATEGORY_OVERRIDES:
+        return CATEGORY_OVERRIDES[name]
+    return categorize(category_text(title, desc, name))
 
 
 def category_text(title, desc, name):
@@ -1645,7 +1661,7 @@ def main():
 
     items = list(seen.values())
     for it in items:
-        it["category"] = categorize(category_text(it.get("title"), it.get("description"), it.get("name")))
+        it["category"] = category_for(it.get("name"), it.get("title"), it.get("description"))
         d = days_since(it["updated_at"])
         it["updated_days"] = round(d, 1) if d is not None else None
         if d is None:

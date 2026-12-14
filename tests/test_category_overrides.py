@@ -1,0 +1,41 @@
+"""Publisher-requested category corrections survive the daily registry re-sync.
+
+Workgrade Benchmarks (org.workgrade/benchmarks) was filed under Security because the
+fallback rule for Security matches the word "approvals" in its description
+("...as approvals and instructions change"). Its maker asked for AI & Models
+(Dec 14, 2026), so the release pipeline must apply an explicit override by
+registry name on every rebuild.
+"""
+import datetime, unittest
+import release_pipeline
+from build_data import categorize, category_text, category_slug
+
+WORKGRADE_DESC = "Look up AI model scores and grade 15 simulated work orders as approvals and instructions change."
+NOW = datetime.datetime(2026, 12, 14, 3, 12, tzinfo=datetime.timezone.utc)
+META = {"status": "active", "updatedAt": "2026-12-14T00:40:20Z", "publishedAt": "2026-12-14T00:40:20Z"}
+
+
+def row(name, title, desc):
+    return release_pipeline.make_row({"name": name, "title": title, "description": desc, "version": "1.0.0",
+                                      "remotes": [{"type": "streamable-http", "url": "https://example.org/mcp"}]}, META, NOW)
+
+
+class WorkgradeCategory(unittest.TestCase):
+    def test_keyword_classifier_alone_files_workgrade_under_security(self):
+        self.assertEqual(categorize(category_text("Workgrade Benchmarks", WORKGRADE_DESC, "org.workgrade/benchmarks")), "Security")
+
+    def test_release_row_for_workgrade_is_ai_and_models(self):
+        self.assertEqual(row("org.workgrade/benchmarks", "Workgrade Benchmarks", WORKGRADE_DESC)["category"], "AI & Models")
+
+    def test_ai_and_models_is_an_existing_category_with_slug_ai_models(self):
+        names = {n for n, _ in __import__("build_data").CATEGORY_RULES + __import__("build_data").FALLBACK_RULES}
+        self.assertIn("AI & Models", names)
+        self.assertEqual(category_slug("AI & Models"), "ai-models")
+
+    def test_other_servers_keep_their_keyword_category(self):
+        self.assertEqual(row("io.github.acme/pg", "PG", "Query PostgreSQL with read-only SQL")["category"], "Databases")
+        self.assertEqual(row("com.variantgate/approvals", "VariantGate", "Human approval for AI agents: approvals before a risky action")["category"], "Security")
+
+
+if __name__ == "__main__":
+    unittest.main()
