@@ -40,6 +40,14 @@ def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15,sleeper
   if u.hostname=='getmcpindex.com' and code==200 and h.get('x-robots-tag') and 'noindex' in h['x-robots-tag'].lower():raise ReleaseError('Unexpected provider noindex: '+path)
   if u.hostname!='getmcpindex.com' and code==200 and 'noindex' not in h.get('x-robots-tag','').lower():raise ReleaseError('Candidate provider noindex missing: '+path)
   if delay:time.sleep(delay)
+ def check_redirect(slug,routes,method='GET'):
+  # A reviewed deprecated duplicate must answer 301 to its successor's page, never 200, 404 or 410.
+  target=routes[slug]['redirect']
+  if not isinstance(target,str) or target not in routes or routes[target].get('redirect') or routes[target]['state'] not in ('current','extended'):raise ReleaseError('Invalid redirect target: '+slug)
+  code,h,b=fetcher(base.rstrip('/')+'/s/'+slug+'/',method);h={k.lower():v for k,v in h.items()}
+  observations.append({'path':'/s/'+slug+'/','method':method,'status':code,'location':h.get('location'),'bytes':len(b)})
+  if code!=301 or h.get('location')!='https://getmcpindex.com/s/'+target:raise ReleaseError('Release redirect mismatch: /s/'+slug+'/')
+  if delay:time.sleep(delay)
  try:
   static=['index.html','data.json','snapshot.json','app.js','style.css','privacy.html','robots.txt','llms.txt','ai.txt','og.png','sitemap.xml']+[p[7:] for p in files if p.startswith('static/sitemap-')]
   last=m['static_pagination']['pages']
@@ -49,13 +57,17 @@ def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15,sleeper
    check(public,files['static/'+p]['sha256'])
   selected=set(list(routes)[:8]+list(routes)[-8:])
   for state in set(x['state'] for x in routes.values()):selected.update([k for k,v in routes.items() if v['state']==state][:8])
-  for slug in sorted(selected):check('/s/'+slug+'/',routes[slug]['sha256'])
+  for slug in sorted(selected):
+   if routes[slug].get('redirect'):check_redirect(slug,routes)
+   else:check('/s/'+slug+'/',routes[slug]['sha256'])
   # Every pre-existing route is checked on initial release. New routes are decoded
   # and hash-checked offline; runtime selection is stated explicitly above.
   if all_historical:
    old=json.loads((out/'previous-route-slugs.json').read_text())
    if len(old)!=m['historical_routes_before']:raise ReleaseError('Historical verification inventory differs')
-   for slug in sorted(set(old)-selected):check('/s/'+slug+'/',routes[slug]['sha256'],'HEAD')
+   for slug in sorted(set(old)-selected):
+    if routes[slug].get('redirect'):check_redirect(slug,routes,'HEAD')
+    else:check('/s/'+slug+'/',routes[slug]['sha256'],'HEAD')
   check('/s/discovery-release-nonexistent-20261106/',method='GET',status=404)
   result['status']='passed'
  except Exception as e:

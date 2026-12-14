@@ -40,6 +40,13 @@ MAX_FUNCTION_BYTES=220_000_000
 DICT_BYTES=32768  # zlib zdict and deflate window
 DICT_SCAN=64  # rendered pages to look through for one that fits the dictionary whole
 MAX_FILES=1600
+# Reviewed successor redirects (Dec 13, 2026): a deprecated registry identity whose
+# publisher named its active successor. The retained /s/<slug> URL stays in route
+# history and in the package, stays out of the sitemap, and answers 301 to the
+# successor's current page. Applied only while the old record is deprecated and the
+# successor has a listed page in the same build.
+DEPRECATED_SUCCESSORS={'io.github.Super-Artifacts/super-artifacts':'io.github.super-agent-os/super-artifacts',
+ 'io.github.Superbelt/super-artifacts':'io.github.super-agent-os/super-artifacts'}
 # Former production hosts: every path 308s to the same path on the canonical host (site move).
 # Per-deployment *-techtalevisions-projects.vercel.app URLs are untouched so candidates stay verifiable.
 OLD_HOSTS=('mcp.kymatalabs.com','mcp-index-steel.vercel.app')
@@ -272,7 +279,7 @@ def build(capture,out,root=ROOT,signals=None):
  if not 0<=age<=36*3600:raise ReleaseError('Complete source capture is stale')
  source=json.loads((capture/'records.json').read_text())['servers'];history=identity_manifest(root)
  prior_path=root/'.catalog-state.json.gz';prior=json.loads(gzip.decompress(prior_path.read_bytes())) if prior_path.exists() else {}
- data=normalized(source,receipt,history,prior);sig_body,sig_sha=load_signals(signals);attach_signals(data['servers']+data['extended'],sig_body);legacy.mark_index_tier(data['servers']+data['extended']);current={x['name']:x for x in data['servers']};now=datetime.datetime.fromisoformat(receipt['finished_at']);metas={x['server']['name']:x['_meta'][registry_collect.OFFICIAL] for x in source}
+ data=normalized(source,receipt,history,prior);sig_body,sig_sha=load_signals(signals);attach_signals(data['servers']+data['extended'],sig_body);legacy.mark_index_tier(data['servers']+data['extended']);current={x['name']:x for x in data['servers']};listed={x['name']:x for x in data['servers']+data['extended']};now=datetime.datetime.fromisoformat(receipt['finished_at']);metas={x['server']['name']:x['_meta'][registry_collect.OFFICIAL] for x in source}
  original=set(history['routes'])
  for row in data['servers']+data['extended']:
   history['routes'].setdefault(row['slug'],{'name':row['name'],'title':row['title'],'first_complete_capture':receipt['finished_at']})
@@ -337,7 +344,12 @@ def build(capture,out,root=ROOT,signals=None):
     elif state=='deprecated':reason='The official registry marks this server as deprecated'+(' with the publisher message: '+meta['statusMessage'].strip().rstrip('.')+'.' if isinstance(meta.get('statusMessage'),str) and meta['statusMessage'].strip() else '.')+' getmcpindex lists only servers the registry marks active.'
     elif state=='dormant':reason='The official registry lists this server as active, but its latest version was last updated '+(meta.get('updatedAt') or meta.get('publishedAt') or 'at an unrecorded date')[:10]+'. getmcpindex lists only active servers updated within the last '+str(RECENCY_DAYS)+' days, so this earlier page is kept as a dated reference.'
     else:reason='This identity was absent from the completed latest-version traversal. Absence alone does not establish why it is unavailable.'
+    before=len(pages)
     append_page(slug,retained_page(slug,row,reason,data['generated_at']),row,state+'_reference')
+    successor=DEPRECATED_SUCCESSORS.get(row['name'])
+    target=listed.get(successor) if successor and state=='deprecated' else None
+    if target and len(pages)>before and target['slug']!=slug and target['slug'] in pages:
+     pages[slug]['redirect']=target['slug'];pages[slug]['state']=route_status[slug]='deprecated_redirect'
  writejson(func/'pages.json',pages)
  shutil.copyfile(root/'packed_pages.js',func/'index.js')
  writejson(func/'.vc-config.json',{'runtime':'nodejs22.x','handler':'index.js','launcherType':'Nodejs','shouldAddHelpers':True,'maxDuration':5})
