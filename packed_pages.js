@@ -25,6 +25,18 @@ module.exports = function(req, res) {
     res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','public, max-age=0, s-maxage=3600');
     return res.end(req.method==='HEAD'?undefined:missing);
   }
+  // Reviewed successor redirect: a deprecated duplicate answers 301 to the successor's page.
+  if (Object.prototype.hasOwnProperty.call(item, 'redirect')) {
+    const target = item.redirect;
+    if (typeof target !== 'string' || !/^[a-z0-9-]{1,300}$/.test(target) || target === slug || !Object.prototype.hasOwnProperty.call(entries, target) || Object.prototype.hasOwnProperty.call(entries[target], 'redirect')) {
+      res.statusCode=503;res.setHeader('Cache-Control','no-store');return res.end('Saved page unavailable');
+    }
+    res.statusCode=301;
+    res.setHeader('Location','https://getmcpindex.com/s/'+target);
+    res.setHeader('Cache-Control','public, max-age=0, s-maxage=3600');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    return res.end();
+  }
   try {
     if (!Number.isSafeInteger(item.offset) || item.offset<0 || !Number.isSafeInteger(item.length) || item.length<1 || item.length>1000000) throw new Error('Invalid packed range');
     const packed = Buffer.alloc(item.length);
