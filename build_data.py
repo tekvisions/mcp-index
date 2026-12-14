@@ -537,7 +537,32 @@ def _cli_args(items):
     return out, None
 
 
+# Servers published as a ChatGPT app/plugin. Keyed by registry name; each entry is
+# verified against the publisher's own setup page. zsky.ai/mcp-setup#chatgpt, read 2026-12-13.
+CHATGPT_PUBLISHED_APPS = {
+    "ai.zsky/zsky": ("ZSky", "https://chatgpt.com/plugins/plugin_asdk_app_6af9bcd7248c8191bbdd86f8063273f9"),
+}
+
+
+def _chatgpt_published_app_steps(server):
+    app = CHATGPT_PUBLISHED_APPS.get(server.get("name"))
+    if not app:
+        return None
+    label, url = app
+    return (f"Open the {label} app in ChatGPT:\n{url}\n"
+            f"Select Install, then connect your {label} account when asked.\n"
+            f"Start a new chat, type @{label}, and select it.")
+
+
 def client_setup(server):
+    setup = _client_setup(server)
+    steps = _chatgpt_published_app_steps(server)
+    if steps and setup and setup.get("blocks"):
+        setup["blocks"] = [(label, steps if label == "ChatGPT" else code) for label, code in setup["blocks"]]
+    return setup
+
+
+def _client_setup(server):
     """Per-client setup derived only from registry declarations. Returns None when a
     safe, complete snippet cannot be built (unknown runner, required arguments,
     templated URL), so the page points to the publisher instead of guessing."""
