@@ -144,7 +144,8 @@ jobs:
           key: indexnow-${{ github.run_id }}
           restore-keys: indexnow-
       - name: Notify IndexNow of changed URLs, at most 100 a day (Bing, Yandex, DuckDuckGo via Bing)
-        if: success() && env.PROMOTE == 'true'
+        # Per-repo IndexNow sending is off: the central sender in tekvisions/indexnow-budget submits for this site.
+        if: ${{ false && success() && env.PROMOTE == 'true' }}
         continue-on-error: true
         timeout-minutes: 3
         run: python indexnow_release.py --package .release/candidate --state .indexnow-state.json
