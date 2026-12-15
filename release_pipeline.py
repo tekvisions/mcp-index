@@ -39,6 +39,9 @@ MAX_PACKAGE_BYTES=300_000_000
 MAX_FUNCTION_BYTES=220_000_000
 DICT_BYTES=32768  # zlib zdict and deflate window
 DICT_SCAN=64  # rendered pages to look through for one that fits the dictionary whole
+# The dictionary page must leave window room for each page's own shared <head>/header (~7 KB): a 32,413-byte
+# dictionary on Dec 14 packed pages ~40% larger and overflowed the function budget. 28 KB keeps 4 KB of headroom.
+DICT_PAGE_MAX=28_672
 MAX_FILES=1600
 # Reviewed successor redirects (Dec 13, 2026): a deprecated registry identity whose
 # publisher named its active successor. The retained /s/<slug> URL stays in route
@@ -309,12 +312,12 @@ def build(capture,out,root=ROOT,signals=None):
     # Deflate reaches back only 32 KB, so the shared dictionary must be one whole page: a long top page's
     # last 32 KB drops the shared <head>/header and every page packs ~3x larger (Dec 8: 129 MB -> 298 MB).
     pending.append((slug,body,row,state))
-    if len(body)<=DICT_BYTES or len(pending)>=DICT_SCAN:settle()
+    if len(body)<=DICT_PAGE_MAX or len(pending)>=DICT_SCAN:settle()
     return
    pack_page(slug,body,row,state)
   def settle():
    nonlocal dictionary
-   dictionary=next((b for _,b,_,_ in pending if len(b)<=DICT_BYTES),None) or pending[0][1][:DICT_BYTES//2]+pending[0][1][-DICT_BYTES//2:]
+   dictionary=next((b for _,b,_,_ in pending if len(b)<=DICT_PAGE_MAX),None) or pending[0][1][:DICT_PAGE_MAX//2]+pending[0][1][-DICT_PAGE_MAX//2:]
    (func/'dictionary.bin').write_bytes(dictionary)
    for item in pending:pack_page(*item)
    pending.clear()
