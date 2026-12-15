@@ -6,7 +6,7 @@ deprecated with "Renamed to Super Agent OS. Use io.github.super-agent-os/super-a
 Their retained URLs stay in route history and the package, leave the sitemap, and
 redirect permanently to the canonical page instead of serving the old reference.
 """
-import contextlib, datetime, io, json, pathlib, shutil, subprocess, tempfile, unittest, zlib
+import contextlib, datetime, gzip, io, json, pathlib, shutil, subprocess, tempfile, unittest, zlib
 import release_pipeline
 from registry_collect import collect, OFFICIAL
 
@@ -30,6 +30,12 @@ def record(name, status='active', message=None):
                        'remotes': [{'type': 'streamable-http', 'url': 'https://example.com/mcp'}]}, '_meta': {OFFICIAL: meta}}
 
 
+def canonical_record(status):
+    row = record(CANON, status)
+    row['server']['description'] = 'Publisher declaration of the renamed Super Agent OS server for the test fixture'
+    return row
+
+
 class DeprecatedRedirects(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
@@ -43,7 +49,13 @@ class DeprecatedRedirects(unittest.TestCase):
         (self.repo / 'route-history.json').write_text(json.dumps({'schema_version': 1, 'routes': history}))
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             collect(capture, fetch=lambda _: page, delay=0)
-            return release_pipeline.build(capture, out, self.repo), out
+            return release_pipeline.build(capture, out, self.repo, signals=self.signals()), out
+
+    def signals(self):
+        # The canonical successor is in the high-value index tier (description and real use), so its page is offered to search engines.
+        path = self.root / 'signals.json.gz'
+        path.write_bytes(gzip.compress(json.dumps({'schema_version': 1, 'servers': {CANON: {'npm_weekly': 5000}}}).encode()))
+        return path
 
     def pages(self, out):
         func = out / '.vercel/output/functions/details.func'
@@ -59,7 +71,7 @@ class DeprecatedRedirects(unittest.TestCase):
         return h
 
     def records(self, canon_status='active', old_status='deprecated'):
-        return [record('org.example/keeper'), record(CANON, canon_status), record('org.example/other-old', 'deprecated', 'Superseded by ' + CANON)] + [record(n, old_status, MSG) for n in OLD.values()]
+        return [record('org.example/keeper'), canonical_record(canon_status), record('org.example/other-old', 'deprecated', 'Superseded by ' + CANON)] + [record(n, old_status, MSG) for n in OLD.values()]
 
     def serve(self, out, urls):
         func = out / '.vercel/output/functions/details.func'
