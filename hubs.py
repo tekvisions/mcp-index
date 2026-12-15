@@ -522,16 +522,20 @@ def _topic_body(label, rows, faq_html):
     local = next((x for x in ranked if x.get("transport") != "Remote" and x is not top), None)
     readonly = [x for x in ranked if "read-only" in (x.get("description") or "").lower()][:2]
     answer = ""
-    if top:
+    if top and int(top.get("npm_weekly") or 0):
         answer = (f'The most-used {esc(short)}-capable MCP server this week is <b>{esc(dn(top))}</b> '
                   f'({esc(top.get("name") or "")}, {int(top.get("npm_weekly") or 0):,} npm installs).')
-        if local:
+        # Only when the top pick is hosted, and only a local server someone installed this week.
+        if local and top.get("transport") == "Remote" and int(local.get("npm_weekly") or 0):
             owner = (local.get("name") or "").split("/")[0].split(".")[-1]
-            answer += (f' For a plain {esc(short)} connection, <b>{esc(dn(local))}</b> '
-                       f'({esc(owner)}, {int(local.get("npm_weekly") or 0):,}/wk) leads.')
-        if len(readonly) >= 2:
-            answer += (f' For production data, pick a read-only server like <b>{esc(dn(readonly[0]))}</b> '
-                       f'or <b>{esc(dn(readonly[1]))}</b>.')
+            answer += (f' The most-used local (stdio) option is <b>{esc(dn(local))}</b> '
+                       f'({esc(owner)}, {int(local.get("npm_weekly") or 0):,}/wk).')
+    elif newest:
+        answer = (f'None of the {n:,} servers recorded npm installs this week; the newest is '
+                  f'<b>{esc(dn(newest[0]))}</b> ({esc(newest[0].get("name") or "")}).')
+    if answer and len(readonly) >= 2:
+        answer += (f' For production data, pick a read-only server like <b>{esc(dn(readonly[0]))}</b> '
+                   f'or <b>{esc(dn(readonly[1]))}</b>.')
     def srow(x):
         label_k, klass = kind(x)
         when = str(x.get("updated_at") or x.get("updated") or "")[:10]
