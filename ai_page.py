@@ -35,7 +35,7 @@ def files(day):
         ("/robots.txt", "Crawl policy (RFC 9309): every search, AI and training crawler is allowed on all content, with content signals search=yes, ai-input=yes, ai-train=yes. Points at the sitemap."),
         ("/sitemap.xml", "Sitemap index: every indexable page with its last-modified date (server pages use their registry update date)."),
         ("/llms.txt", "Compact guide for language models: what the index is, routes, how to cite, categories and limits."),
-        ("/llms-full.txt", "Every listed server on one line: title, page, registry name, description, transport, package, version and update date."),
+        ("/llms-full.txt", "Every indexable server page on one line (the high-value tier the sitemap offers; other listed servers stay on the site but are not offered to search engines): title, page, registry name, description, transport, package, version and update date."),
         ("/llms-full/index.txt", "The same lines as llms-full.txt split into one file per category, listed with their sizes."),
         ("/feed.json", "JSON Feed 1.1 of the most recently updated servers."),
         ("/rss.xml", "RSS 2.0 of the same updates."),

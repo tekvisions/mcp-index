@@ -210,12 +210,13 @@ def write_llms(static,data):
  clean=lambda s:' '.join(str(s or '').split())
  lines=[]
  for x in data['servers']:
+  if not legacy.indexable(x):continue
   facts=[x.get('transport') or 'Unknown']
   facts+=[k+' '+clean(v) for k,v in sorted((x.get('pkg_ids') or {}).items())][:2]
   if x.get('version'):facts.append('v'+clean(x['version']))
   if x.get('updated_at'):facts.append('updated '+x['updated_at'][:10])
   lines.append('- ['+clean(x['title']).replace(']',')')+']('+SITE+'/s/'+x['slug']+'): '+clean(x['name'])+' — '+clean(x.get('description'))+' ('+'; '.join(facts)+')')
- (static/'llms-full.txt').write_text('# getmcpindex: every listed MCP server\n\nSnapshot '+data['generated_at']+' from the official MCP registry; '+format(len(lines),',')+' servers, newest registry update first. Format: [title](page): registry name — publisher description (transport; package; version; registry update date). Publisher declarations, not independently tested. Summary: '+SITE+'/llms.txt\n\n'+'\n'.join(lines)+'\n')
+ (static/'llms-full.txt').write_text('# getmcpindex: every indexable MCP server page\n\nSnapshot '+data['generated_at']+' from the official MCP registry; '+format(len(lines),',')+' servers, newest registry update first. Format: [title](page): registry name — publisher description (transport; package; version; registry update date). Publisher declarations, not independently tested. Summary: '+SITE+'/llms.txt\n\n'+'\n'.join(lines)+'\n')
 
 def load_signals(path):
  """Optional popularity signals (signals.py). Invalid or missing input means none."""
@@ -299,7 +300,7 @@ def build(capture,out,root=ROOT,signals=None):
  # Stream rendered HTML into the bounded compressed package. Do not materialize
  # tens of thousands of temporary pages on the publisher's disk.
  hub_made,topic_map=hubs.topic_index(data['servers'],data['extended']);hubs.shell.set_hubs(s for s,_,_ in hub_made)
- badges=legacy.generate_badges(data['servers'],str(static));legacy.generate_feed(data,badges,str(static));legacy.generate_rss(data,str(static))
+ badges=legacy.generate_badges(data['servers'],str(static));offered={**data,'servers':[x for x in data['servers'] if legacy.indexable(x)]};legacy.generate_feed(offered,badges,str(static));legacy.generate_rss(offered,str(static))
  pages={};route_status={};offset=0;dictionary=None
  by_slug={x['slug']:x for x in data['servers']}
  pending=[]
@@ -329,7 +330,7 @@ def build(capture,out,root=ROOT,signals=None):
    packed.write(zipped);pages[slug]={'offset':offset,'length':len(zipped),'bytes':len(body),'sha256':sha(body),'identity':row['name'],'state':state};route_status[slug]=state;offset+=len(zipped)
    if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
   titles=legacy.unique_titles(data['servers']+data['extended']);descs=legacy.unique_descriptions(data['servers']+data['extended'])
-  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],force_index=True,topics=topic_map)
+  legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],topics=topic_map)
   if pending:settle()
   ext_by_slug={x['slug']:x for x in data['extended']}
   if ext_by_slug:legacy.generate_details({'servers':data['extended']},str(out),set(),page_sink=lambda slug,body:append_page(slug,body,ext_by_slug[slug],'extended'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],topics=topic_map)
@@ -368,7 +369,7 @@ def build(capture,out,root=ROOT,signals=None):
   if not (static/'badge'/p.name).exists():
    (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical getmcpindex badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
  day=data['generated_date']
- urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['extended'] if legacy.indexable(x)]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]+hub_urls
+ urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended'] if legacy.indexable(x)]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]+hub_urls
  sitemap_pages.write(static,sitemap_pages.prioritize(urls,data['servers']+data['extended']),day)
  _ship_api(output,data['servers']+data['extended'])
  (static/'ai.txt').write_text('getmcpindex is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')

@@ -1,4 +1,4 @@
-import contextlib,datetime,io,json,pathlib,shutil,subprocess,tempfile,unittest
+import contextlib,datetime,gzip,io,json,pathlib,shutil,subprocess,tempfile,unittest
 from registry_collect import collect,OFFICIAL
 from release_pipeline import build,verify_package,ReleaseError,stable_slugs,MAX_PACKAGE_BYTES
 from build_data import generate_details
@@ -6,7 +6,7 @@ from build_data import generate_details
 SOURCE=pathlib.Path(__file__).resolve().parents[1]
 RECENT=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=1)).isoformat().replace('+00:00','Z')
 def source_page():
- return json.dumps({'servers':[{'server':{'name':'org.example/current','title':'Current </script><script>alert(1)</script>','description':'Publisher declaration','version':'1.0.0','packages':[]},'_meta':{OFFICIAL:{'isLatest':True,'status':'active','publishedAt':RECENT}}},{'server':{'name':'org.example/removed','version':'1.0.0'},'_meta':{OFFICIAL:{'isLatest':True,'status':'deleted'}}}],'metadata':{'count':2}}).encode()
+ return json.dumps({'servers':[{'server':{'name':'org.example/current','title':'Current </script><script>alert(1)</script>','description':'Publisher declaration of a documented server that runs read-only queries','version':'1.0.0','packages':[]},'_meta':{OFFICIAL:{'isLatest':True,'status':'active','publishedAt':RECENT}}},{'server':{'name':'org.example/removed','version':'1.0.0'},'_meta':{OFFICIAL:{'isLatest':True,'status':'deleted'}}}],'metadata':{'count':2}}).encode()
 class ReviewedRelease(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=pathlib.Path(self.temp.name);self.repo=self.root/'repo';self.repo.mkdir();self.capture=self.root/'capture';self.out=self.root/'built'
@@ -14,7 +14,9 @@ class ReviewedRelease(unittest.TestCase):
   for f in ['index.source.html','packed_pages.js','vercel.json','style.css','app.js']:shutil.copyfile(SOURCE/f,self.repo/f)
   (self.repo/'route-history.json').write_text(json.dumps({'schema_version':1,'routes':{'original-current':{'name':'org.example/current','title':'Original current'},'removed':{'name':'org.example/removed','title':'Removed'},'missing':{'name':'org.example/absent','title':'Absent'}}}))
  def build(self):
-  with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):return build(self.capture,self.out,self.repo)
+  # org.example/current is in the high-value index tier; the tier policy itself is tests/test_index_tier_policy.py.
+  signals=self.root/'signals.json.gz';signals.write_bytes(gzip.compress(json.dumps({'schema_version':1,'servers':{'org.example/current':{'npm_weekly':5000}}}).encode()))
+  with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):return build(self.capture,self.out,self.repo,signals=signals)
  def test_full_union_is_retained_with_explicit_status(self):
   m=self.build();self.assertEqual(m['routes'],3);self.assertEqual(m['historical_routes_missing'],[]);self.assertEqual(m['snapshot']['search_records'],1);self.assertEqual(m['snapshot']['deleted_records'],1)
   pages=json.loads((self.out/'.vercel/output/functions/details.func/pages.json').read_text());self.assertEqual(pages['missing']['state'],'unobserved_reference');self.assertEqual(pages['removed']['state'],'deleted_reference');self.assertEqual(pages['original-current']['identity'],'org.example/current')
@@ -63,7 +65,7 @@ class ReviewedRelease(unittest.TestCase):
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
   hub_urls={'https://getmcpindex.com/'+p+'/' for p in ('categories','servers','remote','stats','ai','about','contact','editorial-policy','terms','advertising','corrections','privacy','best-mcp-servers','claude-code','cursor','codex','chatgpt','gemini','top-mcp-servers','new-mcp-servers','mcp-clients','model-context-protocol','what-is-webmcp')}
   hub_urls|={u for u in urls if '/guides/' in u}
-  # Listed servers are in the sitemap even without the high-value tier. Deleted and noindex references stay out.
+  # Only high-value-tier servers are in the sitemap. Deleted and noindex references stay out.
   self.assertEqual(set(urls),{'https://getmcpindex.com/','https://getmcpindex.com/s/original-current'}|hub_urls)
   for u in hub_urls:
    page=(static/(u.split('.com/')[1]+'index.html')).read_text();self.assertIn('<link rel="canonical" href="'+u+'">',page);self.assertNotIn('noindex',page)
