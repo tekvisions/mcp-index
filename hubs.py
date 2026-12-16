@@ -7,6 +7,7 @@ by quality; servers are ordered by their recorded registry update, newest first.
 import html, json, pathlib
 import ads
 import shell
+from build_data import indexable_first
 from build_data import category_slug, display_name, install_command
 
 SITE = "https://getmcpindex.com"
@@ -157,6 +158,7 @@ def write(static, data):
     links = "".join(f'<a class="chip" href="/category/{category_slug(c)}/">{esc(c)}<span class="n">{len(g[c]["listed"]):,}</span></a>' for c in cats)
     for c in cats:
         listed, ext = g[c]["listed"], g[c]["extended"]
+        listed, ext = indexable_first(listed), indexable_first(ext)  # indexable servers first; counts and shares below do not depend on order
         n = len(listed)
         remote = sum(1 for x in listed if x.get("transport") == "Remote")
         local = sum(1 for x in listed if x.get("transport") == "Local")
@@ -168,8 +170,8 @@ def write(static, data):
                  f'{remote:,} remote (hosted) and {local:,} local (stdio). '
                  + (f'Another {len(ext):,} were last updated 31–120 days ago and still declare a source repository and install details. ' if ext else ''))
         top = most_used(listed + ext)
-        order = ('the page lists the most used this week first (by npm installs), then every server by newest registry update. Neither order is a quality ranking.' if top
-                 else 'servers are listed newest registry update first, not ranked by quality.')
+        order = ('the page lists the most used this week first (by npm installs), then servers offered to search engines, then the rest by newest registry update. Neither order is a quality ranking.' if top
+                 else 'servers offered to search engines are listed first, then the rest by newest registry update, not ranked by quality.')
         intro += f'Categories are inferred from each server\'s name and description; {order}</p>'
         body = (f'<h1>{esc(c)} MCP servers</h1>{intro}'
                 + (f'<section class="d-card" id="most-used"><h2 class="d-h">Most used this week</h2>'
@@ -177,7 +179,7 @@ def write(static, data):
                    '<p class="run-note">Ranked by npm installs in the last 7 days; servers without an npm package are not counted. Installs are not a quality or safety review.</p></section>' if top else '')
                 + f'<section class="d-card" id="recent"><h2 class="d-h">Updated in the last 30 days <span class="d-h-n">{n:,}</span></h2>'
                 f'<div class="rows">{ads.feed(row(x) for x in listed[:LISTED_CAP])}</div>'
-                + (f'<p class="run-note">Showing the {LISTED_CAP} most recently updated. <a href="/#index">Search and filter all {n:,}</a>.</p>' if n > LISTED_CAP else '')
+                + (f'<p class="run-note">Showing {LISTED_CAP} servers, those offered to search engines first. <a href="/#index">Search and filter all {n:,}</a>.</p>' if n > LISTED_CAP else '')
                 + '</section>'
                 + (f'<section class="d-card" id="maintained"><h2 class="d-h">Updated 31–120 days ago <span class="d-h-n">{len(ext):,}</span></h2>'
                    f'<div class="rows">{ads.feed(row(x) for x in ext[:EXTENDED_CAP])}</div></section>' if ext else '')
@@ -488,7 +490,7 @@ def _topic_body(label, rows, faq_html):
     """The Concept D product hub: a count, a quick answer, most-used bars, then newest rows."""
     short = "Postgres" if label == "PostgreSQL" else label.split()[0]
     ranked = sorted(rows, key=lambda x: -(x.get("npm_weekly") or 0))
-    newest = sorted(rows, key=lambda x: str(x.get("updated_at") or x.get("updated") or ""), reverse=True)
+    newest = indexable_first(sorted(rows, key=lambda x: str(x.get("updated_at") or x.get("updated") or ""), reverse=True))
     n = len(rows)
 
     def kind(x):
@@ -547,11 +549,11 @@ def _topic_body(label, rows, faq_html):
                 f'<div class="meta r n dim" style="font-size:13px">{esc(when)}</div></a>')
     return (f'<div class="fold"><div style="margin-top:20px;max-width:860px"><span class="kicker">Product hub</span>'
             f'<h1>{esc(label)} MCP servers</h1>'
-            f'<p class="lead" style="margin-top:14px">{n:,} servers in the official registry mention {esc(label)}. Most-used first, then newest.</p></div>'
+            f'<p class="lead" style="margin-top:14px">{n:,} servers in the official registry mention {esc(label)}. Most-used first, then indexable servers, then newest.</p></div>'
             f'<div class="answer" style="margin-top:24px"><div class="lbl"><span class="dot"></span>Quick answer</div><p>{answer}</p></div>'
             f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>Most used</h2></div></div><div class="list">'
             + "".join(rank(i, x, lead_n) for i, x in enumerate(ranked[:2], 1)) + "</div></div>"
-            f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>All {n:,}, newest first</h2></div></div><div class="list">'
+            f'<div class="sec" style="padding-top:40px"><div class="sec-h"><div><h2>All {n:,}, indexable servers first</h2></div></div><div class="list">'
             + "".join(srow(x) for x in newest[:12]) + "</div></div>"
             + faq_html + "</div>")
 

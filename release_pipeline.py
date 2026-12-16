@@ -359,7 +359,7 @@ def build(capture,out,root=ROOT,signals=None):
  writejson(func/'pages.json',pages)
  shutil.copyfile(root/'packed_pages.js',func/'index.js')
  writejson(func/'.vc-config.json',{'runtime':'nodejs22.x','handler':'index.js','launcherType':'Nodejs','shouldAddHelpers':True,'maxDuration':5})
- presentation=render(static,updated_template((root/'index.source.html').read_text()))
+ presentation=render(static,updated_template((root/'index.source.html').read_text()),{x['slug'] for x in data['servers']+data['extended'] if legacy.indexable(x)})
  missing=hubs.not_found(data);(static/'404.html').write_text(missing);(func/'404.html').write_text(missing)
  hub_urls=hubs.write(static,data)+hubs.write_topics(static,data)+hubs.write_stats(static,data)+guides.write(static,data)+intent_pages.write(static,data)+ranking_pages.write(static,data)
  write_llms(static,data)
@@ -371,7 +371,7 @@ def build(capture,out,root=ROOT,signals=None):
   if not (static/'badge'/p.name).exists():
    (static/'badge'/p.name).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical getmcpindex badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
  day=data['generated_date']
- urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended'] if legacy.indexable(x)]+[(SITE+'/catalog/'+str(i)+'/',day) for i in range(2,presentation['pages']+1)]+hub_urls
+ urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended'] if legacy.indexable(x)]+hub_urls
  sitemap_pages.write(static,sitemap_pages.prioritize(urls,data['servers']+data['extended']),day)
  _ship_api(output,data['servers']+data['extended'])
  (static/'ai.txt').write_text('getmcpindex is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')

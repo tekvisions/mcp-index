@@ -106,10 +106,14 @@ def static_chrome(text,data,part,page,total):
   browse='<details class="cat-browse"><summary>Browse by category</summary><nav class="filters" aria-label="Browse by category"><a class="chip" href="/categories/">All categories</a>'+cat_links+'</nav></details>'
   text=text.replace('  <div class="colhead">','  '+browse+'\n  <div class="colhead">',1)
  items=[{'@type':'ListItem','position':first+i+1,'url':SITE+'/s/'+x['slug'],'name':x.get('title') or x['name']} for i,x in enumerate(part[:50])]
- ld=json.dumps({'@context':'https://schema.org','@type':'ItemList','name':'MCP servers in the official registry, most recently updated first','numberOfItems':total,'itemListElement':items},ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
+ ld=json.dumps({'@context':'https://schema.org','@type':'ItemList','name':'MCP servers in the official registry, indexable servers first, then most recently updated','numberOfItems':total,'itemListElement':items},ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
  return text.replace('</head>','<script type="application/ld+json" id="ld-itemlist">'+ld+'</script>\n</head>',1)
-def render(root,template):
- root=pathlib.Path(root);raw=(root/'data.json').read_bytes();data=json.loads(raw);shell.bind(data);rows=assign_slugs(data['servers']);digest=hashlib.sha256(raw).hexdigest();pages=max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE)
+def render(root,template,indexable_slugs=None):
+ root=pathlib.Path(root);raw=(root/'data.json').read_bytes();data=json.loads(raw);shell.bind(data);from build_data import indexable_first
+ rows=assign_slugs(data['servers'])
+ if indexable_slugs is not None:
+  for x in rows:x['index_tier']=x['slug'] in indexable_slugs
+ rows=indexable_first(rows);digest=hashlib.sha256(raw).hexdigest();pages=max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE)
  slugs=[x['slug'] for x in rows]
  if len(set(slugs))!=len(slugs) or any(not re.fullmatch(r'[a-z0-9-]+',s) for s in slugs):raise ValueError('Unsafe or duplicate published slug')
  for page in range(1,pages+1):
@@ -143,6 +147,8 @@ def render(root,template):
   text=text.replace('href="style.css"','href="/style.css"').replace('href="favicon.svg"','href="/favicon.svg"')
   if page>1:
    text=text.replace(f'<link rel="canonical" href="{SITE}/">',f'<link rel="canonical" href="{SITE}/catalog/{page}/">')
+   if 'name="robots"' not in text:
+    text=text.replace('<meta name="viewport"','<meta name="robots" content="noindex,follow"><meta name="viewport"',1)
    text=re.sub(r'<title>.*?</title>',f'<title>MCP server list, page {page} of {pages}'+SUFFIX+'</title>',text)
    span=sorted(str(x.get('updated_at') or '')[:10] for x in part if x.get('updated_at'))
    when=(f' updated {span[0]}' if span[0]==span[-1] else f' updated {span[0]} to {span[-1]}') if span else ''

@@ -151,6 +151,7 @@ def build(out):
         shutil.copy(ROOT / name, out / name)
     shutil.copytree(ROOT / "fonts", out / "fonts")
     data = fixture()
+    build_data.mark_index_tier(data["servers"] + (data.get("extended") or []))
     (out / "data.json").write_text(json.dumps(data))
     made, topic_map = hubs.topic_index(data["servers"], data.get("extended") or [])
     hubs.shell.set_hubs(s for s, _, _ in made)
