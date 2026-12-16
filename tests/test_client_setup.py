@@ -24,8 +24,9 @@ class ClientSetup(unittest.TestCase):
         self.assertIsNone(client_setup({'name': 'a/b', 'remotes': [{'type': 'streamable-http', 'url': 'https://{tenant}.example.com/mcp'}]}))
         self.assertIsNone(client_setup({'name': 'a/b', 'remotes': [{'type': 'streamable-http', 'url': 'http://plain.example.com/mcp'}]}))
         self.assertIsNone(client_setup({'name': 'a/b', 'packages': [pkg('cargo', 'x')]}))
-        blocked = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[{'type': 'positional', 'isRequired': True}])]})
-        self.assertIn('required command-line arguments', blocked['blocked']); self.assertNotIn('blocks', blocked)
+        # A required argument with no value is a value the user supplies: a <placeholder>, not a blocked page (Augmem report, 2026-12-15).
+        filled = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[{'type': 'positional', 'isRequired': True}])]})
+        self.assertEqual(dict(filled['blocks'])['Claude Code'], 'claude mcp add --transport stdio b -- npx -y @acme/mcp <value>')
 
     def test_remote_with_required_header(self):
         r = client_setup({'name': 'com.acme/api', 'remotes': [{'type': 'sse', 'url': 'https://mcp.acme.com/sse', 'headers': [
@@ -116,11 +117,14 @@ class PackageArguments(unittest.TestCase):
         r = client_setup({'name': 'a/tool', 'packages': [pkg(ident='tool', runtimeArguments=[{'type': 'positional', 'value': '--quiet'}], packageArguments=[{'type': 'positional', 'value': 'mcp'}])]})
         self.assertEqual(dict(r['blocks'])['Claude Code'], 'claude mcp add --transport stdio tool -- npx -y --quiet tool mcp')
 
-    def test_required_without_value_or_unsafe_value_still_blocks(self):
-        for a in ({'type': 'named', 'name': '--out', 'isRequired': True}, {'type': 'positional', 'isRequired': True, 'valueHint': 'dir'},
-                  {'type': 'named', 'name': '--key', 'value': '{api_key}', 'isRequired': True}):
+    def test_required_without_value_becomes_placeholder_and_unsafe_value_still_blocks(self):
+        # Changed 2026-12-16 (Augmem report): required arguments with no fixed value used to block every snippet,
+        # which left only a bare one-line command that dropped them. They now render as <placeholders>.
+        for a, tail in (({'type': 'named', 'name': '--out', 'isRequired': True}, '--out <out>'),
+                        ({'type': 'positional', 'isRequired': True, 'valueHint': 'dir'}, '<dir>'),
+                        ({'type': 'named', 'name': '--key', 'value': '{api_key}', 'isRequired': True}, '--key <api_key>')):
             r = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[{'type': 'positional', 'value': 'serve'}, a])]})
-            self.assertIn('required command-line arguments', r['blocked'], a); self.assertNotIn('blocks', r)
+            self.assertEqual(dict(r['blocks'])['Claude Code'], 'claude mcp add --transport stdio b -- npx -y @acme/mcp serve ' + tail, a)
         for a in ({'type': 'positional', 'value': 'a\nb'}, {'type': 'named', 'name': '--x; y', 'value': '1'}, {'type': 'named', 'name': 'port', 'value': '1'}):
             r = client_setup({'name': 'a/b', 'packages': [pkg(packageArguments=[a])]})
             self.assertIn('cannot be shown safely', r['blocked'], a); self.assertNotIn('blocks', r)

@@ -251,14 +251,16 @@ def top_installed(rows,n=5):
   out.append({'slug':x['slug'],'name':x['name'],'title':legacy.display_name(x.get('title'),x['name']),'description':(x.get('description') or '')[:140],'category':x.get('category'),'transport':x.get('transport'),'npm_weekly':x['npm_weekly'],'npm_fetched':x.get('npm_fetched'),'claude_code':cmd})
  return out
 def npm_args(x):
- """What follows `npx -y` for the npm package when its registry arguments add to the bare identifier, as the server page shows it; else None."""
+ """What follows npx -y for the npm package when its registry arguments add to the bare identifier, as the server page shows it; else None.
+ Built by build_data.package_argv, the same token builder as the one-line card and client blocks."""
  pkg=(x.get('pkg_ids') or {}).get('npm')
  for p in x.get('packages') or []:
   if isinstance(p,dict) and p.get('registryType')=='npm' and p.get('identifier')==pkg:
-   rt,why=legacy._cli_args(p.get('runtimeArguments') if isinstance(p.get('runtimeArguments'),list) else [])
-   pa,why2=legacy._cli_args(p.get('packageArguments') if isinstance(p.get('packageArguments'),list) else [])
-   if why or why2 or not (rt or pa):return None
-   return [shlex.quote(t) for t in rt+[pkg]+pa]
+   built=legacy.package_argv(p)
+   if not built or built.get('blocked'):return None
+   toks=built['args'][1:]  # drop -y
+   if toks==[pkg]:return None
+   return [legacy._q(t) for t in toks]
  return None
 def _ship_api(output, servers):
  """One function serves /api/search, /api/ai/stack and /api/ai/config. The catalog is stored once, gzipped, and inflated on cold start."""
