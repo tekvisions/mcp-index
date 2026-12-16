@@ -37,5 +37,32 @@ class WorkgradeCategory(unittest.TestCase):
         self.assertEqual(row("com.variantgate/approvals", "VariantGate", "Human approval for AI agents: approvals before a risky action")["category"], "Security")
 
 
+BIOLEADER_DESC = "Food packaging search, wholesale reference pricing, specifications, certificates and inquiry drafts."
+
+
+class BioleaderCategory(unittest.TestCase):
+    """Bioleader Procurement MCP (com.bioleaderpack/procurement) was filed under Legal & Government
+    because that rule matches "procurement" in its title and registry name. Its publisher
+    (Bioleader, biodegradable food packaging) asked for Commerce & Marketing (Dec 15, 2026)."""
+
+    def test_keyword_classifier_alone_files_bioleader_under_legal_and_government(self):
+        self.assertEqual(categorize(category_text("Bioleader Procurement", BIOLEADER_DESC, "com.bioleaderpack/procurement")), "Legal & Government")
+
+    def test_release_row_for_bioleader_is_commerce_and_marketing(self):
+        self.assertEqual(row("com.bioleaderpack/procurement", "Bioleader Procurement", BIOLEADER_DESC)["category"], "Commerce & Marketing")
+
+    def test_commerce_and_marketing_is_an_existing_category_with_slug_commerce_marketing(self):
+        import build_data
+        names = {n for n, _ in build_data.CATEGORY_RULES + build_data.FALLBACK_RULES}
+        self.assertIn("Commerce & Marketing", names)
+        self.assertEqual(category_slug("Commerce & Marketing"), "commerce-marketing")
+
+    def test_workgrade_override_still_applies(self):
+        self.assertEqual(row("org.workgrade/benchmarks", "Workgrade Benchmarks", WORKGRADE_DESC)["category"], "AI & Models")
+
+    def test_other_procurement_servers_keep_legal_and_government(self):
+        self.assertEqual(row("io.github.acme/gov-procurement", "Gov Procurement", "Search government procurement tenders")["category"], "Legal & Government")
+
+
 if __name__ == "__main__":
     unittest.main()
