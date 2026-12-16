@@ -1523,26 +1523,13 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             '</section>'
         )
 
-        # ── embeddable rank badge — the viral loop (servers show their live rank,
-        #    linking back here). Only rendered for the capped set that has a badge. ──
-        embed_block = ""
-        if slug in badge_slugs:
-            badge_url = f"{SITE}/badge/{slug}.svg"
-            embed_md = f"[![getmcpindex rank]({badge_url})]({canon})"
-            embed_html = f'<a href="{canon}"><img src="{badge_url}" alt="getmcpindex rank"></a>'
-            embed_block = (
-                '<section class="d-card embed">'
-                '<h2 class="d-h">📛 Embed this badge</h2>'
-                '<p class="run-note">Show your live getmcpindex rank in your README — it updates daily and links back here.</p>'
-                f'<p style="margin-top:14px"><img src="{attr(badge_url)}" alt="getmcpindex rank badge for {attr(title)}" style="vertical-align:middle"></p>'
-                '<div style="margin-top:14px">'
-                '<div class="run-head"><span class="run-label">Markdown</span></div>'
-                f'<pre class="code" data-copy="{attr(embed_md)}"><code tabindex="0">{e(embed_md)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
-                '<div class="run-head" style="margin-top:14px"><span class="run-label">HTML</span></div>'
-                f'<pre class="code" data-copy="{attr(embed_html)}"><code tabindex="0">{e(embed_html)}</code><button class="copy" type="button" aria-label="Copy">{shell.ICON_COPY}<span>Copy</span></button></pre>'
-                '</div>'
-                '</section>'
-            )
+        # ── "Listed on getmcpindex" README badge (every page). The packed detail function sits
+        #    within ~26 MB of its cap: full snippets cost ~400 compressed bytes and even a text stub
+        #    ~120 on each of ~60k pages (Dec 16 measurement), so the page ships an empty slot (~17 bytes)
+        #    and site.js builds the section from the canonical URL. The badge image is one route for
+        #    every slug (api/badge.js), not per-server files.
+        embed_block = ('<div id="badge" data-badge hidden></div>'
+                      '<noscript><p class="run-note">Maintain this server? <a href="/badge/">Add the getmcpindex badge to your README</a>.</p></noscript>')
 
         npm_w = s.get("npm_weekly") if isinstance(s.get("npm_weekly"), int) else None
         shown = display_name(title, name)

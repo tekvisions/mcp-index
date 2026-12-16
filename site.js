@@ -41,7 +41,7 @@
       var before = btn.getBoundingClientRect().width;
       var probe = btn.cloneNode(true);
       probe.textContent = "Copied";
-      probe.style.cssText = "position:absolute;left:-9999px;visibility:hidden;min-width:0;width:auto;";
+      probe.style.cssText = "position:absolute;left:-9999px;right:auto;top:0;visibility:hidden;min-width:0;width:max-content;"; /* right:auto: pre.code .copy sets right:8px, which stretched the probe to ~11,000px */
       btn.parentNode.appendChild(probe);
       btn.style.minWidth = Math.max(before, probe.getBoundingClientRect().width) + "px";
       probe.remove();
@@ -294,4 +294,36 @@
       + '<a class="btn-line" data-oneclick="vscode" href="' + esc(o.vscode) + '" target="_blank" rel="noopener nofollow">Install in VS Code</a>';
     box.appendChild(row);
   });
+
+  /* README badge: server pages ship an empty slot (#badge[data-badge]) because the packed detail pages
+     are near their byte cap; the section is built here from the canonical /s/<slug> URL. */
+  var BADGE_SITE = "https://getmcpindex.com";
+  var BADGE_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  function badgeSnippets(slug) {
+    var page = BADGE_SITE + "/s/" + slug, img = BADGE_SITE + "/badge/listed/" + slug + ".svg";
+    return {
+      md: "[![Listed on getmcpindex](" + img + ")](" + page + ")",
+      html: '<a href="' + page + '"><img src="' + img + '" alt="Listed on getmcpindex" width="150" height="20"></a>'
+    };
+  }
+  function badgeBlock(label, text, aria) {
+    return '<div class="run-head"><span class="run-label">' + label + '</span></div><pre class="code" data-copy="' + esc(text) + '"><code tabindex="0">' + esc(text)
+      + '</code><button class="copy" type="button" aria-label="' + aria + '">' + BADGE_ICON + '<span>Copy</span></button></pre>';
+  }
+  function badgeRender(slug) {
+    var s = badgeSnippets(slug);
+    return '<p class="run-note">Maintain this server? Show it is listed on getmcpindex. The badge links to this page. <a href="/badge/">About the badge</a></p>'
+      + '<p class="badge-prev"><img src="/badge/listed/' + esc(slug) + '.svg" alt="Listed on getmcpindex badge" width="150" height="20" decoding="async"></p>'
+      + badgeBlock("Markdown", s.md, "Copy Markdown badge") + badgeBlock("HTML", s.html, "Copy HTML badge");
+  }
+  window.gmiBadge = { snippets: badgeSnippets, render: badgeRender };
+  (function () {
+    var slot = document.querySelector("[data-badge]"); if (!slot) return;
+    var link = document.querySelector('link[rel="canonical"]');
+    var m = link && /\/s\/([a-z0-9-]+)\/?$/.exec(link.getAttribute("href") || ""); if (!m) return;
+    var sec = document.createElement("section");
+    sec.className = "d-card embed"; sec.id = "badge"; sec.setAttribute("aria-labelledby", "badge-h");
+    sec.innerHTML = '<h2 class="d-h" id="badge-h">Add the badge to your README</h2>' + badgeRender(m[1]);
+    slot.parentNode.replaceChild(sec, slot);
+  })();
 })();

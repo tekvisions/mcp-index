@@ -10,6 +10,8 @@ import guides
 import hubs
 import intent_pages
 import ranking_pages
+import state_report
+import badge_page
 import trust_pages
 from render_catalog import render
 
@@ -167,6 +169,10 @@ def build(out):
     ai_page.write(out, data, [], 30, 120, 40)
     trust_pages.write(out, data, 30, 120, 40)
     (out / "404.html").write_text(hubs.not_found(data))
+    report = state_report.compute(data, {"fixture-a": {"first_complete_capture": "2026-12-01T10:00:00+00:00"},
+                                         "fixture-b": {"first_complete_capture": "2026-12-02T10:00:00+00:00"}})
+    state_report.write(out, data, state_report.merge(None, report))
+    badge_page.write(out, data)
     build_data.mark_index_tier(data["servers"])
     build_data.generate_details(data, str(out), topics=topic_map)
     return out

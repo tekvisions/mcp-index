@@ -18,7 +18,7 @@ const catalog = [
 function layout() {
   assert.equal(fs.existsSync(path.join(repo, 'api/index.js')), true, 'api/index.js should dispatch search, stack and config');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-api-'));
-  for (const [src, name] of [['api/index.js', 'index.js'], ['api/lib.js', 'lib.js'], ['api/search.js', 'search.js'], ['api/ai/stack.js', 'stack.js'], ['api/ai/config.js', 'config.js']]) {
+  for (const [src, name] of [['api/index.js', 'index.js'], ['api/lib.js', 'lib.js'], ['api/search.js', 'search.js'], ['api/ai/stack.js', 'stack.js'], ['api/ai/config.js', 'config.js'], ['api/badge.js', 'badge.js']]) {
     fs.copyFileSync(path.join(repo, src), path.join(dir, name));
   }
   fs.writeFileSync(path.join(dir, 'catalog.json.gz'), zlib.gzipSync(Buffer.from(JSON.stringify(catalog))));

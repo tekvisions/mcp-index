@@ -622,7 +622,8 @@ def write_topics(static, data):
     links = "".join(f'<a class="chip" href="/servers/{s}/">{esc(l)}<span class="n">{n:,}</span></a>' for s, l, n in sorted(made, key=lambda m: (-m[2], m[1].lower())))
     body = (f'<h1>MCP servers by product</h1><p class="d-desc"><strong>As of {esc(day)}, {len(made)} products each have at least {MIN_TOPIC} servers in the official MCP registry.</strong> '
             'Each page lists every server that names the product, newest first, and marks entries published under the vendor\'s own namespace.</p>'
-            f'<section class="d-card"><div class="filters">{links}<a class="chip" href="/remote/">Remote servers</a><a class="chip" href="/categories/">All categories</a></div></section>')
+            f'<section class="d-card"><div class="filters">{links}<a class="chip" href="/remote/">Remote servers</a><a class="chip" href="/categories/">All categories</a></div></section>'
+            '<p class="run-note">Registry-wide numbers, week by week: <a href="/state-of-mcp/">State of the MCP registry</a>. Maintainers can add the <a href="/badge/">getmcpindex README badge</a>.</p>')
     tdesc = clamp(f"MCP servers grouped by product as of {day}: GitHub, PostgreSQL, Playwright, Figma, Jira, Notion, Supabase, Slack and more, from the official MCP registry.")
     dest = static / "servers" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -693,7 +694,7 @@ def write_stats(static, data):
             f'<p class="lead" style="margin-top:14px">From a complete traversal of the official registry API, finished {esc(shell.human_at(at))}. Machine-readable at <span class="ic">/stats.json</span>.</p></div>'
             + tiles + constellation
             + f'<p class="d-desc" id="summary"><strong>{esc(lede)}</strong></p></div>'
-            + f'<p class="run-note">Snapshot <time datetime="{esc(at)}">{esc(shell.human_at(at))}</time>, from a complete cursor traversal of the official registry API. Machine-readable: <a href="/stats.json">/stats.json</a>. Refreshed daily.</p>'
+            + f'<p class="run-note">Snapshot <time datetime="{esc(at)}">{esc(shell.human_at(at))}</time>, from a complete cursor traversal of the official registry API. Machine-readable: <a href="/stats.json">/stats.json</a>. Refreshed daily. Citable weekly figures with a permalink per week: <a href="/state-of-mcp/">State of the MCP registry</a>.</p>'
             '<section class="d-card" id="lifecycle"><h2 class="d-h">Registry records by status</h2><table class="stats"><thead><tr><th>Status</th><th>Records</th><th>Share</th></tr></thead><tbody>'
             + "".join(f"<tr><td>{esc(k)}</td><td>{v:,}</td><td>{pct(v, total)}</td></tr>" for k, v in [("Active, updated in last 30 days", listed), ("Active, not updated in 30 days", data["outside_window_count"]), ("Deprecated", data["deprecated_count"]), ("Deleted", data["deleted_count"])])
             + '</tbody></table></section>'
@@ -704,7 +705,7 @@ def write_stats(static, data):
     body = _stats_tables(body)
     url = SITE + "/stats/"
     desc = clamp(f"MCP registry statistics as of {day}: {total:,} server records, {listed:,} updated in 30 days, {pct(remote, listed)} remote, new servers per day and counts by category.")
-    dataset = {"@context": "https://schema.org", "@type": "Dataset", "name": "State of the MCP registry", "description": lede, "url": url,
+    dataset = {"@context": "https://schema.org", "@type": "Dataset", "name": "MCP registry daily statistics", "description": lede, "url": url,
                "dateModified": at, "creator": {"@type": "Organization", "name": "Kymata Labs", "url": "https://kymatalabs.com/"},
                "isBasedOn": "https://registry.modelcontextprotocol.io/", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "/stats.json"}],
                "license": SITE + "/terms/#reuse"}
