@@ -190,7 +190,7 @@ FOOT_NAV = (
                ("ChatGPT", "/chatgpt/"), ("Gemini", "/gemini/"), ("What is an MCP server", "/guides/what-is-an-mcp-server/"), ("Model Context Protocol", "/model-context-protocol/"), ("What is WebMCP", "/what-is-webmcp/"),
                ("MCP config JSON", "/guides/mcp-config-json/"), ("Local vs remote", "/guides/local-vs-remote-mcp-servers/"),
                ("Registry stats", "/stats/"))),
-    ("Data", (("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
+    ("Data", (("State of the MCP registry", "/state-of-mcp/"), ("README badge for maintainers", "/badge/"), ("AI & developer access", "/ai/"), ("llms.txt", "/llms.txt"), ("llms-full.txt", "/llms-full.txt"),
               ("JSON feed", "/feed.json"), ("RSS", "/rss.xml"), ("Sitemap", "/sitemap.xml"))),
     # Highest-demand product hubs (Dec 2026 "<product> mcp" volumes). footer() keeps only hubs this build writes (set_hubs).
     ("Popular products", (("Playwright MCP", "/servers/playwright/"), ("GitHub MCP", "/servers/github/"), ("Git MCP", "/servers/git/"),

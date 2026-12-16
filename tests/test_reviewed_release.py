@@ -63,8 +63,8 @@ class ReviewedRelease(unittest.TestCase):
   import re,zlib,xml.etree.ElementTree as ET
   self.build();root=self.out/'.vercel/output';static=root/'static'
   urls=[e.text for e in ET.parse(static/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-  hub_urls={'https://getmcpindex.com/'+p+'/' for p in ('categories','servers','remote','stats','ai','about','contact','editorial-policy','terms','advertising','corrections','privacy','best-mcp-servers','claude-code','cursor','codex','chatgpt','gemini','top-mcp-servers','new-mcp-servers','mcp-clients','model-context-protocol','what-is-webmcp')}
-  hub_urls|={u for u in urls if '/guides/' in u}
+  hub_urls={'https://getmcpindex.com/'+p+'/' for p in ('categories','servers','remote','stats','ai','about','contact','editorial-policy','terms','advertising','corrections','privacy','best-mcp-servers','claude-code','cursor','codex','chatgpt','gemini','top-mcp-servers','new-mcp-servers','mcp-clients','model-context-protocol','what-is-webmcp','state-of-mcp','badge')}
+  hub_urls|={u for u in urls if '/guides/' in u or '/state-of-mcp/' in u}
   # Only high-value-tier servers are in the sitemap. Deleted and noindex references stay out.
   self.assertEqual(set(urls),{'https://getmcpindex.com/','https://getmcpindex.com/s/original-current'}|hub_urls)
   for u in hub_urls:

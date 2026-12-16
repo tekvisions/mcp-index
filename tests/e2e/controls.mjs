@@ -55,6 +55,8 @@ const PAGES = [
   {path: '/servers/postgres/', want: {copy: 1}},
   {path: '/remote/', want: {}},
   {path: '/stats/', want: {}},
+  {path: '/state-of-mcp/', want: {copy: 1}},
+  {path: '/badge/', want: {copy: 3}},
   {path: '/guides/', want: {}},
   {path: '/guides/add-mcp-server-to-cursor/', want: {copy: 1}},
   {path: '/guides/add-mcp-server-to-claude-code/', want: {copy: 1}},
@@ -128,8 +130,12 @@ async function checkCopyButtons(page, fail, where) {
     if (/claude mcp add/.test(h.cmd) && !/^claude mcp add --transport (stdio|http|sse) \S+ (-- \S.*|https?:\/\/\S+|URL)$/.test(h.cmd.trim())) fail(`${tag} is not a valid claude mcp add command: ${h.cmd}`);
     try { await b.scrollIntoViewIfNeeded({timeout: 3000}); } catch (e) { fail(`${tag}: button is not reachable (hidden, covered or moving)`); continue; }
     const before = await b.evaluate((x) => ({html: x.innerHTML, w: Math.round(x.getBoundingClientRect().width), done: x.classList.contains('done')}));
+    const hostH = await host.evaluate((x) => Math.round(x.getBoundingClientRect().height));
     await page.evaluate(() => { window.__clip = []; });
     await b.click(); await page.waitForTimeout(120);
+    const hostAfter = await host.evaluate((x) => Math.round(x.getBoundingClientRect().height));
+    // Dec 16: the width probe for Copied inherited pre.code .copy{right:8px}, stretched to ~11,000px and ballooned the box for 1.6 s; +19px on phones is the code rewrapping when the button reads Copied
+    if (hostAfter - hostH > 80) fail(`${tag}: the copy box grows ${hostH}→${hostAfter}px on Copied`);
     const clip = await page.evaluate(() => window.__clip.slice());
     if (clip[clip.length - 1] !== h.cmd) fail(`${tag}: clipboard got ${JSON.stringify((clip[clip.length - 1] || '').slice(0, 60))}, expected ${JSON.stringify(h.cmd.slice(0, 60))}`);
     const st = await b.evaluate((x) => { const r = x.getBoundingClientRect(); return {text: x.innerText.trim(), w: Math.round(r.width), over: x.scrollWidth - x.clientWidth, vis: r.width > 0 && r.height > 0 && getComputedStyle(x).visibility !== 'hidden'}; });
