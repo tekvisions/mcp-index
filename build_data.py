@@ -491,15 +491,35 @@ def install_snippet(server):
     regs = server.get("registries") or []
     commands = {"npm": ("npx", "npm", "npx -y"), "pypi": ("uvx", "PyPI", "uvx"),
                 "oci": ("docker", "OCI image", "docker run -i --rm"), "nuget": ("dotnet", "NuGet", "dnx")}
+    note = "Publisher-declared package identifier. Verify current package, permissions and client configuration before running; execution has not been tested here."
+    packages = [p for p in (server.get("packages") or []) if isinstance(p, dict)]
     for registry, (verb, label, prefix) in commands.items():
         if registry not in regs:
             continue
         coordinate = _pkg_ident(server, registry)
         # Reject guessed names, option injection and shell metacharacters. Display
         # canonical publisher coordinates; never execute a catalog entry here.
-        if isinstance(coordinate, str) and re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._/:-]*", coordinate):
-            return (verb, label, f"{prefix} {coordinate}",
-                    "Publisher-declared package identifier. Verify current package, permissions and client configuration before running; execution has not been tested here.")
+        if not (isinstance(coordinate, str) and re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@._/:-]*", coordinate)):
+            continue
+        pkg = next((p for p in packages if (p.get("registryType") or p.get("registry_type")) == registry
+                    and (p.get("identifier") or p.get("name")) == coordinate), None)
+        if pkg is None:
+            return (verb, label, f"{prefix} {coordinate}", note)
+        # Same token builder as every client block and the API install lines, so declared
+        # runtime/package arguments are never dropped from the one-line command.
+        if registry in _RUNNERS:
+            built = package_argv(pkg)
+            if built and built.get("blocked"):
+                return (None, None, None, built["blocked"])
+            line = shell_line([built["command"]] + built["args"]) if built else f"{prefix} {coordinate}"
+        else:
+            runtime_args, why = _cli_args(pkg.get("runtimeArguments") if isinstance(pkg.get("runtimeArguments"), list) else [])
+            package_args, why2 = _cli_args(pkg.get("packageArguments") if isinstance(pkg.get("packageArguments"), list) else [])
+            if why or why2 or runtime_args or package_args:
+                # No documented argument form for this runner here; show the publisher note, not a bare line.
+                return (None, None, None, why or why2 or _ARGS_UNSAFE)
+            line = f"{prefix} {coordinate}"
+        return (verb, label, line, note + (" " + PLACEHOLDER_NOTE if _PLACEHOLDER.search(line) else ""))
     for remote in server.get("remotes") or []:
         if not isinstance(remote, dict):
             continue
@@ -519,42 +539,130 @@ _SAFE_ENV = re.compile(r"[A-Z_][A-Z0-9_]{0,63}")
 _SAFE_HEADER = re.compile(r"[A-Za-z0-9-]{1,64}")
 _RUNNERS = {"npm": ("npx", lambda c: ["-y", c]), "pypi": ("uvx", lambda c: [c]),
             "oci": ("docker", lambda c: ["run", "-i", "--rm", c])}
-_SAFE_ARG = re.compile(r"[ -~]{1,200}")  # printable ASCII; shell lines quote it with shlex.quote
+_SAFE_ARG = re.compile(r"[ -~]{1,200}")  # printable ASCII; shell lines quote it with _q (shlex.quote)
 _SAFE_FLAG = re.compile(r"-{1,2}[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 # engines.node minimums read from the npm registry (registry.npmjs.org/<pkg>/<version>), keyed by npm package.
 # brain-os 0.12.0 declares "node": ">=20" (read 2026-12-13). Packages not listed keep the generic note.
 _NODE_MIN = {"brain-os": "20"}
 
 
+_PLACEHOLDER = re.compile(r"<[A-Za-z0-9_.-]{1,64}>")
+_TEMPLATE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_.-]{0,63})\}")
+_ARGS_UNSAFE = "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
+PLACEHOLDER_NOTE = "Replace <…> placeholders with your own values."
+
+
+def _placeholder(name):
+    """<name> for a value the user supplies; the name is reduced to [A-Za-z0-9_.-]."""
+    n = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name or "")).strip("_.-")[:64]
+    return f"<{n or 'value'}>"
+
+
+def _scalar(v):
+    return v if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v) != "" else None
+
+
+def _resolve_template(text, variables):
+    """Fill {var} from server.json 'variables' (value, else default). Secret or undeclared
+    variables, and variables without a value, become <var>. Returns (text, needs_user_input)."""
+    variables = variables if isinstance(variables, dict) else {}
+    missing = False
+
+    def sub(m):
+        nonlocal missing
+        v = variables.get(m.group(1))
+        if isinstance(v, dict) and not v.get("isSecret"):
+            val = _scalar(v.get("value")) if v.get("value") is not None else _scalar(v.get("default"))
+            if val is not None and not re.search(r"[{}<>]", str(val)):
+                return str(val)
+        missing = True
+        return _placeholder(m.group(1))
+    return _TEMPLATE.sub(sub, text), missing
+
+
 def _cli_args(items):
     """Command-line tokens for server.json packageArguments / runtimeArguments, or (None, reason).
-    Positional arguments contribute their fixed `value` (else `default`); named ones `--name value`.
-    Optional arguments without a fixed value are left out; a required one without a value, or a
-    value that cannot be shown safely on a command line, blocks the snippet."""
+    Follows the official server.json schema: positional arguments contribute 'value' (else 'default'),
+    named ones 'name value'; {variables} resolve to their value/default. A required argument the user
+    must fill in becomes a <placeholder> ('valueHint', else the flag name); a required boolean flag is
+    emitted alone. Optional arguments that need user input are left out. Anything that cannot be shown
+    safely on a command line (control characters, odd flag names, a skipped positional that would shift
+    later ones, stray braces) returns the publisher note instead of a partial command."""
     out, gap = [], False
     for a in items or []:
         if not isinstance(a, dict):
             continue
-        val = a.get("value") if a.get("value") is not None else a.get("default")
-        fixed = isinstance(val, (str, int, float)) and not isinstance(val, bool) and str(val) != "" and "{" not in str(val)
-        if not fixed:
-            if a.get("isRequired"):
-                return None, "This package declares required command-line arguments; follow the publisher's documentation."
-            gap = gap or a.get("type") != "named"  # a skipped positional would shift every later one
-            continue
-        if gap and a.get("type") != "named":
-            return None, "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
-        val = str(val)
-        if a.get("type") == "named":
-            flag = a.get("name")
-            if not isinstance(flag, str) or not _SAFE_FLAG.fullmatch(flag) or not _SAFE_ARG.fullmatch(val):
-                return None, "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
-            out += [flag, val]
+        named = a.get("type") == "named"
+        hint = a.get("valueHint") or ((a.get("name") or "").lstrip("-") if named else "value")
+        raw = _scalar(a.get("value")) if a.get("value") is not None else _scalar(a.get("default"))
+        if raw is None:
+            val, needs = None, True
+        elif a.get("isSecret"):
+            val, needs = _placeholder(hint), True
         else:
-            if not _SAFE_ARG.fullmatch(val):
-                return None, "This package declares command-line arguments that cannot be shown safely here; follow the publisher's documentation."
+            val, needs = _resolve_template(str(raw), a.get("variables"))
+            variables = a.get("variables") if isinstance(a.get("variables"), dict) else {}
+            if needs and any(isinstance(v, dict) and v.get("isRequired") for v in variables.values()):
+                needs = "required"  # a required variable makes the declared value part of the command
+            if re.search(r"[{}]", val):
+                if not a.get("isRequired"):
+                    gap = gap or not named
+                    continue
+                return None, _ARGS_UNSAFE
+        if needs and needs != "required" and not a.get("isRequired"):
+            gap = gap or not named  # a skipped positional would shift every later one
+            continue
+        if gap and not named:
+            return None, _ARGS_UNSAFE
+        if val is None and not (named and a.get("format") == "boolean"):
+            val = _placeholder(hint)
+        if val is not None and not _SAFE_ARG.fullmatch(val):
+            return None, _ARGS_UNSAFE
+        if named:
+            flag = a.get("name")
+            if not isinstance(flag, str) or not _SAFE_FLAG.fullmatch(flag):
+                return None, _ARGS_UNSAFE
+            out += [flag] + ([val] if val is not None else [])
+        else:
             out.append(val)
     return out, None
+
+
+def _q(token):
+    """shlex-quote a token for a shell line, leaving <placeholders> readable when the rest is safe."""
+    probe = _PLACEHOLDER.sub("x", token)
+    return token if shlex.quote(probe) == probe else shlex.quote(token)
+
+
+def shell_line(argv):
+    return " ".join(_q(t) for t in argv)
+
+
+def package_argv(pkg):
+    """One token builder for a registry package, shared by the one-line card, every client block and
+    the API install lines. Returns {"command", "args", "env"} or {"blocked": note}, or None when the
+    registry type has no runner or the identifier is not a safe coordinate.
+    Order: runner, -e flags for required env (docker), runtime arguments, coordinate, package arguments."""
+    if not isinstance(pkg, dict):
+        return None
+    rt, coord = pkg.get("registryType"), pkg.get("identifier")
+    if rt not in _RUNNERS or not isinstance(coord, str) or not _SAFE_COORD.fullmatch(coord):
+        return None
+    runtime_args, why = _cli_args(pkg.get("runtimeArguments") if isinstance(pkg.get("runtimeArguments"), list) else [])
+    package_args, why2 = _cli_args(pkg.get("packageArguments") if isinstance(pkg.get("packageArguments"), list) else [])
+    if why or why2:
+        return {"blocked": why or why2}
+    env = [e for e in (pkg.get("environmentVariables") or []) if isinstance(e, dict) and isinstance(e.get("name"), str) and _SAFE_ENV.fullmatch(e["name"])]
+    command, args = _RUNNERS[rt][0], _RUNNERS[rt][1](coord)
+    required = [e["name"] for e in env if e.get("isRequired")]
+    if rt == "oci" and runtime_args[:1] == ["run"]:
+        # Some publishers declare the whole "run -i --rm ..." in runtimeArguments; use theirs instead of doubling it.
+        args = ["run"] + [x for n in required for x in ("-e", n)] + runtime_args[1:] + [coord] + package_args
+        return {"command": command, "args": args, "env": env}
+    if rt == "oci":
+        args = args[:-1] + [x for n in required for x in ("-e", n)] + args[-1:]
+    args = args[:-1] + runtime_args + args[-1:] + package_args
+    return {"command": command, "args": args, "env": env}
 
 
 # Servers published as a ChatGPT app/plugin. Keyed by registry name; each entry is
@@ -624,24 +732,17 @@ def _client_setup(server):
     for pkg in server.get("packages") or []:
         if not isinstance(pkg, dict) or (pkg.get("transport") or {}).get("type") != "stdio":
             continue
-        rt, coord = pkg.get("registryType"), pkg.get("identifier")
-        if rt not in _RUNNERS or not isinstance(coord, str) or not _SAFE_COORD.fullmatch(coord):
+        built = package_argv(pkg)
+        if built is None:
             continue
-        runtime_args, why = _cli_args(pkg.get("runtimeArguments") if isinstance(pkg.get("runtimeArguments"), list) else [])
-        package_args, why2 = _cli_args(pkg.get("packageArguments") if isinstance(pkg.get("packageArguments"), list) else [])
-        if why or why2:
-            return {"kind": "local", "key": key, "blocked": why or why2}
-        env = [e for e in (pkg.get("environmentVariables") or []) if isinstance(e, dict) and isinstance(e.get("name"), str) and _SAFE_ENV.fullmatch(e["name"])]
-        command, args = _RUNNERS[rt][0], _RUNNERS[rt][1](coord)
+        if built.get("blocked"):
+            return {"kind": "local", "key": key, "blocked": built["blocked"]}
+        command, args, env = built["command"], built["args"], built["env"]
         required = [e["name"] for e in env if e.get("isRequired")]
-        if rt == "oci":
-            args = args[:-1] + [x for n in required for x in ("-e", n)] + args[-1:]
-        # runtime arguments go to the runner before the package coordinate, package arguments after it
-        args = args[:-1] + runtime_args + args[-1:] + package_args
         cfg = {"command": command, "args": args}
         if required:
             cfg["env"] = {n: f"<{n}>" for n in required}
-        line = " ".join(shlex.quote(a) for a in [command] + args)
+        line = shell_line([command] + args)
         cc = "claude mcp add --transport stdio " + "".join(f"--env {n}=<{n}> " for n in required) + key + " -- " + line
         env_flags = "".join(f" --env {n}=<{n}>" for n in required)
         toml = f'[mcp_servers.{key}]\ncommand = {json.dumps(command)}\nargs = [' + ", ".join(json.dumps(a) for a in args) + "]"
@@ -1259,6 +1360,8 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             decl_now = (setup_now or {}).get("env") or (setup_now or {}).get("headers") or []
             needs_secret = any(isinstance(x, dict) and (x.get("isSecret") or x.get("isRequired")) for x in decl_now)
             foot = f"Needs Node {_NODE_MIN.get(npm_pkg, '18')}+. No keys or headers declared in the registry." if verb == "npx" and not needs_secret else snippet_note
+            if _PLACEHOLDER.search(snippet) and PLACEHOLDER_NOTE not in foot:
+                foot += " " + PLACEHOLDER_NOTE
             note = f'<p class="note" style="margin-top:10px">{e(foot)}</p>'
             if quick:
                 install_inner = quick + note
