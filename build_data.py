@@ -70,6 +70,10 @@ FALLBACK_RULES = [
 # "...as approvals and instructions change"; its maker asked for AI & Models (2026-12-14).
 CATEGORY_OVERRIDES = {
     "org.workgrade/benchmarks": "AI & Models",
+    # com.bioleaderpack/procurement: the Legal & Government rule matched "procurement" in the
+    # title and registry name; its publisher (biodegradable food packaging, B2B sourcing)
+    # asked for Commerce & Marketing (2026-12-15).
+    "com.bioleaderpack/procurement": "Commerce & Marketing",
 }
 
 
