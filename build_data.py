@@ -8,6 +8,7 @@ comes from the registry response.
 """
 import json, os, re, html, math, shlex, shutil, sys, time, urllib.request, urllib.parse
 from datetime import datetime, timezone
+import ads
 import shell
 from shell import SUFFIX
 
@@ -1182,6 +1183,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
     head_static = shell.head(preload_display_fonts=False) + f'<meta property="og:site_name" content="{shell.BRAND}">'
     nav = '</head><body>' + shell.header()
     footer = shell.footer()
+    ad_mid = ads.slot("mid")
     theme_js = shell.scripts() + '</body></html>'
 
     e = html.escape
@@ -1617,6 +1619,7 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             f'{stats_html}{prov_html}'
             f'{summary_html}{signals_html}'
             f'{facts}'
+            f'{ad_mid}'
             f'{recency_block}'
             f'{value_html}'
             f'{about_block}'

@@ -7,6 +7,8 @@ BRAND so it matches the domain.
 """
 import html
 
+import ads
+
 BRAND = "getmcpindex"
 SUFFIX = " | " + BRAND
 THEME_DARK = "#0D0C0B"
@@ -136,7 +138,7 @@ def head(preload_display_fonts=True):
         '<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>'
     ) if preload_display_fonts else ""
     return (
-        f'<meta name="theme-color" content="{THEME_DARK}">'
+        f'<meta name="theme-color" content="{THEME_DARK}">{ads.meta()}'
         '<link rel="preload" href="/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>'
         + display +
         '<link rel="icon" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">'
@@ -212,7 +214,7 @@ def _foot_links(links):
     return [(n, u) for n, u in links if not u.startswith("/servers/") or u == "/servers/" or u.strip("/").split("/")[-1] in HUBS]
 
 
-def footer(year=None, late=False):
+def footer(year=None, late=False, path=""):
     import datetime
     year = year or datetime.date.today().year
     phrase = search_phrase()
@@ -233,7 +235,7 @@ def footer(year=None, late=False):
         f'<button class="go" type="submit" aria-label="Search">{_SEARCH}</button></form></div>'
     )
     return (
-        dock + '<footer class="ft"><div class="wrap">'
+        ads.slot("end", path=path) + dock + '<footer class="ft"><div class="wrap">'
         f'<div class="ft-top"><div class="ft-brand"><a class="logo" href="/" aria-label="get/mcp/index home">{wordmark()}</a>'
         f'<p class="ft-tag">{html.escape(TAGLINE)}</p>{badge}</div>'
         f'<nav class="ft-cols" aria-label="Footer">{cols}</nav></div>'
@@ -249,7 +251,7 @@ def footer(year=None, late=False):
 
 
 def scripts():
-    return '<script src="/site.js" defer></script>'
+    return '<script src="/site.js" defer></script>' + ads.script()
 
 
 def terrain(peaks, label=""):

@@ -1,6 +1,7 @@
 """Offline presentation candidate. Does not collect data or release the publication hold."""
 import hashlib,html,json,pathlib,re
 from build_data import assign_slugs, install_command, client_setup, display_name
+import ads
 import shell
 from shell import SUFFIX
 PAGE_SIZE=120
@@ -81,7 +82,7 @@ def home_sections(text,data,total):
  if not cards:cards='<p>No weekly npm counts in this snapshot, so this box does not guess a stack.</p>'
  return text.replace('<!--home:jobs-->',jobs).replace('<!--home:stack-->',cards)
 def shell_parts(text, late=False):
- return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer(late=late)).replace('<!--shell:scripts-->',shell.scripts())
+ return text.replace('<!--shell:head-->',shell.head()).replace('<!--shell:header-->',shell.header('/')).replace('<!--shell:footer-->',shell.footer(late=late)).replace('<!--shell:scripts-->',shell.scripts()).replace('<!--ads:hero-->',ads.slot('hero'))
 def static_chrome(text,data,part,page,total):
  """Server-render what app.js used to build after downloading the full snapshot."""
  e=lambda v:html.escape(str(v),quote=True)
@@ -138,7 +139,7 @@ def render(root,template):
   if page>1:
    a=text.index('<!--home:top-->');b=text.index('<section id="index"');text=text[:a]+text[b:]
   start=text.index('  <div class="rows" id="rows">');end=text.index('</section>',start)
-  text=text[:start]+f'<p class="cat-note">Snapshot <time datetime="{html.escape(data["generated_at"])}">{html.escape(shell.human_at(data["generated_at"]))}</time> · {len(rows):,} saved records · page {page} of {pages}. {status}</p>\n  <div class="rows" id="rows">'+''.join(cards)+'</div>\n<div class="more" id="more"></div>\n<nav aria-label="Catalog pages" style="position:static;z-index:auto;background:transparent;backdrop-filter:none;border:0;display:flex;flex-wrap:wrap;gap:8px;margin:24px 0;align-items:center">'+nav+'</nav></div>\n'+text[end:]
+  text=text[:start]+f'<p class="cat-note">Snapshot <time datetime="{html.escape(data["generated_at"])}">{html.escape(shell.human_at(data["generated_at"]))}</time> · {len(rows):,} saved records · page {page} of {pages}. {status}</p>\n  <div class="rows" id="rows">'+(ads.feed(cards) if page>1 else ''.join(cards))+'</div>\n<div class="more" id="more"></div>\n<nav aria-label="Catalog pages" style="position:static;z-index:auto;background:transparent;backdrop-filter:none;border:0;display:flex;flex-wrap:wrap;gap:8px;margin:24px 0;align-items:center">'+nav+'</nav></div>\n'+text[end:]
   text=text.replace('href="style.css"','href="/style.css"').replace('href="favicon.svg"','href="/favicon.svg"')
   if page>1:
    text=text.replace(f'<link rel="canonical" href="{SITE}/">',f'<link rel="canonical" href="{SITE}/catalog/{page}/">')

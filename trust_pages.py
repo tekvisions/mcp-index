@@ -5,7 +5,7 @@ changes in the same pull request. CORRECTIONS lists only real, dated fixes to pu
 """
 import html
 
-import build_data, hubs, server_value, shell
+import ads, build_data, hubs, server_value, shell
 
 SITE = hubs.SITE
 TEAM = "Kymata Labs editorial team"
@@ -189,11 +189,12 @@ def build(data, recency_days, indexable_days, min_description):
         "Advertising disclosure",
         "getmcpindex is free to use. It may be supported by advertising; this page says how.",
         (("status", "Current status", _p(
-            "No ads are served. The advertising integration is configured but held, and no ad requests are made. This page will say "
-            "when that changes.")),
+            "Ads are live, served by Google AdSense." if ads.enabled() else
+            "Ads are not live yet. The ad boxes are built into the pages but switched off, so no ad code loads and no ad request is made. "
+            "This page will say when that changes.")),
          ("rules", "Rules if ads run", _ul(
-             "Ads come only from Google AdSense, and every ad is labeled as advertising.",
-             "No ad appears inside a list, ranking, search result or install instruction.",
+             "Ads come only from Google AdSense, and every ad is labelled Advertisement.",
+             "Ads sit in their own labelled boxes: below the home page search, after the facts on a server page, between rows of long newest-first lists, and at the end of a page. Never inside a ranking, a search result or an install instruction, and never next to an install or copy button.",
              "No sponsored listings, paid placements or paid reviews. Inclusion and ranking follow the <a href=\"/editorial-policy/\">editorial policy</a> only.",
              "Consent and privacy choices are handled as described in the <a href=\"/privacy/\">privacy notice</a>.")),
          ("affiliate", "Affiliate links", _p("getmcpindex uses no affiliate links."))),

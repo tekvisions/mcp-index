@@ -122,6 +122,11 @@ jobs:
           path: .signals-cache.json.gz
           key: signals-${{ github.run_id }}
       - name: Build and verify immutable output
+        # AdSense slots render only when all three repository variables are "true" (ads.py). Unset = ads off.
+        env:
+          NEXT_PUBLIC_ADS_ENABLED: ${{ vars.NEXT_PUBLIC_ADS_ENABLED }}
+          NEXT_PUBLIC_ADS_APPROVED: ${{ vars.NEXT_PUBLIC_ADS_APPROVED }}
+          NEXT_PUBLIC_ADS_CONSENT_READY: ${{ vars.NEXT_PUBLIC_ADS_CONSENT_READY }}
         run: |
           sig=()
           if [ -s .release/signals.json.gz ]; then sig=(--signals .release/signals.json.gz); fi

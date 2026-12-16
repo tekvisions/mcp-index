@@ -1,76 +1,74 @@
-/* Portfolio advertising. No requests until every operator release gate passes.
- * Google CMP manages consent; these gates never represent a visitor's choice.
- * API: https://developers.google.com/funding-choices/fc-api-docs
+/* getmcpindex advertising (Dec 16, 2026). This file is included only when the build's three ads flags are on.
+ * The AdSense SDK, and with it Google's consent message, starts on the first tap, key press, touch or scroll, or
+ * 6 s after load, so it never competes with the first paint. Each reserved slot's unit is requested once, near the
+ * viewport, only on the canonical host and only on a public URL (no query or fragment), so text typed into search
+ * never reaches the ad request. Google CMP manages consent: https://developers.google.com/funding-choices/fc-api-docs
  */
 (() => {
   'use strict';
-  const ownScript = document.currentScript;
-  const host = ownScript && ownScript.dataset.host;
-  const approved = ownScript && ownScript.dataset.approved === 'true';
-  const consentReady = ownScript && ownScript.dataset.consentReady === 'true';
-  const slot = ownScript && ownScript.dataset.slot;
-  function publicContext(messagingOnly = false) {
-    if (location.hostname !== host || !/^\/(index\.html)?$/.test(location.pathname) || location.hash || location.search.length > 512) return false;
-    const values = [...new URLSearchParams(location.search).entries()];
-    if (values.length === 0) return true;
-    if (!messagingOnly || values.length !== 2 || new Set(values.map(([key]) => key)).size !== 2) return false;
-    const query = new URLSearchParams(location.search);
-    return query.get('fc') === 'alwaysshow' && ['gdpr','ccpa','usnat','usfl'].includes(query.get('fctype'));
+  const own = document.currentScript;
+  const host = own && own.dataset.host;
+  const client = own && own.dataset.client;
+  function publicUrl(messagingOnly) {
+    if (!host || location.hostname !== host || location.hash || location.search.length > 512) return false;
+    const pairs = [...new URLSearchParams(location.search).entries()];
+    if (pairs.length === 0) return true;
+    if (!messagingOnly || pairs.length !== 2 || new Set(pairs.map(([k]) => k)).size !== 2) return false;
+    const q = new URLSearchParams(location.search);
+    return q.get('fc') === 'alwaysshow' && ['gdpr', 'ccpa', 'usnat', 'usfl'].includes(q.get('fctype'));
   }
-  // Public static directory landing pages only. Searches and private URLs never
-  // reach the advertising service. Preview/deployment hosts remain excluded.
-  if (!publicContext(true) || !approved || !consentReady || !/^\d+$/.test(slot || '')) return;
-  const publisher = 'ca-pub-6925791999163076';
-  const messaging = window.googlefc = window.googlefc || {};
-  messaging.callbackQueue = messaging.callbackQueue || [];
-  messaging.callbackQueue.push({CONSENT_API_READY: () => {
+  if (!/^ca-pub-\d+$/.test(client || '') || !publicUrl(true)) return;
+
+  const fc = window.googlefc = window.googlefc || {};
+  fc.callbackQueue = fc.callbackQueue || [];
+  fc.callbackQueue.push({CONSENT_API_READY: () => {
     const choice = document.querySelector('[data-ad-privacy]');
-    if (!choice || typeof messaging.showRevocationMessage !== 'function') return;
+    if (!choice || typeof fc.showRevocationMessage !== 'function') return;
     choice.hidden = false;
-    choice.addEventListener('click', () => messaging.showRevocationMessage());
+    choice.addEventListener('click', () => fc.showRevocationMessage());
   }});
-  const script = document.createElement('script');
-  script.async = true; script.crossOrigin = 'anonymous';
-  script.setAttribute('data-privacy-treatments','disablePersonalization');
-  script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + publisher;
-  document.head.appendChild(script);
-  // Official CMP test parameters may load messaging, never manual inventory.
-  if (!publicContext()) return;
-  const region = document.querySelector('[data-portfolio-ad]');
-  if (!region) return;
-  region.hidden = false;
-  // Reserve the same geometry during fill, no-fill and blocked-script states.
-  region.style.cssText = 'box-sizing:border-box;max-width:970px;min-height:300px;margin:32px auto;padding:16px 12px;border-block:1px solid currentColor;clear:both';
-  const label = document.createElement('p'); label.textContent = 'Advertisement';
-  label.style.cssText = 'font:12px/1.5 system-ui;text-align:center;margin:0 0 12px';
-  const unit = document.createElement('ins'); unit.className = 'adsbygoogle';
-  unit.style.cssText = 'display:block;min-height:250px';
-  unit.setAttribute('data-ad-client',publisher); unit.setAttribute('data-ad-slot',slot);
-  unit.setAttribute('data-ad-format','auto'); unit.setAttribute('data-full-width-responsive','true');
-  unit.setAttribute('data-restrict-data-processing','1');
-  region.append(label,unit);
-  let queued = false, visible = !('IntersectionObserver' in window);
-  let viewportObserver = null, sizeObserver = null;
-  const request = () => {
-    if (queued || !visible || !publicContext() || unit.getBoundingClientRect().width <= 0) return;
-    try {
-      (window.adsbygoogle = window.adsbygoogle || []).push({}); queued = true;
-      viewportObserver?.disconnect(); sizeObserver?.disconnect();
-    }
-    catch { /* Ad blocking must not break the directory. */ }
-  };
-  // A visible slot can still be zero-width during layout. Retry when its size
-  // becomes available, retaining visibility, URL and single-request checks.
-  if ('ResizeObserver' in window) {
-    sizeObserver = new ResizeObserver(request);
-    sizeObserver.observe(unit);
+
+  const EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+  const opts = {capture: true, passive: true};
+  let started = false, timer = 0;
+  function start() {
+    if (started) return;
+    started = true;
+    for (const n of EVENTS) window.removeEventListener(n, start, opts);
+    if (timer) clearTimeout(timer);
+    const s = document.createElement('script');
+    s.async = true; s.crossOrigin = 'anonymous';
+    s.setAttribute('data-privacy-treatments', 'disablePersonalization');
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + client;
+    document.head.appendChild(s);
+    if (publicUrl(false)) watch();
   }
-  // Request only when the below-content placement approaches the viewport.
-  if ('IntersectionObserver' in window) {
-    viewportObserver = new IntersectionObserver(entries => {
-      visible = entries.some(entry => entry.isIntersecting);
-      request();
-    }, {rootMargin:'200px'});
-    viewportObserver.observe(region);
-  } else request();
+  function watch() {
+    const units = [...document.querySelectorAll('[data-ad-frame] ins[data-ad-slot]')];
+    const seen = new Set(), done = new Set();
+    let io = null, ro = null;
+    const request = u => {
+      if (done.has(u) || !seen.has(u) || !publicUrl(false) || u.hasAttribute('data-adsbygoogle-status')) return;
+      if (u.getBoundingClientRect().width <= 0) return;
+      done.add(u);
+      io && io.unobserve && io.unobserve(u);
+      // The class marks this unit, and only this one, as the next for AdSense to fill.
+      u.classList.add('adsbygoogle');
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { /* ad blocking must not break the page */ }
+      if (done.size === units.length) { io && io.disconnect(); ro && ro.disconnect(); }
+    };
+    if (window.ResizeObserver) {
+      ro = new window.ResizeObserver(entries => { for (const e of entries) request(e.target); });
+      for (const u of units) ro.observe(u);
+    }
+    if (window.IntersectionObserver) {
+      io = new window.IntersectionObserver(entries => {
+        for (const e of entries) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); request(e.target); }
+      }, {rootMargin: '200px'});
+      for (const u of units) io.observe(u);
+    } else for (const u of units) { seen.add(u); request(u); }
+  }
+  for (const n of EVENTS) window.addEventListener(n, start, opts);
+  const arm = () => { if (!started) timer = setTimeout(start, 6000); };
+  if (document.readyState === 'complete') arm(); else window.addEventListener('load', arm, {once: true});
 })();
