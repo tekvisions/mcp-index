@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "candidate_verified_pending_promotion",
+  "status": "production_verified",
   "previous_id": "dpl_ETGBYUcs2Q3GZmYU29hWJbmYDJ2q",
   "pending_id": "dpl_FayLCGaFkMs1jw4RpYUphppLjTsJ",
   "pending_url": "https://mcp-index-gxy9dnyc2-techtalevisions-projects.vercel.app",
@@ -11,5 +11,6 @@
   "files": {
     "route-history.json": "7770fc266b57d3b323833bc5de907d12840da1037267ad3971c961d45e9d1d18",
     ".catalog-state.json.gz": "50fdc93a392f51e7ee795172b4af58cbdbe6dc6a03a468f618cb9d01d5cf2a57"
-  }
+  },
+  "production_verification_sha256": "e9e9c7526d8f122f7d52bee3a8110cb672f57fd5b8b0e5e3f2c0a54addd75ccc"
 }
