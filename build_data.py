@@ -974,8 +974,29 @@ def mark_index_tier(rows):
         # is then its own data (trend, signals, alternatives), not the publisher's sentence.
         strong = (x.get("npm_weekly") or 0) >= STRONG_NPM or (credited and (g.get("stars") or 0) >= STRONG_STARS)
         described = words >= INDEX_DESCRIPTION or (words > 0 and strong)
-        x["index_tier"] = bool(described and used and not g.get("archived"))
+        x["index_tier"] = bool(described and used and not g.get("archived")) or x.get("slug") in search_proven()
     return sum(x["index_tier"] for x in rows)
+
+
+_SEARCH_PROVEN = None
+
+
+def search_proven():
+    """Slugs of server pages that earned search traffic (at least 1 click or 10 impressions
+    in Search Console). They stay offered to search engines even when the usage tier misses them."""
+    global _SEARCH_PROVEN
+    if _SEARCH_PROVEN is None:
+        try:
+            import pathlib
+            _SEARCH_PROVEN = frozenset(json.loads((pathlib.Path(__file__).resolve().parent / "search_proven.json").read_text())["slugs"])
+        except (OSError, ValueError, KeyError):
+            _SEARCH_PROVEN = frozenset()
+    return _SEARCH_PROVEN
+
+
+def indexable_first(rows):
+    """Stable partition: indexable servers first, each group keeping its existing order."""
+    return sorted(rows, key=lambda x: not indexable(x))
 
 
 def indexable(server):
