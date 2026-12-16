@@ -7,6 +7,7 @@ page can never disagree.
 """
 import json, pathlib, re
 from build_data import client_setup, display_name, text_auth_methods
+import ads
 import shell
 from shell import SUFFIX
 from hubs import SITE, esc, ld, clamp, page, row
@@ -257,7 +258,7 @@ def write(static, data):
             nokey.append(x)
     body = (f'<p class="d-desc" id="summary"><strong>As of {esc(day)}, {len(nokey):,} recently updated servers in the official MCP registry declare no required secret '
             '(no API key or token in their install or connection settings).</strong> That is a registry declaration, not a price: some still need a sign-in (OAuth) or a paid account at the provider.</p>'
-            f'<section class="d-card"><h2 class="d-h">Newest servers with no declared API key <span class="d-h-n">{len(nokey):,}</span></h2><div class="rows">{"".join(row(x) for x in nokey[:120])}</div></section>')
+            f'<section class="d-card"><h2 class="d-h">Newest servers with no declared API key <span class="d-h-n">{len(nokey):,}</span></h2><div class="rows">{ads.feed(row(x) for x in nokey[:120])}</div></section>')
     free_title = next(x for x in (f"Free MCP Servers: {len(nokey):,} With No API Key" + SUFFIX, "Free MCP Servers With No API Key" + SUFFIX) if len(x) <= 60)
     urls.append((_write(static, "guides/free-mcp-servers/", free_title,
                         clamp(f"{len(nokey):,} MCP servers in the official registry declare no required API key or token as of {day}. Some may still need sign-in or a paid account."),

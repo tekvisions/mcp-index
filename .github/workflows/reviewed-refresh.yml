@@ -27,6 +27,10 @@ jobs:
       - name: Complete bounded registry traversal
         run: python registry_collect.py --out .release/capture
       - name: Build and verify immutable output
+        env:
+          NEXT_PUBLIC_ADS_ENABLED: ${{ vars.NEXT_PUBLIC_ADS_ENABLED }}
+          NEXT_PUBLIC_ADS_APPROVED: ${{ vars.NEXT_PUBLIC_ADS_APPROVED }}
+          NEXT_PUBLIC_ADS_CONSENT_READY: ${{ vars.NEXT_PUBLIC_ADS_CONSENT_READY }}
         run: python release_pipeline.py build --capture .release/capture --out .release/candidate
       - name: Verify candidate without promoting public domains
         run: python publish_release.py --package .release/candidate --receipts .release/receipts

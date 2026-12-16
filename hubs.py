@@ -5,6 +5,7 @@ Every number and line on these pages comes from the verified snapshot rows
 by quality; servers are ordered by their recorded registry update, newest first.
 """
 import html, json, pathlib
+import ads
 import shell
 from build_data import category_slug, display_name, install_command
 
@@ -65,7 +66,7 @@ def page(title, desc, canonical, crumbs, body, extra_ld=(), late_dock=False, sho
             f"<meta property=\"og:site_name\" content=\"{shell.BRAND}\">"
             f"<meta property=\"og:url\" content=\"{esc(canonical)}\"><meta property=\"og:image\" content=\"{SITE}/og-20261030.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
             f"<script type=\"application/ld+json\">{ld(graph)}</script>{shell.head()}</head><body>{shell.header(active)}"
-            f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{heading}{rest}</div></main>{shell.footer(late=late_dock)}{shell.scripts()}</body></html>")
+            f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{heading}{rest}</div></main>{shell.footer(late=late_dock, path=path)}{shell.scripts()}</body></html>")
 
 
 def dn(x):
@@ -175,11 +176,11 @@ def write(static, data):
                    f'<div class="rows">{"".join(used_row(x) for x in top)}</div>'
                    '<p class="run-note">Ranked by npm installs in the last 7 days; servers without an npm package are not counted. Installs are not a quality or safety review.</p></section>' if top else '')
                 + f'<section class="d-card" id="recent"><h2 class="d-h">Updated in the last 30 days <span class="d-h-n">{n:,}</span></h2>'
-                f'<div class="rows">{"".join(row(x) for x in listed[:LISTED_CAP])}</div>'
+                f'<div class="rows">{ads.feed(row(x) for x in listed[:LISTED_CAP])}</div>'
                 + (f'<p class="run-note">Showing the {LISTED_CAP} most recently updated. <a href="/#index">Search and filter all {n:,}</a>.</p>' if n > LISTED_CAP else '')
                 + '</section>'
                 + (f'<section class="d-card" id="maintained"><h2 class="d-h">Updated 31–120 days ago <span class="d-h-n">{len(ext):,}</span></h2>'
-                   f'<div class="rows">{"".join(row(x) for x in ext[:EXTENDED_CAP])}</div></section>' if ext else '')
+                   f'<div class="rows">{ads.feed(row(x) for x in ext[:EXTENDED_CAP])}</div></section>' if ext else '')
                 + f'<section class="d-card" id="other-categories"><h2 class="d-h">Other categories</h2><div class="filters">{links}</div></section>')
         items = {"@context": "https://schema.org", "@type": "ItemList", "name": f"{c} MCP servers", "numberOfItems": n,
                  "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/s/{x['slug']}", "name": dn(x)} for i, x in enumerate(listed[:100])]}
@@ -608,7 +609,7 @@ def write_topics(static, data):
     body = (f'<h1>Remote MCP servers</h1><p class="d-desc"><strong>As of {esc(day)}, {len(rem):,} of the {len(listed_all):,} listed servers in the official MCP registry are remote</strong> '
             f'— hosted by the publisher and reached over HTTP instead of installed locally. Another {len(rem_ext):,} remote servers were updated 31–120 days ago. '
             'Endpoints are publisher declarations; authentication and availability are not independently checked.</p>'
-            f'<section class="d-card" id="recent"><h2 class="d-h">Newest remote servers <span class="d-h-n">{len(rem):,}</span></h2><div class="rows">{"".join(row(x) for x in rem[:LISTED_CAP])}</div></section>')
+            f'<section class="d-card" id="recent"><h2 class="d-h">Newest remote servers <span class="d-h-n">{len(rem):,}</span></h2><div class="rows">{ads.feed(row(x) for x in rem[:LISTED_CAP])}</div></section>')
     items = {"@context": "https://schema.org", "@type": "ItemList", "name": "Remote MCP servers", "numberOfItems": len(rem),
              "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": f"{SITE}/s/{x['slug']}", "name": dn(x)} for i, x in enumerate(rem[:100])]}
     dest = static / "remote" / "index.html"

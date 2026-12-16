@@ -6,7 +6,7 @@ tests/test_ai_page.py checks that every listed path exists in the package.
 """
 import datetime, html, json, pathlib, re
 
-import hubs, shell
+import ads, hubs, shell
 from build_data import category_slug, indexable, INDEX_DESCRIPTION, INDEX_NPM, INDEX_STARS, STRONG_NPM, STRONG_STARS
 
 SITE = hubs.SITE
@@ -171,19 +171,41 @@ def _previews(data):
 
 
 def _privacy():
+    live = ads.enabled()
+    status = ("Ads are live. They come from Google AdSense, appear only in boxes labelled Advertisement, and never change a listing or ranking."
+              if live else
+              "Ads are not live yet. The ad boxes are built into the pages but switched off, so no ad code loads and no ad request is made. "
+              "When they start, they will come from Google AdSense and this page will say so.")
     lead = ('<div class="answer tp-lead"><div class="lbl"><span class="dot"></span>Summary</div>'
-            '<p>No accounts, no cookies, no third-party requests. Your theme choice is saved in your browser\'s local storage and never leaves your device.</p></div>')
+            '<p>No accounts and no tracking of our own. Your theme choice stays in your browser. '
+            + ("Ads come from Google AdSense, which may use cookies; where the law requires, Google asks for your consent first.</p></div>" if live else
+               "Ads are not live yet; when they start, Google AdSense may use cookies, and Google will ask for your consent where the law requires.</p></div>"))
+    choices = "the <b>Advertising privacy choices</b> link in the footer of every page (it appears once Google's consent tool has loaded)"
     sections = (
-        ("store", "What we store", '<p>One local-storage key, <span class="ic">theme</span>, set to dark or light. Clear it anytime from your browser.</p>'),
+        ("store", "What we store", '<p>One local-storage key, <span class="ic">theme</span>, set to dark or light. Clear it anytime from your browser. getmcpindex sets no cookies of its own.</p>'),
         ("logs", "Server logs", "<p>Our host keeps standard request logs (IP, URL, time) for security, for a limited period.</p>"),
-        ("ads", "Ads", '<p>Advertising is on hold. If it starts, this page will change first, and the ads will be labelled. See the <a href="/advertising/">advertising disclosure</a>.</p>'),
+        ("adsense", "Ads (Google AdSense)",
+         f"<p>{status}</p>"
+         "<p>Google AdSense is run by Google LLC. To show an ad, Google receives your IP address, browser details and the page address, and it may read or set cookies "
+         "or similar identifiers to serve and measure ads, limit repeats and stop fraud. We ask Google for non-personalised ads, and search text you type is never "
+         "part of an ad request: pages with a search query in the address do not request ads.</p>"
+         '<p>How Google uses this information: <a href="https://policies.google.com/technologies/ads" rel="noopener">Google advertising technologies</a> and '
+         '<a href="https://policies.google.com/technologies/partner-sites" rel="noopener">how Google uses information from sites that use its services</a>. '
+         'See also the <a href="/advertising/">advertising disclosure</a>.</p>'),
+        ("cookies", "Cookies",
+         "<p>getmcpindex sets no cookies of its own. When ads run, Google and its ad partners may set or read cookies in your browser for the purposes above. "
+         "You can block or delete cookies in your browser settings, and turn off ad personalisation at "
+         '<a href="https://myadcenter.google.com/" rel="noopener">My Ad Center</a>. The site works the same either way.</p>'),
+        ("consent", "Consent and your choices",
+         "<p>In the European Economic Area, the UK and Switzerland, and in US states with their own privacy laws, Google's consent message asks for your choice "
+         f"before ads use cookies in ways that need consent. You can change or withdraw that choice at any time with {choices}.</p>"),
         ("contact", "Contact", f'<p>Questions about privacy: <a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>, or see the <a href="/contact/">contact page</a>.</p>'),
     )
-    body = hubs.trust_layout("Legal", "Privacy", "Short version: we don't track you.",
-                             'By the Kymata Labs editorial team · Updated <time datetime="2026-12-01">Dec 1, 2026</time>', sections, lead=lead)
+    body = hubs.trust_layout("Legal", "Privacy", "Short version: no accounts, no tracking of our own, and ads only with Google's consent tools.",
+                             'By the Kymata Labs editorial team · Updated <time datetime="2026-12-16">Dec 16, 2026</time>', sections, lead=lead)
     return hubs.page(
         "Privacy" + shell.SUFFIX,
-        "How getmcpindex handles request logs, the theme saved on your device, and advertising. No accounts, no cookies, and no third-party tracking requests.",
+        "How getmcpindex handles request logs, the theme saved on your device, and Google AdSense ads, cookies and consent choices.",
         SITE + "/privacy/", [("Home", SITE + "/"), ("Privacy", SITE + "/privacy/")], body)
 
 
@@ -336,7 +358,7 @@ def _page(data, c, cats, guides, products, listed, types, recency_days, indexabl
             '<ul class="ai-types ai-wide">' + "".join(f"<li><code>{esc(b)}</code></li>" for b in BOTS) + "</ul><p>And the rest.</p></div>"),
         ("disclosure", "Disclosure",
          "<p>No one pays to be listed or ranked. Inclusion comes only from the official registry and the rules in chapter 02; the ranking comes only from npm downloads. "
-         "Advertising is configured but held: no ad requests are made. If ads are ever enabled they will be labelled, kept outside every list and ranking, and described in the privacy notice first.</p>"),
+         + ("Ads come from Google AdSense, in boxes labelled Advertisement that never change a listing or ranking. See <a href=\"/privacy/\">privacy</a>.</p>" if ads.enabled() else "Ads are not live yet: the ad boxes are switched off and no ad request is made. When they start they will come from Google AdSense, labelled, and never change a listing or ranking.</p>")),
         ("contact", "Contact", defs([
             ("Site", f'<a href="mailto:{shell.CONTACT}">{shell.CONTACT}</a>'),
             ("Organization", f'{shell.ORG} · <a href="https://www.kymatalabs.com">kymatalabs.com</a>'),

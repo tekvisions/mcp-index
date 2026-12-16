@@ -643,3 +643,32 @@ button.copy.cbtn,button.cbtn.copy{min-width:6em} /* wide enough for the Copied l
 .d-main>.d-meta{margin-top:16px}
 .gcards>.card{display:flex;flex-direction:column;align-items:flex-start}.gcards>.card>.link{margin-top:auto;padding-top:12px}
 @media(min-width:641px){#most-used .health{white-space:nowrap}}
+/* Ad slots (Dec 16, 2026), built like percentease app/advertising.css: a labelled box of fixed size with a house card
+   under the unit, so no ad state moves the page. Rendered only when the three ads flags are on (ads.py). */
+.ad{box-sizing:border-box;--ad-body-inline:300px;--ad-body-block:250px;inline-size:calc(100% - 32px);max-inline-size:324px;margin:48px auto;padding:16px 12px;border-block:1px solid var(--line);color:var(--ink3);clear:both;min-inline-size:0}
+.ad__label{font:12px/16px var(--sans);text-align:center;margin:0 0 12px;letter-spacing:.02em}
+.ad__body{position:relative;inline-size:min(100%,var(--ad-body-inline));block-size:var(--ad-body-block);min-block-size:var(--ad-body-block);margin-inline:auto}
+.ad__house{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;padding:20px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);text-decoration:none;overflow:hidden;overflow-wrap:anywhere}
+.ad__house:hover{border-color:var(--line2)}
+.ad__house:focus-visible{outline:2px solid var(--acc);outline-offset:-4px}
+.ad__house-brand{font:12px/16px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.ad__house-title{font:650 18px/24px var(--sans);color:var(--ink)}
+.ad__house-cta{display:inline-flex;align-items:center;min-block-size:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--btn);color:var(--btnink);font:650 14px var(--sans);white-space:nowrap}
+.ad__unit{position:relative;z-index:1;display:block;inline-size:300px;block-size:250px;margin:0 auto}
+.ad__unit:not([data-ad-status="filled"]){pointer-events:none}
+.ad__body:has(>ins[data-ad-status="filled"])>.ad__house{visibility:hidden}
+/* Banners (home hero, in-feed): 300x100 on phones, 728x90 on wide screens; the house card lays out as a row. */
+.ad--hero,.ad--feed{--ad-body-block:100px}
+.ad--hero .ad__unit,.ad--feed .ad__unit{block-size:100px}
+.ad--hero .ad__house,.ad--feed .ad__house{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:16px}
+.ad--hero .ad__house-brand,.ad--feed .ad__house-brand{display:none}
+.ad--hero .ad__house-title,.ad--feed .ad__house-title{font-size:15px;line-height:20px}
+.ad--hero .ad__house-cta,.ad--feed .ad__house-cta{flex:none;min-block-size:32px;padding:0 12px;font-size:13px}
+.ad--hero{margin-block:24px 40px}
+.ad--feed{inline-size:auto;max-inline-size:none;margin:0;padding:16px 0;border-block:0;border-top:1px solid var(--line)}
+.ad--feed+.row{border-top:1px solid var(--line)}
+.ad--end{margin-block:48px}
+@media(min-width:1280px){.ad--hero,.ad--feed{--ad-body-inline:728px;--ad-body-block:90px}.ad--hero{max-inline-size:752px}.ad--hero .ad__unit,.ad--feed .ad__unit{inline-size:728px;block-size:90px}}
+@media(max-width:359px){.ad{--ad-body-inline:250px}.ad__unit{inline-size:250px}.ad--mid .ad__unit,.ad--end .ad__unit{block-size:250px}}
+html.is-query .ad--hero{display:none}
+@media print{.ad{display:none!important}}
