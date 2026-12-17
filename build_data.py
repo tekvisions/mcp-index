@@ -126,6 +126,22 @@ def categorize(text):
     return "Other"
 
 
+# Publisher-confirmed repository corrections, keyed by registry name. Used only when the
+# registry record has no repository; a record's own repository.url always wins.
+# io.github.agent-n41/studio-mcp: record has no repository field; publisher (darkopsai@proton.me)
+# confirmed the public repo by email (2026-12-17).
+REPOSITORY_OVERRIDES = {
+    "io.github.agent-n41/studio-mcp": "https://github.com/agent-n41/darkgen-mcp",
+}
+
+
+def repository_for(name, repository):
+    """Repository URL for a registry record: its own repository.url, else a publisher-confirmed
+    override. Never derived from the registry name's namespace."""
+    url = safe_url(repository.get("url")) if isinstance(repository, dict) else None
+    return url or REPOSITORY_OVERRIDES.get(name)
+
+
 def category_for(name, title, desc):
     """Category for a registry record: an explicit override if one exists, else the keyword rules."""
     if name in CATEGORY_OVERRIDES:
@@ -1354,9 +1370,9 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             "Local": "Local — runs on your machine over stdio (npx / uvx / docker / bundle).",
             "Unknown": "Transport not declared in the registry entry.",
         }.get(transport, "")
-        is_github = owner_kind == "github" and "/" in name
-        gh_user = name.split(".")[2] if (is_github and len(name.split(".")) >= 3) else None
-        gh_url = repo or (f"https://github.com/{gh_user}" if gh_user else None)
+        # link only a repository the record (or a publisher override) supplies; never build one
+        # from the io.github.<user>/<name> namespace (it produced 404s like agent-n41/studio-mcp)
+        gh_url = repo
 
         # primary actions
         actions = []
@@ -1758,7 +1774,7 @@ def main():
                 "pkg_ids": {p.get("registryType"): p.get("identifier")
                             for p in (s.get("packages") or [])
                             if p.get("registryType") and p.get("identifier")},
-                "repository": safe_url((s.get("repository") or {}).get("url") if isinstance(s.get("repository"), dict) else None),
+                "repository": repository_for(name, s.get("repository")),
                 "website": safe_url(s.get("websiteUrl")),
                 "published_at": meta.get("publishedAt"),
                 "updated_at": meta.get("updatedAt") or meta.get("publishedAt"),

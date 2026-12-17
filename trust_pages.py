@@ -10,10 +10,12 @@ import ads, build_data, hubs, server_value, shell
 SITE = hubs.SITE
 TEAM = "Kymata Labs editorial team"
 ORG_URL = "https://www.kymatalabs.com"
-UPDATED = "2026-12-07"
+UPDATED = "2026-12-17"
 
 # (date, what was wrong, what changed). Data corrections only; design and markup fixes are not listed.
 CORRECTIONS = (
+    ("2026-12-17", "Server pages for GitHub-namespaced entries with no repository in their registry record linked a GitHub URL built from the registry name, which often did not exist (reported for DarkGen Studio).",
+     "A page now links a repository only when the registry record declares one or the publisher has confirmed it to us. Pages without one show no repository link."),
     ("2026-12-07", "Hosted (remote) servers that declare no header or variable were labelled \"No auth\", including servers whose own description says OAuth or API-key access (reported for Graviola).",
      "The Auth field now reads the declared variables and headers, then the publisher's own description. A hosted server that declares nothing shows \"Not declared\" instead of \"No auth\"; \"No auth\" stays only for local servers that declare no credential."),
     ("2026-12-02", "npm weekly downloads for a package that several registry entries declare were credited to every one of them.",
