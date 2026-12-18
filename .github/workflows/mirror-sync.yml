@@ -1,0 +1,99 @@
+name: Mirror state
+on:
+  schedule:
+    # Incremental sync. Hour */6 is 0, 6, 12, 18, so this does not collide with the Sunday reconcile.
+    - cron: "17 */6 * * *"
+    # Full reconcile, Sunday 03:17 UTC.
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: sync, reconcile, or seed
+        type: choice
+        required: true
+        default: sync
+        options:
+          - sync
+          - reconcile
+          - seed
+permissions:
+  contents: write
+concurrency:
+  group: mirror-state
+  cancel-in-progress: false
+jobs:
+  mirror:
+    timeout-minutes: 180
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sync, reconcile, or seed the registry mirror
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            MODE="$INPUT_MODE"
+          elif [ "$SCHEDULE" = "17 3 * * 0" ]; then
+            MODE=reconcile
+          else
+            MODE=sync
+          fi
+          case "$MODE" in
+            sync|reconcile|seed) ;;
+            *) echo "unknown mirror mode: $MODE" >&2; exit 1 ;;
+          esac
+
+          release_exists=0
+          if gh release view mirror-state >/dev/null 2>&1; then
+            release_exists=1
+          fi
+
+          have_db=0
+          if [ "$release_exists" = 1 ]; then
+            set +e
+            gh release download mirror-state --pattern mirror.sqlite.gz --output mirror.sqlite.gz --clobber >download.out 2>download.err
+            code=$?
+            set -e
+            if [ "$code" = 0 ]; then
+              have_db=1
+            elif grep -Eqi 'no assets match' download.err; then
+              have_db=0
+            else
+              cat download.err >&2
+              exit "$code"
+            fi
+          fi
+          if [ "$MODE" = seed ] && [ "$have_db" = 1 ]; then
+            echo "mirror-state already exists; refusing to reseed over it" >&2
+            exit 1
+          fi
+
+          write_checkpoint() {
+            python3 -c 'import json,sqlite3,pathlib,sys; result=json.loads(pathlib.Path(sys.argv[1]).read_text()); sys.exit("mirror run was not ok") if result.get("status")!="ok" else None; con=sqlite3.connect(sys.argv[2]); meta=dict(con.execute("SELECT key, value FROM meta")); con.close(); pathlib.Path(sys.argv[3]).write_text(json.dumps({"result":result,"meta":meta},indent=2,sort_keys=True)+"\n")' "$1" mirror.sqlite checkpoint.json
+          }
+
+          if [ "$have_db" = 0 ]; then
+            python3 mirror.py seed --db mirror.sqlite > mirror-run.json
+            write_checkpoint mirror-run.json
+            gzip -c mirror.sqlite > mirror.sqlite.gz
+            if [ "$release_exists" = 1 ]; then
+              gh release upload mirror-state mirror.sqlite.gz checkpoint.json --clobber
+            else
+              gh release create mirror-state mirror.sqlite.gz checkpoint.json --prerelease --latest=false --title mirror-state --notes "Rolling SQLite mirror of the official MCP registry. Not a product release."
+            fi
+            exit 0
+          fi
+
+          cp mirror.sqlite.gz mirror-prev.sqlite.gz
+          gunzip -f mirror.sqlite.gz
+          python3 mirror.py "$MODE" --db mirror.sqlite > mirror-run.json
+          write_checkpoint mirror-run.json
+          gzip -c mirror.sqlite > mirror.sqlite.gz
+          gh release upload mirror-state mirror.sqlite.gz mirror-prev.sqlite.gz checkpoint.json --clobber

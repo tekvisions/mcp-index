@@ -18,6 +18,8 @@ NPM_BULK = 128
 SCOPED_CAP = 4000
 WORKERS = 8
 INDEXABLE_DAYS = 120
+RECENCY_DAYS = 30
+MIN_DESCRIPTION = 40
 _SEG = re.compile(r"[A-Za-z0-9._-]{1,100}")
 _NPM = re.compile(r"(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]{0,213}")
 
@@ -231,20 +233,59 @@ def run(rows, cache_path, out_path, post, get, now=None):
     return 0
 
 
+def _days_old(stamp, now):
+    try:
+        parsed = datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except (AttributeError, ValueError, TypeError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+    return (now - parsed.astimezone(datetime.timezone.utc)).total_seconds() / 86400
+
+
+def head_candidate(server):
+    """Registry-record bar for a Head page: repository URL, a package or remote, and a real description.
+
+    Same structural checks as release_pipeline.indexable_extra. It does not decide index_tier.
+    """
+    repo = server.get("repository") if isinstance(server, dict) else None
+    url = repo.get("url") if isinstance(repo, dict) else None
+    if not isinstance(url, str) or not url.strip().lower().startswith(("http://", "https://")):
+        return False
+    if not (server.get("packages") or server.get("remotes")):
+        return False
+    desc = server.get("description")
+    return isinstance(desc, str) and len(desc.strip()) >= MIN_DESCRIPTION
+
+
+def signal_candidate(server, meta, now):
+    """Listed records and Head candidates. Tail-only records are not fetched."""
+    if not isinstance(server, dict) or not isinstance(meta, dict) or meta.get("status") != "active":
+        return False
+    days = _days_old(meta.get("updatedAt") or meta.get("publishedAt"), now)
+    if days is None or days > INDEXABLE_DAYS:
+        return False
+    if days <= RECENCY_DAYS:
+        return True
+    return head_candidate(server)
+
+
 def rows_from_capture(capture, now=None):
-    """Active records updated within INDEXABLE_DAYS (the servers that get pages)."""
+    """Listed servers and Head candidates. Tail-only records are skipped.
+
+    A registry_collect capture stores records.json. A mirror export stores the same
+    document as data.json.
+    """
     now = now or datetime.datetime.now(datetime.timezone.utc)
-    src = json.loads((pathlib.Path(capture) / "records.json").read_text())["servers"]
+    root = pathlib.Path(capture)
+    path = root / "records.json"
+    if not path.is_file():
+        path = root / "data.json"
+    src = json.loads(path.read_text())["servers"]
     rows = []
     for it in src:
         s, meta = it.get("server") or {}, (it.get("_meta") or {}).get("io.modelcontextprotocol.registry/official") or {}
-        if meta.get("status") != "active":
-            continue
-        stamp = meta.get("updatedAt") or meta.get("publishedAt")
-        try:
-            if (now - datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))).days > INDEXABLE_DAYS:
-                continue
-        except (AttributeError, ValueError):
+        if not signal_candidate(s, meta, now):
             continue
         repo = (s.get("repository") or {}).get("url") if isinstance(s.get("repository"), dict) else None
         npm = next((p.get("identifier") for p in (s.get("packages") or []) if isinstance(p, dict) and p.get("registryType") == "npm"), None)

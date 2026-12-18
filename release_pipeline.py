@@ -4,8 +4,9 @@ Produces immutable Build Output API v3 artifacts from a hash-bound completed
 registry traversal. Pre-rendered detail HTML is packed behind a read-only
 function to bound provider upload count without dropping public routes.
 """
-import argparse, collections, datetime, gzip, hashlib, html, json, pathlib, re, shlex, shutil, tempfile, zlib
+import argparse, collections, datetime, gzip, hashlib, html, json, pathlib, re, shlex, shutil, sys, tempfile, zlib
 import build_data as legacy
+import mirror
 import registry_collect
 from render_catalog import render
 import hubs, ai_page, trust_pages, intent_pages, sitemap_pages, ranking_pages
@@ -277,14 +278,75 @@ def _ship_api(output, servers):
   (dest/name).write_text(src.read_text().replace('require("../lib")','require("./lib")'))
  (dest/'catalog.json.gz').write_bytes(gzip.compress(raw,mtime=0))
  writejson(dest/'.vc-config.json',{'runtime':'nodejs22.x','handler':'index.js','launcherType':'Nodejs','shouldAddHelpers':False,'maxDuration':10})
+def _stamp(value):
+ if not isinstance(value, str) or not value: raise ReleaseError('Invalid mirror timestamp')
+ text=value[:-1]+'+00:00' if value.endswith('Z') else value
+ try: parsed=datetime.datetime.fromisoformat(text)
+ except ValueError as error: raise ReleaseError('Invalid mirror timestamp') from error
+ if parsed.tzinfo is None: parsed=parsed.replace(tzinfo=datetime.timezone.utc)
+ return parsed.astimezone(datetime.timezone.utc)
+
+def verify_mirror_export(capture, receipt):
+ """Accept a mirror.py v2 export. Does not call registry_collect.verify."""
+ capture=pathlib.Path(capture)
+ if receipt.get('complete') is not True: raise ReleaseError('Mirror export is incomplete')
+ if receipt.get('mirror_schema_version')!=mirror.SCHEMA_VERSION: raise ReleaseError('Unknown mirror schema')
+ digest=receipt.get('sha256')
+ if not isinstance(digest, str) or len(digest)!=64: raise ReleaseError('Mirror export has no payload hash')
+ payload=None
+ for name in ('data.json','records.json'):
+  path=capture/name
+  if path.is_file():
+   raw=path.read_bytes()
+   if sha(raw)==digest: payload=raw; break
+ if payload is None: raise ReleaseError('Mirror export payload does not match its hash')
+ try: body=json.loads(payload)
+ except json.JSONDecodeError as error: raise ReleaseError('Mirror export payload is not JSON') from error
+ servers=body.get('servers') if isinstance(body, dict) else None
+ if not isinstance(servers, list) or not servers: raise ReleaseError('Mirror export has no servers')
+ total, active=receipt.get('total_count'), receipt.get('active_count')
+ if type(total) is not int or total!=len(servers): raise ReleaseError('Mirror export count does not match the payload')
+ if type(active) is not int or not 0<=active<=total: raise ReleaseError('Mirror export active count is invalid')
+ names=[]
+ for item in servers:
+  if not isinstance(item, dict): raise ReleaseError('Mirror export record is incomplete')
+  server, meta_root=item.get('server'), item.get('_meta')
+  meta=meta_root.get(registry_collect.OFFICIAL) if isinstance(meta_root, dict) else None
+  if not isinstance(server, dict) or not isinstance(server.get('name'), str) or not server['name']: raise ReleaseError('Mirror export record is incomplete')
+  if not isinstance(meta, dict) or meta.get('status') not in ('active','deprecated','deleted'): raise ReleaseError('Mirror export record is incomplete')
+  names.append(server['name'])
+ if len(names)!=len(set(names)): raise ReleaseError('Mirror export repeats a server identity')
+ reconcile=_stamp(receipt.get('last_reconcile_at'))
+ stamps=[reconcile]
+ if receipt.get('last_incremental_at') is not None: stamps.append(_stamp(receipt.get('last_incremental_at')))
+ walk=max(stamps); now=datetime.datetime.now(datetime.timezone.utc)
+ if (now-walk).total_seconds()>mirror.INC_FAIL: raise ReleaseError('Mirror export is stale')
+ if (now-reconcile).total_seconds()>mirror.RECONCILE_FAIL: raise ReleaseError('Mirror reconcile is stale')
+ normalized=dict(receipt)
+ normalized['finished_at']=walk.isoformat(); normalized['pages']=[]; normalized['total_records']=total; normalized['records_sha256']=digest
+ return normalized, servers
+
+def load_capture(capture):
+ """Verified registry rows. A v1 capture still goes through registry_collect.verify unchanged."""
+ capture=pathlib.Path(capture)
+ try: receipt=json.loads((capture/'receipt.json').read_text())
+ except (OSError, json.JSONDecodeError) as error: raise ReleaseError('Unreadable capture receipt') from error
+ if not isinstance(receipt, dict): raise ReleaseError('Unreadable capture receipt')
+ version=receipt.get('schema_version')
+ if version==1:
+  verified=registry_collect.verify(capture)
+  return verified, json.loads((capture/'records.json').read_text())['servers']
+ if version==2: return verify_mirror_export(capture, receipt)
+ raise ReleaseError('Unknown capture receipt')
+
 def build(capture,out,root=ROOT,signals=None):
  capture=pathlib.Path(capture);out=pathlib.Path(out)
  if out.exists() or out.is_symlink():raise ReleaseError('Build destination must be new')
  if shutil.disk_usage(out.parent).free<2_000_000_000:raise ReleaseError('Insufficient safe temporary disk headroom')
- receipt=registry_collect.verify(capture)
+ receipt,source=load_capture(capture)
  age=(datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(receipt['finished_at'])).total_seconds()
  if not 0<=age<=36*3600:raise ReleaseError('Complete source capture is stale')
- source=json.loads((capture/'records.json').read_text())['servers'];history=identity_manifest(root)
+ history=identity_manifest(root)
  prior_path=root/'.catalog-state.json.gz';prior=json.loads(gzip.decompress(prior_path.read_bytes())) if prior_path.exists() else {}
  data=normalized(source,receipt,history,prior);sig_body,sig_sha=load_signals(signals);attach_signals(data['servers']+data['extended'],sig_body);legacy.mark_index_tier(data['servers']+data['extended']);current={x['name']:x for x in data['servers']};listed={x['name']:x for x in data['servers']+data['extended']};now=datetime.datetime.fromisoformat(receipt['finished_at']);metas={x['server']['name']:x['_meta'][registry_collect.OFFICIAL] for x in source}
  original=set(history['routes'])
@@ -379,7 +441,7 @@ def build(capture,out,root=ROOT,signals=None):
  sitemap_pages.write(static,sitemap_pages.prioritize(urls,data['servers']+data['extended']),day)
  _ship_api(output,data['servers']+data['extended'])
  (static/'ai.txt').write_text('getmcpindex is a Kymata Labs directory of publisher-declared official MCP registry records. See /snapshot.json for dated collection scope and /llms.txt for limitations. No safety or availability certification is implied.\n')
- snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['description of at least '+str(legacy.INDEX_DESCRIPTION)+' characters','repository not archived','at least '+str(legacy.INDEX_NPM)+' npm downloads last week, or a repository with at least '+str(legacy.INDEX_STARS)+' GitHub stars (credited to one server per repository)'],'indexable_pages':sum(1 for x in data['servers']+data['extended'] if legacy.indexable(x))},'publication_filter':data['publication_filter'],'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
+ snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['description of at least '+str(legacy.INDEX_DESCRIPTION)+' characters','repository not archived','at least '+str(legacy.INDEX_NPM)+' npm downloads last week, or a repository with at least '+str(legacy.INDEX_STARS)+' GitHub stars (credited to one server per repository)'],'indexable_pages':sum(1 for x in data['servers']+data['extended'] if legacy.indexable(x))},'publication_filter':data['publication_filter'],'promotion_metrics':{'head_count':sum(1 for x in data['servers']+data['extended'] if legacy.indexable(x)),'listed_count':data['server_count'],'confirmed_repositories':{x['name']:x['repository'] for x in data['servers']+data['extended'] if isinstance(x.get('repository'),str) and x['repository']}},'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)
  security=json.loads((root/'vercel.json').read_text())['headers'][0]['headers']
  config={'version':3,'routes':[*[{'src':'/(.*)','has':[{'type':'host','value':h}],'status':308,'headers':{'Location':'https://getmcpindex.com/$1'}} for h in OLD_HOSTS],{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'src':'/servers/([a-z0-9-]+)/?','dest':'/servers/$1/index.html'},{'src':'/servers/?','dest':'/servers/index.html'},{'src':'/remote/?','dest':'/remote/index.html'},{'src':'/stats/?','dest':'/stats/index.html'},{'src':'/guides/([a-z0-9-]+)/?','dest':'/guides/$1/index.html'},{'src':'/guides/?','dest':'/guides/index.html'},{'src':'/ai/?','dest':'/ai/index.html'},{'src':'/best-mcp-servers/?','dest':'/best-mcp-servers/index.html'},{'src':'/(claude-code|cursor|codex|chatgpt|gemini)/?','dest':'/$1/index.html'},{'src':'/(top-mcp-servers|new-mcp-servers|mcp-clients|model-context-protocol|what-is-webmcp)/?','dest':'/$1/index.html'},{'src':'/api/search','dest':'/api?mcp_route=search'},{'src':'/badge/listed/([a-z0-9-]+)\\.svg','dest':'/api?mcp_route=badge&slug=$1'},{'src':'/badge/listed-dark/([a-z0-9-]+)\\.svg','dest':'/api?mcp_route=badge&slug=$1&theme=dark'},{'src':'/badge/?','dest':'/badge/index.html'},{'src':'/state-of-mcp/?','dest':'/state-of-mcp/index.html'},{'src':'/state-of-mcp/([0-9]{4}-w[0-9]{2})/?','dest':'/state-of-mcp/$1/index.html'},{'src':'/api/ai/stack','dest':'/api?mcp_route=stack'},{'src':'/api/ai/config','dest':'/api?mcp_route=config'},{'src':'/(about|contact|editorial-policy|terms|advertising|corrections|privacy)/?','dest':'/$1/index.html'},{'src':'/openapi.yaml','headers':{'Content-Type':'application/yaml; charset=utf-8'},'continue':True},{'src':'/manifest.webmanifest','headers':{'Content-Type':'application/manifest+json'},'continue':True},{'src':'/.well-known/security.txt','headers':{'Content-Type':'text/plain; charset=utf-8'},'continue':True},{'handle':'filesystem'},{'handle':'error'},{'status':404,'src':'/(.*)','dest':'/404.html'}]}
@@ -446,7 +508,55 @@ def verify_package(out):
  if len(state['servers'])!=len(expected_state) or {x['name']:(x['slug'],x['rank']) for x in state['servers']}!=expected_state or state['generated_at']!=public['generated_at'] or any('packages' in x or 'remotes' in x for x in state['servers']):raise ReleaseError('Catalog state differs from the verified public snapshot')
  return manifest
 
+def _over(lost, total, numerator, denominator):
+ """True when lost/total is strictly greater than numerator/denominator."""
+ return total>0 and lost*denominator>total*numerator
+
+def metrics_from_snapshot(snapshot):
+ if not isinstance(snapshot, dict): raise ReleaseError('Snapshot is not an object')
+ promo=snapshot.get('promotion_metrics')
+ if isinstance(promo, dict) and type(promo.get('head_count')) is int and type(promo.get('listed_count')) is int:
+  repos=promo.get('confirmed_repositories', {})
+  if repos is not None and not isinstance(repos, dict): raise ReleaseError('Invalid promotion metrics')
+  return {'head_count':promo['head_count'],'listed_count':promo['listed_count'],'confirmed_repositories':repos}
+ policy=snapshot.get('indexable_policy')
+ head=policy.get('indexable_pages') if isinstance(policy, dict) else None
+ listed=snapshot.get('search_records')
+ if type(head) is not int or type(listed) is not int: raise ReleaseError('Previous snapshot has no promotion counts')
+ return {'head_count':head,'listed_count':listed,'confirmed_repositories':None}
+
+def shrinkage_blocks(candidate, previous, allow_shrinkage=False):
+ """Gate names that refuse promotion. allow_shrinkage skips every gate."""
+ if allow_shrinkage: return []
+ blocks=[]
+ if _over(max(0, previous['head_count']-candidate['head_count']), previous['head_count'], 1, 10): blocks.append('head')
+ if _over(max(0, previous['listed_count']-candidate['listed_count']), previous['listed_count'], 3, 20): blocks.append('listed')
+ prev_repos=previous.get('confirmed_repositories')
+ if isinstance(prev_repos, dict) and prev_repos:
+  cur_repos=candidate.get('confirmed_repositories') or {}
+  changed=sum(1 for name, url in prev_repos.items() if cur_repos.get(name)!=url)
+  if _over(changed, len(prev_repos), 1, 20): blocks.append('repositories')
+ return blocks
+
+def check_promotion(candidate, previous, allow_shrinkage=False):
+ blocks=shrinkage_blocks(candidate, previous, allow_shrinkage=allow_shrinkage)
+ if blocks: raise ReleaseError('Promotion refused: '+', '.join(blocks)+' shrinkage exceeded the gate')
+
+def check_promotion_files(snapshot_path, previous_path, allow_shrinkage=False):
+ def load(path):
+  try: return json.loads(pathlib.Path(path).read_text())
+  except (OSError, json.JSONDecodeError) as error: raise ReleaseError('Unreadable snapshot') from error
+ check_promotion(metrics_from_snapshot(load(snapshot_path)), metrics_from_snapshot(load(previous_path)), allow_shrinkage)
+
 if __name__=='__main__':
- p=argparse.ArgumentParser();s=p.add_subparsers(dest='cmd',required=True);b=s.add_parser('build');b.add_argument('--capture',required=True);b.add_argument('--out',required=True);b.add_argument('--signals');v=s.add_parser('verify');v.add_argument('--out',required=True);a=p.parse_args()
- result=build(a.capture,a.out,signals=a.signals) if a.cmd=='build' else verify_package(a.out)
- print(json.dumps({k:result[k] for k in ('target_host','routes','historical_routes_before','historical_routes_missing','snapshot')},indent=2))
+ p=argparse.ArgumentParser();s=p.add_subparsers(dest='cmd',required=True);b=s.add_parser('build');b.add_argument('--capture',required=True);b.add_argument('--out',required=True);b.add_argument('--signals');v=s.add_parser('verify');v.add_argument('--out',required=True)
+ g=s.add_parser('gate');g.add_argument('--snapshot',required=True);g.add_argument('--previous',required=True);g.add_argument('--allow-shrinkage',action='store_true')
+ a=p.parse_args()
+ if a.cmd=='gate':
+  try: check_promotion_files(a.snapshot, a.previous, a.allow_shrinkage)
+  except ReleaseError as error:
+   print(str(error), file=sys.stderr); raise SystemExit(1)
+  print('promotion gates passed')
+ else:
+  result=build(a.capture,a.out,signals=a.signals) if a.cmd=='build' else verify_package(a.out)
+  print(json.dumps({k:result[k] for k in ('target_host','routes','historical_routes_before','historical_routes_missing','snapshot')},indent=2))
