@@ -14,6 +14,11 @@ on:
         type: boolean
         required: true
         default: false
+      allow_shrinkage:
+        description: Promote even if head, listed, or confirmed repositories shrink past the gates
+        type: boolean
+        required: false
+        default: false
   push:
     # A merge to main deploys on its own (Niko, Dec 13, 2026). The release bot commits only its state
     # files, as mcp-index-bot with messages starting "data:", and those pushes never start a run.
@@ -75,11 +80,12 @@ jobs:
   refresh:
     needs: should-refresh
     if: needs.should-refresh.outputs.go == 'true'
-    timeout-minutes: 55
+    timeout-minutes: 180
     runs-on: ubuntu-latest
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       PROMOTE: ${{ github.event_name == 'schedule' || github.event_name == 'push' || inputs.promote == true }}
+      ALLOW_SHRINKAGE: ${{ inputs.allow_shrinkage == true }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -100,9 +106,51 @@ jobs:
       - run: npm install --global vercel@53.1.0
       - run: python -m unittest discover -s tests
       - run: node --test tests/*.test.mjs
-      - name: Complete bounded registry traversal
-        run: python registry_collect.py --out .release/capture
+      - name: Sync the registry mirror and export a capture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          have_db=0
+          if gh release view mirror-state >/dev/null 2>&1; then
+            set +e
+            gh release download mirror-state --pattern mirror.sqlite.gz --output mirror.sqlite.gz --clobber >download.out 2>download.err
+            code=$?
+            set -e
+            if [ "$code" = 0 ]; then
+              have_db=1
+            elif grep -Eqi 'no assets match' download.err; then
+              have_db=0
+            else
+              cat download.err >&2
+              exit "$code"
+            fi
+          fi
+          if [ "$have_db" = 0 ]; then
+            python3 mirror.py seed --db mirror.sqlite
+            gzip -c mirror.sqlite > mirror.sqlite.gz
+            python3 -c 'import json,sqlite3,pathlib; con=sqlite3.connect("mirror.sqlite"); meta=dict(con.execute("SELECT key, value FROM meta")); con.close(); pathlib.Path("checkpoint.json").write_text(json.dumps({"mode":"seed","meta":meta},indent=2,sort_keys=True)+"\n")'
+            if gh release view mirror-state >/dev/null 2>&1; then
+              gh release upload mirror-state mirror.sqlite.gz checkpoint.json --clobber
+            else
+              gh release create mirror-state mirror.sqlite.gz checkpoint.json --prerelease --latest=false --title mirror-state --notes "Rolling SQLite mirror of the official MCP registry. Not a product release."
+            fi
+          else
+            gunzip -c mirror.sqlite.gz > mirror.sqlite
+          fi
+          python3 mirror.py sync --db mirror.sqlite
+          python3 mirror.py export --db mirror.sqlite --out .release/capture
+      - name: Restore popularity signals from mirror-state
+        id: mirror-signals
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download mirror-state --pattern signals-cache.json.gz --output .signals-cache.json.gz --clobber
+          test -s .signals-cache.json.gz
       - name: Restore popularity-signal cache
+        if: steps.mirror-signals.outcome != 'success'
         uses: actions/cache/restore@v4
         with:
           path: .signals-cache.json.gz
@@ -121,6 +169,15 @@ jobs:
         with:
           path: .signals-cache.json.gz
           key: signals-${{ github.run_id }}
+      - name: Save popularity signals on mirror-state
+        if: success() && hashFiles('.signals-cache.json.gz') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp .signals-cache.json.gz signals-cache.json.gz
+          gh release upload mirror-state signals-cache.json.gz --clobber
       - name: Build and verify immutable output
         # AdSense slots render only when all three repository variables are "true" (ads.py). Unset = ads off.
         env:
@@ -131,6 +188,14 @@ jobs:
           sig=()
           if [ -s .release/signals.json.gz ]; then sig=(--signals .release/signals.json.gz); fi
           python release_pipeline.py build --capture .release/capture --out .release/candidate "${sig[@]}"
+      - name: Refuse promotion when head, listed, or confirmed repositories shrink
+        if: env.PROMOTE == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://getmcpindex.com/snapshot.json -o .release/previous-snapshot.json
+          flags=()
+          if [ "$ALLOW_SHRINKAGE" = true ]; then flags+=(--allow-shrinkage); fi
+          python release_pipeline.py gate --snapshot .release/candidate/.vercel/output/static/snapshot.json --previous .release/previous-snapshot.json "${flags[@]}"
       - name: Publish verified candidate and optionally promote
         shell: bash
         run: |

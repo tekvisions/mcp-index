@@ -123,16 +123,74 @@ class Refresh(unittest.TestCase):
 
 
 class Capture(unittest.TestCase):
-    def test_rows_limited_to_active_and_indexable_window(self):
-        def rec(name, status, days, repo='https://github.com/o/x'):
-            ts = (NOW - datetime.timedelta(days=days)).isoformat().replace('+00:00', 'Z')
-            return {'server': {'name': name, 'repository': {'url': repo}, 'packages': [{'registryType': 'npm', 'identifier': name.split('/')[1]}]},
-                    '_meta': {'io.modelcontextprotocol.registry/official': {'status': status, 'updatedAt': ts}}}
+    LONG = 'Query PostgreSQL databases with read-only SQL from any MCP client.'
+
+    def rec(self, name, status, days, repo='https://github.com/o/x', packages=True, description=None, remotes=False):
+        ts = (NOW - datetime.timedelta(days=days)).isoformat().replace('+00:00', 'Z')
+        server = {'name': name}
+        if description is not None:
+            server['description'] = description
+        if repo:
+            server['repository'] = {'url': repo}
+        if packages:
+            server['packages'] = [{'registryType': 'npm', 'identifier': name.split('/')[-1]}]
+        if remotes:
+            server['remotes'] = [{'type': 'streamable-http', 'url': 'https://example.com/mcp'}]
+        return {'server': server, '_meta': {'io.modelcontextprotocol.registry/official': {'status': status, 'updatedAt': ts}}}
+
+    def names(self, records):
         with tempfile.TemporaryDirectory() as d:
-            (pathlib.Path(d) / 'records.json').write_text(json.dumps({'servers': [rec('a/new', 'active', 3), rec('a/mid', 'active', 100), rec('a/old', 'active', 200), rec('a/del', 'deleted', 1)]}))
-            rows = signals.rows_from_capture(d, now=NOW)
+            (pathlib.Path(d) / 'records.json').write_text(json.dumps({'servers': records}))
+            return signals.rows_from_capture(d, now=NOW)
+
+    def test_rows_limited_to_active_and_indexable_window(self):
+        rows = self.names([
+            self.rec('a/new', 'active', 3),
+            self.rec('a/mid', 'active', 100, description=self.LONG),
+            self.rec('a/old', 'active', 200, description=self.LONG),
+            self.rec('a/del', 'deleted', 1),
+        ])
         self.assertEqual([r['name'] for r in rows], ['a/new', 'a/mid'])
         self.assertEqual(rows[0]['pkg_ids'], {'npm': 'new'})
+
+    def test_rows_skip_tail_only_records(self):
+        """Signals are fetched for Listed and Head candidates only.
+
+        Listed: active and updated within the publication window.
+        Head candidate: active, inside the indexable window, with a repository URL,
+        a package or remote, and a real description. Tail-only records are skipped.
+        """
+        rows = self.names([
+            self.rec('a/listed-thin', 'active', 3, repo=None, packages=False),
+            self.rec('a/listed-edge', 'active', 30, repo=None, packages=False),
+            self.rec('a/head', 'active', 100, description=self.LONG),
+            self.rec('a/head-edge', 'active', 120, description=self.LONG),
+            self.rec('a/head-remote', 'active', 90, packages=False, remotes=True, description=self.LONG),
+            self.rec('a/tail-short', 'active', 100, description='MCP server'),
+            self.rec('a/tail-norepo', 'active', 100, repo=None, description=self.LONG),
+            self.rec('a/tail-noconnect', 'active', 100, packages=False, description=self.LONG),
+            self.rec('a/tail-js', 'active', 100, repo='javascript:alert(1)', description=self.LONG),
+            self.rec('a/old', 'active', 121, description=self.LONG),
+            self.rec('a/deleted', 'deleted', 1, description=self.LONG),
+        ])
+        self.assertEqual(
+            [r['name'] for r in rows],
+            ['a/listed-thin', 'a/listed-edge', 'a/head', 'a/head-edge', 'a/head-remote'],
+        )
+
+    def test_rows_from_capture_reads_mirror_data_json(self):
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / 'data.json').write_text(json.dumps({'servers': [self.rec('a/listed', 'active', 1)]}))
+            rows = signals.rows_from_capture(d, now=NOW)
+        self.assertEqual([r['name'] for r in rows], ['a/listed'])
+
+    def test_signal_windows_match_publication_rules(self):
+        import release_pipeline
+        self.assertEqual(getattr(signals, 'RECENCY_DAYS', None), release_pipeline.RECENCY_DAYS)
+        self.assertEqual(signals.INDEXABLE_DAYS, release_pipeline.INDEXABLE_DAYS)
+        self.assertEqual(getattr(signals, 'MIN_DESCRIPTION', None), release_pipeline.MIN_DESCRIPTION)
+        self.assertEqual(release_pipeline.INDEXABLE_DAYS, 120)
+        self.assertEqual(release_pipeline.RECENCY_DAYS, 30)
 
 if __name__ == '__main__':
     unittest.main()
