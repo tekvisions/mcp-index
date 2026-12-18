@@ -8,8 +8,8 @@ import urllib.error, urllib.parse, urllib.request
 
 ENDPOINT = 'https://registry.modelcontextprotocol.io/v0.1/servers'
 FILTERS = {'limit': '100', 'version': 'latest', 'include_deleted': 'true'}
-MAX_PAGES = 1000
-MAX_BYTES = 160_000_000
+MAX_PAGES = 2000
+MAX_BYTES = 300_000_000
 MAX_PAGE_BYTES = 2_000_000
 OFFICIAL = 'io.modelcontextprotocol.registry/official'
 
@@ -40,7 +40,7 @@ def fetch_page(url):
             time.sleep(2 ** attempt)
     raise CollectionError('Registry attempts exhausted')
 
-def collect(out, fetch=fetch_page, max_pages=MAX_PAGES, max_bytes=MAX_BYTES, delay=0.5):
+def collect(out, fetch=fetch_page, max_pages=MAX_PAGES, max_bytes=MAX_BYTES, delay=0.25):
     out = pathlib.Path(out)
     if out.exists(): raise CollectionError('Collection destination must be new')
     if not 1 <= max_pages <= MAX_PAGES or not 1 <= max_bytes <= MAX_BYTES: raise CollectionError('Invalid bounded collection limits')
