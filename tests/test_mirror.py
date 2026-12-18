@@ -1,5 +1,6 @@
 """SQLite registry mirror: seed/export parity, incremental sync, reconcile, freshness."""
 import contextlib, datetime, hashlib, io, json, pathlib, sqlite3, tempfile, unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 import registry_collect
@@ -149,7 +150,7 @@ class MirrorTests(unittest.TestCase):
 
     def test_live_seed_checkpoints_the_time_before_the_first_page(self):
         urls, fetch = self.urls_of([page([item('org.example/alpha'), item('org.example/bravo')], None)])
-        mirror.seed(self.db, fetch=fetch, now=lambda: NOW)
+        mirror.seed(self.db, fetch=fetch, now=lambda: NOW, delay=0)
         query = parse_qs(urlsplit(urls[0]).query)
         self.assertEqual(query['limit'], ['100'])
         self.assertEqual(query['version'], ['latest'])
@@ -166,7 +167,7 @@ class MirrorTests(unittest.TestCase):
         mirror.seed(self.db, from_capture=self.root / 'capture')
         checkpoint = meta_of(self.db)['checkpoint_updated_since']
         urls, fetch = self.urls_of([page([], None)])
-        mirror.sync(self.db, fetch=fetch, now=lambda: NOW)
+        mirror.sync(self.db, fetch=fetch, now=lambda: NOW, delay=0)
         query = parse_qs(urlsplit(urls[0]).query)
         self.assertEqual(set(query), {'limit', 'version', 'include_deleted', 'updated_since'})
         self.assertEqual(query['limit'], ['100'])
@@ -179,7 +180,7 @@ class MirrorTests(unittest.TestCase):
         mirror.seed(self.db, from_capture=self.seed_capture([item('org.example/alpha')]))
         set_meta(self.db, checkpoint_updated_since=z(NOW), last_reconcile_at=z(NOW - DAY), last_reconcile_duration_s='1200')
         urls, fetch = self.urls_of([page([], None)])
-        mirror.sync(self.db, fetch=fetch, now=lambda: NOW)
+        mirror.sync(self.db, fetch=fetch, now=lambda: NOW, delay=0)
         since = parse_qs(urlsplit(urls[0]).query)['updated_since'][0]
         self.assertEqual(parse(since), NOW - datetime.timedelta(minutes=40))
 
@@ -190,13 +191,13 @@ class MirrorTests(unittest.TestCase):
                  last_reconcile_at=z(NOW - HOUR),
                  last_reconcile_duration_s='1200')
         urls, fetch = self.urls_of([page([], None)])
-        mirror.sync(self.db, fetch=fetch, now=lambda: NOW + HOUR)
+        mirror.sync(self.db, fetch=fetch, now=lambda: NOW + HOUR, delay=0)
         since = parse_qs(urlsplit(urls[0]).query)['updated_since'][0]
         self.assertEqual(parse(since), NOW - datetime.timedelta(minutes=15))
 
         set_meta(self.db, checkpoint_updated_since=z(NOW), last_incremental_at=z(NOW), last_incremental_duration_s='1800')
         urls, fetch = self.urls_of([page([], None)])
-        mirror.sync(self.db, fetch=fetch, now=lambda: NOW + 2 * HOUR)
+        mirror.sync(self.db, fetch=fetch, now=lambda: NOW + 2 * HOUR, delay=0)
         since = parse_qs(urlsplit(urls[0]).query)['updated_since'][0]
         self.assertEqual(parse(since), NOW - datetime.timedelta(minutes=60))
 
@@ -211,7 +212,7 @@ class MirrorTests(unittest.TestCase):
             page([item('org.example/bravo', status='deleted', version='1.0.1', updated='2026-12-18T02:00:00Z')], None),
         ]
         urls, fetch = self.urls_of(pages)
-        mirror.sync(self.db, fetch=fetch, now=lambda: NOW)
+        mirror.sync(self.db, fetch=fetch, now=lambda: NOW, delay=0)
         self.assertEqual(parse_qs(urlsplit(urls[1]).query)['cursor'], ['org.example/alpha:1.1.0'])
         stored = {row['name']: row for row in servers_of(self.db)}
         self.assertEqual(set(stored), {'org.example/alpha', 'org.example/bravo'})
@@ -239,7 +240,7 @@ class MirrorTests(unittest.TestCase):
             return page([item('org.example/newcomer')], 'org.example/newcomer:1.0.0')
 
         with self.assertRaises(mirror.MirrorError):
-            mirror.sync(self.db, fetch=fetch, now=lambda: NOW)
+            mirror.sync(self.db, fetch=fetch, now=lambda: NOW, delay=0)
         self.assertEqual(meta_of(self.db)['checkpoint_updated_since'], before)
         self.assertNotIn('last_incremental_at', meta_of(self.db))
         self.assertEqual(servers_of(self.db), before_rows)
@@ -260,7 +261,7 @@ class MirrorTests(unittest.TestCase):
         set_meta(self.db, checkpoint_updated_since='2026-12-01T00:00:00Z', last_reconcile_at='2026-12-01T00:00:00Z')
         seen = [item('org.example/alpha'), item('org.example/bravo'), item('org.example/charlie')]
         urls, fetch = self.urls_of([page(seen, None)])
-        mirror.reconcile(self.db, fetch=fetch, now=lambda: NOW)
+        mirror.reconcile(self.db, fetch=fetch, now=lambda: NOW, delay=0)
         query = parse_qs(urlsplit(urls[0]).query)
         self.assertEqual(query['version'], ['latest'])
         self.assertEqual(query['include_deleted'], ['true'])
@@ -304,7 +305,7 @@ class MirrorTests(unittest.TestCase):
         urls, fetch = self.urls_of([changed])
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            code = mirror.main(['reconcile', '--db', self.db], fetch=fetch, now=lambda: NOW)
+            code = mirror.main(['reconcile', '--db', self.db], fetch=fetch, now=lambda: NOW, delay=0)
         self.assertEqual(code, 1)
         self.assertEqual(meta_of(self.db)['checkpoint_updated_since'], before_meta['checkpoint_updated_since'])
         self.assertEqual(meta_of(self.db)['last_reconcile_at'], before_meta['last_reconcile_at'])
@@ -323,10 +324,50 @@ class MirrorTests(unittest.TestCase):
             item('org.example/alpha'),
             item('org.example/bravo'),
         ]))
-        mirror.reconcile(self.db, fetch=lambda url: page([item('org.example/alpha')], None), now=lambda: NOW)
+        mirror.reconcile(self.db, fetch=lambda url: page([item('org.example/alpha')], None), now=lambda: NOW, delay=0)
         stored = {row['name']: row['deleted'] for row in servers_of(self.db)}
         self.assertEqual(stored, {'org.example/alpha': 0, 'org.example/bravo': 1})
         self.assertEqual(meta_of(self.db)['last_reconcile_at'], z(NOW))
+
+    def test_default_walk_sleeps_a_quarter_second_between_pages(self):
+        mirror.seed(self.db, from_capture=self.seed_capture([
+            item('org.example/alpha'), item('org.example/bravo'),
+        ]))
+        pages = [
+            page([item('org.example/alpha', version='1.1.0')], 'org.example/alpha:1.1.0'),
+            page([item('org.example/bravo')], None),
+        ]
+        urls, fetch = self.urls_of(pages)
+        with patch('mirror.time.sleep') as slept:
+            mirror.sync(self.db, fetch=fetch, now=lambda: NOW)
+        slept.assert_called_once_with(0.25)
+        self.assertEqual(len(urls), 2)
+
+    def test_reconcile_outage_guard_counts_only_non_deleted_records(self):
+        mirror.seed(self.db, from_capture=self.seed_capture([
+            item('org.example/alpha', version='1.0.0'),
+            item('org.example/bravo'),
+            item('org.example/charlie'),
+            item('org.example/delta'),
+        ]))
+        before_meta = meta_of(self.db)
+        before_rows = servers_of(self.db)
+        returned = [
+            item('org.example/alpha', version='9.9.9'),
+            item('org.example/tomb-a', status='deleted'),
+            item('org.example/tomb-b', status='deleted'),
+            item('org.example/tomb-c', status='deleted'),
+        ]
+        with self.assertRaises(mirror.MirrorError):
+            mirror.reconcile(self.db, fetch=lambda url: page(returned, None), now=lambda: NOW, delay=0)
+        self.assertEqual(meta_of(self.db)['checkpoint_updated_since'], before_meta['checkpoint_updated_since'])
+        self.assertEqual(meta_of(self.db)['last_reconcile_at'], before_meta['last_reconcile_at'])
+        self.assertEqual(servers_of(self.db), before_rows)
+        failed = [row for row in runs_of(self.db) if row['mode'] == 'reconcile'][-1]
+        self.assertEqual(failed['status'], 'error')
+        self.assertEqual(failed['records_seen'], 4)
+        self.assertEqual(failed['upserted'], 0)
+        self.assertEqual(failed['tombstoned'], 0)
 
     def test_export_warns_when_incremental_is_older_than_six_hours_or_reconcile_older_than_eight_days(self):
         mirror.seed(self.db, from_capture=self.seed_capture([item('org.example/alpha')]))
@@ -352,7 +393,7 @@ class MirrorTests(unittest.TestCase):
     def test_export_hard_fails_when_incremental_is_older_than_thirty_six_hours(self):
         mirror.seed(self.db, from_capture=self.seed_capture([item('org.example/alpha')]))
         fresh = datetime.datetime.now(datetime.timezone.utc)
-        set_meta(self.db, last_incremental_at=z(fresh - datetime.timedelta(hours=37)), last_reconcile_at=z(fresh - DAY))
+        set_meta(self.db, last_incremental_at=z(fresh - datetime.timedelta(hours=37)), last_reconcile_at=z(fresh - datetime.timedelta(hours=40)))
         out = self.root / 'stale-inc'
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
@@ -360,6 +401,31 @@ class MirrorTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('36h', err.getvalue())
         self.assertFalse(out.exists())
+
+    def test_export_hard_fails_when_a_seed_has_no_incremental_and_is_older_than_thirty_six_hours(self):
+        mirror.seed(self.db, from_capture=self.seed_capture([item('org.example/alpha')]))
+        fresh = datetime.datetime.now(datetime.timezone.utc)
+        set_meta(self.db, last_reconcile_at=z(fresh - datetime.timedelta(hours=40)))
+        out = self.root / 'stale-seed'
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = mirror.main(['export', '--db', self.db, '--out', str(out)])
+        self.assertEqual(code, 1)
+        self.assertIn('36h', err.getvalue())
+        self.assertNotIn('last_incremental_at', meta_of(self.db))
+        self.assertFalse(out.exists())
+
+    def test_export_accepts_a_recent_reconcile_after_an_old_incremental(self):
+        mirror.seed(self.db, from_capture=self.seed_capture([item('org.example/alpha')]))
+        fresh = datetime.datetime.now(datetime.timezone.utc)
+        set_meta(self.db, last_incremental_at=z(fresh - datetime.timedelta(hours=40)), last_reconcile_at=z(fresh - HOUR))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = mirror.main(['export', '--db', self.db, '--out', str(self.root / 'fresh-reconcile')])
+        self.assertEqual(code, 0)
+        self.assertNotIn('36h', err.getvalue())
+        self.assertNotIn('6h', err.getvalue())
+        self.assertTrue((self.root / 'fresh-reconcile' / 'data.json').is_file())
 
     def test_export_hard_fails_when_reconcile_is_older_than_fourteen_days(self):
         mirror.seed(self.db, from_capture=self.seed_capture([item('org.example/alpha')]))
@@ -392,7 +458,7 @@ class MirrorTests(unittest.TestCase):
             con.commit()
         finally:
             con.close()
-        mirror.sync(self.db, fetch=lambda url: page([], None), now=lambda: NOW)
+        mirror.sync(self.db, fetch=lambda url: page([], None), now=lambda: NOW, delay=0)
         kept = {row['run_id'] for row in runs_of(self.db)}
         self.assertIn('boundary', kept)
         self.assertIn('recent', kept)

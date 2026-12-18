@@ -6,11 +6,11 @@ Sync walks the same filters plus updated_since, overlapped by max(15 minutes,
 twice the most recent walk). The checkpoint moves to the timestamp taken before
 page one only after nextCursor is exhausted. Reconcile tombstones active rows
 the full walk did not see, except rows whose registry updated_at is after that
-timestamp, and aborts without writes when the walk is smaller than half the
-active mirror. Export writes records in registry_collect's compact records.json
+timestamp, and aborts without writes when the non-deleted rows in the walk are fewer
+than half the active mirror. Export writes records in registry_collect's compact records.json
 shape, sorted by name, plus a v2 receipt.
 """
-import argparse, datetime, hashlib, json, pathlib, sqlite3, sys, uuid, urllib.parse
+import argparse, datetime, hashlib, json, pathlib, sqlite3, sys, time, uuid, urllib.parse
 import registry_collect
 
 SCHEMA_VERSION = 1
@@ -103,7 +103,7 @@ def parse_page(raw):
         checked(item)
     return rows, nxt
 
-def walk(fetch, query, progress):
+def walk(fetch, query, progress, delay=0.25):
     """Follow nextCursor. progress records pages already accepted, including when a later fetch fails."""
     cursor, seen_cursors, items, names = None, set(), [], set()
     while True:
@@ -126,6 +126,8 @@ def walk(fetch, query, progress):
             raise MirrorError('Cursor cycle' if nxt in seen_cursors or nxt == cursor else 'Page budget exhausted with continuation')
         seen_cursors.add(nxt)
         cursor = nxt
+        if delay > 0:
+            time.sleep(delay)
 
 def connect(db):
     path = pathlib.Path(db)
@@ -277,7 +279,7 @@ def open_db(db):
         raise
     return con
 
-def seed(db, *, from_capture=None, fetch=registry_collect.fetch_page, now=utcnow):
+def seed(db, *, from_capture=None, fetch=registry_collect.fetch_page, now=utcnow, delay=0.25):
     loaded = None
     if from_capture is not None:
         receipt = registry_collect.verify(from_capture)
@@ -301,7 +303,7 @@ def seed(db, *, from_capture=None, fetch=registry_collect.fetch_page, now=utcnow
                 reconciled_at = receipt['finished_at']
                 seen_at = finished
             else:
-                items = walk(fetch, dict(FILTERS), progress)
+                items = walk(fetch, dict(FILTERS), progress, delay)
                 if not items:
                     raise MirrorError('Empty registry; needs operator review')
                 finished = now()
@@ -324,7 +326,7 @@ def seed(db, *, from_capture=None, fetch=registry_collect.fetch_page, now=utcnow
     finally:
         con.close()
 
-def _sync_or_reconcile(db, mode, fetch, now):
+def _sync_or_reconcile(db, mode, fetch, now, delay):
     con = open_db(db)
     try:
         started = now()
@@ -342,11 +344,12 @@ def _sync_or_reconcile(db, mode, fetch, now):
                 query['updated_since'] = query_time(parse_time(checkpoint) - overlap)
             else:
                 query = dict(FILTERS)
-            items = walk(fetch, query, progress)
+            items = walk(fetch, query, progress, delay)
             if mode == 'reconcile':
                 previous = con.execute('SELECT COUNT(*) FROM servers WHERE deleted=0').fetchone()[0]
-                if previous and len(items) < 0.5 * previous:
-                    raise MirrorError('Reconcile aborted: records seen is below half the active mirror')
+                active_seen = sum(checked(item)[3] == 0 for item in items)
+                if previous and active_seen < 0.5 * previous:
+                    raise MirrorError('Reconcile aborted: active records seen are below half the active mirror')
             finished = now()
             def apply():
                 upserted, feed_tombstones = upsert(con, items, finished, run_id, mode == 'reconcile')
@@ -371,11 +374,11 @@ def _sync_or_reconcile(db, mode, fetch, now):
     finally:
         con.close()
 
-def sync(db, *, fetch=registry_collect.fetch_page, now=utcnow):
-    return _sync_or_reconcile(db, 'sync', fetch, now)
+def sync(db, *, fetch=registry_collect.fetch_page, now=utcnow, delay=0.25):
+    return _sync_or_reconcile(db, 'sync', fetch, now, delay)
 
-def reconcile(db, *, fetch=registry_collect.fetch_page, now=utcnow):
-    return _sync_or_reconcile(db, 'reconcile', fetch, now)
+def reconcile(db, *, fetch=registry_collect.fetch_page, now=utcnow, delay=0.25):
+    return _sync_or_reconcile(db, 'reconcile', fetch, now, delay)
 
 def _age(value, now):
     if not value:
@@ -390,13 +393,15 @@ def export(db, out, *, now=utcnow):
     try:
         saved = meta_get(con)
         current = now()
-        inc_age, rec_age = _age(saved.get('last_incremental_at'), current), _age(saved.get('last_reconcile_at'), current)
-        if inc_age is not None and inc_age > INC_FAIL:
-            raise MirrorError('last incremental sync is older than 36h')
+        fresh_stamps = [parse_time(saved[key]) for key in ('last_incremental_at', 'last_reconcile_at') if saved.get(key)]
+        fresh_age = None if not fresh_stamps else (current - max(fresh_stamps)).total_seconds()
+        rec_age = _age(saved.get('last_reconcile_at'), current)
+        if fresh_age is None or fresh_age > INC_FAIL:
+            raise MirrorError('last registry walk is missing' if fresh_age is None else 'last registry walk is older than 36h')
         if rec_age is None or rec_age > RECONCILE_FAIL:
             raise MirrorError('last reconcile is missing' if rec_age is None else 'last reconcile is older than 14d')
-        if inc_age is not None and inc_age > INC_WARN:
-            print('warning: last incremental sync is older than 6h', file=sys.stderr)
+        if fresh_age > INC_WARN:
+            print('warning: last registry walk is older than 6h', file=sys.stderr)
         if rec_age > RECONCILE_WARN:
             print('warning: last reconcile is older than 8d', file=sys.stderr)
         rows = sorted(con.execute('SELECT name, payload FROM servers'), key=lambda row: row['name'])
@@ -420,7 +425,7 @@ def export(db, out, *, now=utcnow):
     (out / 'receipt.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2))
     return receipt
 
-def main(argv=None, *, fetch=registry_collect.fetch_page, now=utcnow):
+def main(argv=None, *, fetch=registry_collect.fetch_page, now=utcnow, delay=0.25):
     parser = argparse.ArgumentParser(description='SQLite mirror of the official MCP registry')
     commands = parser.add_subparsers(dest='command', required=True)
     seed_cmd = commands.add_parser('seed')
@@ -435,11 +440,11 @@ def main(argv=None, *, fetch=registry_collect.fetch_page, now=utcnow):
     args = parser.parse_args(argv)
     try:
         if args.command == 'seed':
-            result = seed(args.db, from_capture=args.from_capture, fetch=fetch, now=now)
+            result = seed(args.db, from_capture=args.from_capture, fetch=fetch, now=now, delay=delay)
         elif args.command == 'sync':
-            result = sync(args.db, fetch=fetch, now=now)
+            result = sync(args.db, fetch=fetch, now=now, delay=delay)
         elif args.command == 'reconcile':
-            result = reconcile(args.db, fetch=fetch, now=now)
+            result = reconcile(args.db, fetch=fetch, now=now, delay=delay)
         else:
             result = export(args.db, args.out, now=now)
     except (MirrorError, registry_collect.CollectionError) as error:
