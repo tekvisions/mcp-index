@@ -111,35 +111,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          mkdir -p .release/mirror
           have_db=0
           if gh release view mirror-state >/dev/null 2>&1; then
             set +e
-            gh release download mirror-state --pattern mirror.sqlite.gz --output mirror.sqlite.gz --clobber >download.out 2>download.err
+            gh release download mirror-state --pattern mirror.sqlite.gz --output .release/mirror/mirror.sqlite.gz --clobber >.release/mirror/download.out 2>.release/mirror/download.err
             code=$?
             set -e
             if [ "$code" = 0 ]; then
               have_db=1
-            elif grep -Eqi 'no assets match' download.err; then
+            elif grep -Eqi 'no assets match' .release/mirror/download.err; then
               have_db=0
             else
-              cat download.err >&2
+              cat .release/mirror/download.err >&2
               exit "$code"
             fi
           fi
           if [ "$have_db" = 0 ]; then
-            python3 mirror.py seed --db mirror.sqlite
-            gzip -c mirror.sqlite > mirror.sqlite.gz
-            python3 -c 'import json,sqlite3,pathlib; con=sqlite3.connect("mirror.sqlite"); meta=dict(con.execute("SELECT key, value FROM meta")); con.close(); pathlib.Path("checkpoint.json").write_text(json.dumps({"mode":"seed","meta":meta},indent=2,sort_keys=True)+"\n")'
+            python3 mirror.py seed --db .release/mirror/mirror.sqlite
+            gzip -c .release/mirror/mirror.sqlite > .release/mirror/mirror.sqlite.gz
+            python3 -c 'import json,sqlite3,pathlib; con=sqlite3.connect(".release/mirror/mirror.sqlite"); meta=dict(con.execute("SELECT key, value FROM meta")); con.close(); pathlib.Path(".release/mirror/checkpoint.json").write_text(json.dumps({"mode":"seed","meta":meta},indent=2,sort_keys=True)+"\n")'
             if gh release view mirror-state >/dev/null 2>&1; then
-              gh release upload mirror-state mirror.sqlite.gz checkpoint.json --clobber
+              gh release upload mirror-state .release/mirror/mirror.sqlite.gz .release/mirror/checkpoint.json --clobber
             else
-              gh release create mirror-state mirror.sqlite.gz checkpoint.json --prerelease --latest=false --title mirror-state --notes "Rolling SQLite mirror of the official MCP registry. Not a product release."
+              gh release create mirror-state .release/mirror/mirror.sqlite.gz .release/mirror/checkpoint.json --prerelease --latest=false --title mirror-state --notes "Rolling SQLite mirror of the official MCP registry. Not a product release."
             fi
           else
-            gunzip -c mirror.sqlite.gz > mirror.sqlite
+            gunzip -c .release/mirror/mirror.sqlite.gz > .release/mirror/mirror.sqlite
           fi
-          python3 mirror.py sync --db mirror.sqlite
-          python3 mirror.py export --db mirror.sqlite --out .release/capture
+          python3 mirror.py sync --db .release/mirror/mirror.sqlite
+          python3 mirror.py export --db .release/mirror/mirror.sqlite --out .release/capture
       - name: Restore popularity signals from mirror-state
         id: mirror-signals
         continue-on-error: true
@@ -147,8 +148,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download mirror-state --pattern signals-cache.json.gz --output .signals-cache.json.gz --clobber
-          test -s .signals-cache.json.gz
+          mkdir -p .release/mirror
+          gh release download mirror-state --pattern signals-cache.json.gz --output .release/mirror/signals-cache.json.gz --clobber
+          test -s .release/mirror/signals-cache.json.gz
+          cp .release/mirror/signals-cache.json.gz .signals-cache.json.gz
       - name: Restore popularity-signal cache
         if: steps.mirror-signals.outcome != 'success'
         uses: actions/cache/restore@v4
@@ -176,8 +179,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp .signals-cache.json.gz signals-cache.json.gz
-          gh release upload mirror-state signals-cache.json.gz --clobber
+          mkdir -p .release/mirror
+          cp .signals-cache.json.gz .release/mirror/signals-cache.json.gz
+          gh release upload mirror-state .release/mirror/signals-cache.json.gz --clobber
       - name: Build and verify immutable output
         # AdSense slots render only when all three repository variables are "true" (ads.py). Unset = ads off.
         env:
