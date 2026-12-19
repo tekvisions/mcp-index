@@ -73,6 +73,6 @@ def write(static, data):
     desc = clamp("Add a \"Listed on getmcpindex\" badge to your MCP server's README: copy-paste Markdown or HTML, light and dark versions, one plain link to your server page.")
     dest = static / "badge" / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page("README Badge for MCP Servers: Listed on getmcpindex" + shell.SUFFIX, desc, url,
+    dest.write_text(page("README Badge for MCP Servers" + shell.SUFFIX, desc, url,
                          [("Home", SITE + "/"), ("README badge", url)], body, [ld_faq]))
     return [(url, day)]
