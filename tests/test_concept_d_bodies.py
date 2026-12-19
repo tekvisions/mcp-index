@@ -212,7 +212,7 @@ class WorkflowAndModel(unittest.TestCase):
         self.assertIn("captured_at", wf)
         self.assertIn("hour=9, minute=32", wf)
         for step in ("python -m unittest discover -s tests", "node --test tests/*.test.mjs",
-                     "registry_collect.py", "signals.py", "release_pipeline.py build", "publish_release.py",
+                     "mirror.py", "signals.py", "release_pipeline.py build", "publish_release.py",
                      "indexnow_release.py", "upload-artifact@v4"):
             self.assertIn(step, wf)
 
