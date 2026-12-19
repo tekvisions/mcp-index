@@ -66,6 +66,7 @@ def page(title, desc, canonical, crumbs, body, extra_ld=(), late_dock=False, sho
             f"<meta property=\"og:title\" content=\"{esc(title)}\"><meta property=\"og:description\" content=\"{esc(desc)}\"><meta property=\"og:type\" content=\"website\">"
             f"<meta property=\"og:site_name\" content=\"{shell.BRAND}\">"
             f"<meta property=\"og:url\" content=\"{esc(canonical)}\"><meta property=\"og:image\" content=\"{SITE}/og-20261030.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
+            f"<meta name=\"twitter:title\" content=\"{esc(title)}\"><meta name=\"twitter:description\" content=\"{esc(desc)}\"><meta name=\"twitter:image\" content=\"{SITE}/og-20261030.png\">"
             f"<script type=\"application/ld+json\">{ld(graph)}</script>{shell.head()}</head><body>{shell.header(active)}"
             f"<main class=\"detail hub\"><div class=\"wrap\">{nav}{heading}{rest}</div></main>{shell.footer(late=late_dock, path=path)}{shell.scripts()}</body></html>")
 

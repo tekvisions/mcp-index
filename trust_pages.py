@@ -90,7 +90,7 @@ def _concept_about(data):
     org = {"@type": "Organization", "name": shell.ORG, "url": ORG_URL, "email": shell.CONTACT}
     ld = {"@context": "https://schema.org", "@type": "AboutPage", "name": "A plain index of the official MCP registry", "url": url,
           "dateModified": UPDATED, "author": {"@type": "Organization", "name": TEAM, "parentOrganization": org}, "publisher": org}
-    return url, hubs.page("About getmcpindex" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("About", url)], body, extra_ld=[ld])
+    return url, hubs.page("About" + shell.SUFFIX, desc, url, [("Home", SITE + "/"), ("About", url)], body, extra_ld=[ld])
 
 
 def build(data, recency_days, indexable_days, min_description):
@@ -100,7 +100,7 @@ def build(data, recency_days, indexable_days, min_description):
     out = []
     out.append(("about", *_concept_about(data)))
     out.append(("contact", *_page(
-        "contact", "Contact getmcpindex",
+        "contact", "Contact",
         f"How to reach the {TEAM}: corrections, listing questions, takedown requests, privacy and security reports for getmcpindex.",
         "Contact",
         f"Email {mail}. One inbox handles every request below; put the topic in the subject line.",
