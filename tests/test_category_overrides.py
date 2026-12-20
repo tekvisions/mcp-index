@@ -64,5 +64,30 @@ class BioleaderCategory(unittest.TestCase):
         self.assertEqual(row("io.github.acme/gov-procurement", "Gov Procurement", "Search government procurement tenders")["category"], "Legal & Government")
 
 
+SENTINEL_DESC = "Structural IR of JS/TS/Python/Rust files for AI agents: risk and signals instead of raw source."
+
+
+class SentinelIrCategory(unittest.TestCase):
+    """Sentinel-IR MCP (io.github.jakcmencz/sentinel-ir-mcp) was filed under Files & Storage
+    because that rule matches "files" in its description. Its maker asked for Security
+    (Dec 20, 2026): a local static-analysis and security gate for AI coding agents."""
+
+    def test_keyword_classifier_alone_files_sentinel_under_files_and_storage(self):
+        self.assertEqual(categorize(category_text("Sentinel-IR", SENTINEL_DESC, "io.github.jakcmencz/sentinel-ir-mcp")), "Files & Storage")
+
+    def test_release_row_for_sentinel_is_security(self):
+        self.assertEqual(row("io.github.jakcmencz/sentinel-ir-mcp", "Sentinel-IR", SENTINEL_DESC)["category"], "Security")
+
+    def test_security_is_an_existing_category_with_slug_security(self):
+        import build_data
+        names = {n for n, _ in build_data.CATEGORY_RULES + build_data.FALLBACK_RULES}
+        self.assertIn("Security", names)
+        self.assertEqual(category_slug("Security"), "security")
+
+    def test_other_file_servers_keep_files_and_storage(self):
+        self.assertEqual(row("io.github.acme/files-mcp", "Files MCP", "Read local files from a workspace folder")["category"], "Files & Storage")
+
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -137,6 +137,7 @@ def make_row(server,meta,now):
       'website':legacy.safe_url(server.get('websiteUrl')),'published_at':published,'updated_at':updated,'is_latest':True,'updated_days':round(max(0,days),1) if days is not None else None,
       'health':'unknown' if days is None else 'active' if days<=30 else 'maintained' if days<=120 else 'stale','is_new':pd is not None and 0<=pd<=7,
       'category':legacy.category_for(name,title,desc)}
+ legacy.apply_listing_overrides(row)
  return row
 
 def indexable_extra(server,meta,now):

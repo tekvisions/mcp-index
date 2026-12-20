@@ -75,6 +75,10 @@ CATEGORY_OVERRIDES = {
     # title and registry name; its publisher (biodegradable food packaging, B2B sourcing)
     # asked for Commerce & Marketing (2026-12-15).
     "com.bioleaderpack/procurement": "Commerce & Marketing",
+    # io.github.jakcmencz/sentinel-ir-mcp: the Files & Storage rule matched "files" in
+    # "JS/TS/Python/Rust files"; its maker asked for Security (2026-12-20). The server is a
+    # local static-analysis and security gate that returns compact IR and risk signals.
+    "io.github.jakcmencz/sentinel-ir-mcp": "Security",
 }
 
 
@@ -134,6 +138,41 @@ REPOSITORY_OVERRIDES = {
     "io.github.agent-n41/studio-mcp": "https://github.com/agent-n41/darkgen-mcp",
 }
 
+# Publisher-confirmed tool lists, keyed by registry name. The official registry record
+# does not carry tools, so pages otherwise say the list is missing. Applied on every
+# rebuild from the publisher source; never invented for servers that are not listed here.
+# io.github.jakcmencz/sentinel-ir-mcp: verified in src/server.js (2026-12-20). All three
+# tools are annotated readOnlyHint true, destructiveHint false, openWorldHint false.
+_READ_ONLY_ANNOTATIONS = {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}
+TOOL_OVERRIDES = {
+    "io.github.jakcmencz/sentinel-ir-mcp": [
+        {"name": "analyze_code",
+         "description": "Return compact structural IR and risk signals for JavaScript, TypeScript, Python or Rust source passed in code.",
+         "annotations": dict(_READ_ONLY_ANNOTATIONS)},
+        {"name": "analyze_file",
+         "description": "Return compact structural IR and risk signals for one source file in the allowed folders.",
+         "annotations": dict(_READ_ONLY_ANNOTATIONS)},
+        {"name": "analyze_directory",
+         "description": "Scan a folder of source files and scripts and return per-file risk, highest first.",
+         "annotations": dict(_READ_ONLY_ANNOTATIONS)},
+    ],
+}
+
+# Publisher-confirmed third-party attestations, keyed by registry name. These are
+# links to the issuer's own pages, not a getmcpindex safety review.
+# io.github.jakcmencz/sentinel-ir-mcp: Linux Foundation OpenSSF OSPS Baseline Level 1,
+# 100% Met, read 2026-12-20 on bestpractices.dev (core engine 18427, MCP server 18428).
+CERTIFICATION_OVERRIDES = {
+    "io.github.jakcmencz/sentinel-ir-mcp": [
+        {"label": "OpenSSF OSPS Baseline Level 1",
+         "detail": "100% Met · core engine (sentinel-ir)",
+         "url": "https://www.bestpractices.dev/projects/18427?criteria_level=baseline-1"},
+        {"label": "OpenSSF OSPS Baseline Level 1",
+         "detail": "100% Met · MCP server (sentinel-ir-mcp)",
+         "url": "https://www.bestpractices.dev/projects/18428?criteria_level=baseline-1"},
+    ],
+}
+
 
 def repository_for(name, repository):
     """Repository URL for a registry record: its own repository.url, else a publisher-confirmed
@@ -147,6 +186,36 @@ def category_for(name, title, desc):
     if name in CATEGORY_OVERRIDES:
         return CATEGORY_OVERRIDES[name]
     return categorize(category_text(title, desc, name))
+
+
+def apply_listing_overrides(row):
+    """Apply publisher-confirmed category, tool and certification corrections onto a catalog row."""
+    if not isinstance(row, dict):
+        return row
+    name = row.get("name")
+    if name in CATEGORY_OVERRIDES:
+        row["category"] = CATEGORY_OVERRIDES[name]
+    tools = tools_for(name, row.get("tools"))
+    if tools:
+        row["tools"] = tools
+    certifications = certifications_for(name, row.get("certifications"))
+    if certifications:
+        row["certifications"] = certifications
+    return row
+
+
+def tools_for(name, tools=None):
+    """Tool list for a listing: a publisher-confirmed override if one exists, else the row's own list."""
+    if name in TOOL_OVERRIDES:
+        return TOOL_OVERRIDES[name]
+    return tools if isinstance(tools, list) else None
+
+
+def certifications_for(name, certifications=None):
+    """Third-party attestations for a listing: a publisher-confirmed override, else the row's own list."""
+    if name in CERTIFICATION_OVERRIDES:
+        return CERTIFICATION_OVERRIDES[name]
+    return certifications if isinstance(certifications, list) else None
 
 
 def category_text(title, desc, name):
@@ -560,7 +629,8 @@ _SAFE_ARG = re.compile(r"[ -~]{1,200}")  # printable ASCII; shell lines quote it
 _SAFE_FLAG = re.compile(r"-{1,2}[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 # engines.node minimums read from the npm registry (registry.npmjs.org/<pkg>/<version>), keyed by npm package.
 # brain-os 0.12.0 declares "node": ">=20" (read 2026-12-13). Packages not listed keep the generic note.
-_NODE_MIN = {"brain-os": "20"}
+# sentinel-ir-mcp 0.5.26 declares "node": ">=20" (read 2026-12-20).
+_NODE_MIN = {"brain-os": "20", "sentinel-ir-mcp": "20"}
 
 
 _PLACEHOLDER = re.compile(r"<[A-Za-z0-9_.-]{1,64}>")
@@ -1157,6 +1227,26 @@ def _access_badges(name, transport, setup, server=None):
     return '<div class="chips badges">' + "".join(bits) + "</div>"
 
 
+def _annotation_note(annotations):
+    """Human-readable MCP tool annotations, or '' when none of the known hints are present."""
+    if not isinstance(annotations, dict):
+        return ""
+    bits = []
+    if annotations.get("readOnlyHint") is True:
+        bits.append("readOnlyHint: true")
+    elif annotations.get("readOnlyHint") is False:
+        bits.append("readOnlyHint: false")
+    if annotations.get("destructiveHint") is True:
+        bits.append("destructiveHint: true")
+    elif annotations.get("destructiveHint") is False:
+        bits.append("destructiveHint: false")
+    if annotations.get("openWorldHint") is True:
+        bits.append("openWorldHint: true")
+    elif annotations.get("openWorldHint") is False:
+        bits.append("openWorldHint: false")
+    return ("Annotations: " + ", ".join(bits) + ".") if bits else ""
+
+
 def _inspector(s, e):
     def rows(key, kind):
         raw = s.get(key)
@@ -1168,11 +1258,37 @@ def _inspector(s, e):
                 out.append(f'<div class="tl"><b>{e(row.strip())}</b><span class="badge">{kind}</span></div>')
             elif isinstance(row, dict) and row.get("name"):
                 desc = str(row.get("description") or "")[:240]
-                out.append(f'<div class="tl"><b>{e(row["name"])}</b><span class="badge">{kind}</span>' + (f"<p>{e(desc)}</p>" if desc else "") + "</div>")
+                note = _annotation_note(row.get("annotations"))
+                detail = " ".join(x for x in (desc, note) if x)
+                badges = f'<span class="badge">{kind}</span>'
+                if isinstance(row.get("annotations"), dict) and row["annotations"].get("readOnlyHint") is True:
+                    badges += '<span class="badge b-ok">Read-only</span>'
+                out.append(f'<div class="tl"><b>{e(row["name"])}</b><span>{badges}</span>' + (f"<p>{e(detail)}</p>" if detail else "") + "</div>")
         return "".join(out)
     body = rows("tools", "tool") + rows("prompts", "prompt") + rows("resources", "resource")
+    if body and s.get("name") == "io.github.jakcmencz/sentinel-ir-mcp":
+        body = ('<p class="run-note">Read-only means these tools do not modify the analysed project. '
+                'Optional audit logging can still write call records to a local file.</p>') + body
     if not body:
         body = "<p class=\"run-note\">The registry record does not include a tool, prompt, or resource list. Those details live in the source repository, when the publisher linked one. This page does not invent them.</p>"
+    certs = s.get("certifications") if isinstance(s.get("certifications"), list) else None
+    if certs:
+        items = []
+        for cert in certs[:6]:
+            if not isinstance(cert, dict):
+                continue
+            label = str(cert.get("label") or "").strip()
+            detail = str(cert.get("detail") or "").strip()
+            url = safe_url(cert.get("url"))
+            if not label or not url:
+                continue
+            text = e(label) + (f" · {e(detail)}" if detail else "")
+            items.append(f'<div class="tl"><b>{text}</b><span class="badge b-ok">Certified</span>'
+                         f'<p><a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener nofollow">{e(url)}</a></p></div>')
+        if items:
+            body += ('<h3 class="d-h" style="margin-top:18px">Security attestations</h3>'
+                     '<p class="run-note">Third-party attestations linked by the publisher. getmcpindex does not run the server or issue these badges.</p>'
+                     + "".join(items))
     return f'<section class="d-card insp" id="capabilities"><h2 class="d-h">Tools, prompts and resources</h2>{body}</section>'
 
 
@@ -1187,6 +1303,11 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
     shell.bind(data)
     badge_slugs = badge_slugs if badge_slugs is not None else set()
     servers = assign_slugs(data.get("servers", []))
+    for s in servers:
+        apply_listing_overrides(s)
+    if pool is not None:
+        for s in pool:
+            apply_listing_overrides(s)
 
     # category index (freshest-first) — used to render "category peers" cross-links.
     by_cat = {}
@@ -1535,7 +1656,10 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             '<h2 class="d-h">About this server</h2>'
             f'<p class="about-p">{e(desc) if desc else e(title) + " is a " + transport.lower() + " Model Context Protocol server."}</p>'
             f'<p class="about-p sub">{e(transport_note)} Indexed under <b>{e(cat)}</b>, alongside {cat_total.get(cat,0)-1} other server{"s" if cat_total.get(cat,0)!=2 else ""}. '
-            'Health is freshness-derived from the registry\'s last-update timestamp; this index does not run the server, so capabilities and tool lists live in the source repository.</p>'
+            + ('Health is freshness-derived from the registry\'s last-update timestamp; this index does not run the server. The tool list below was confirmed from the publisher source.'
+               if isinstance(s.get("tools"), list) and s.get("tools") else
+               'Health is freshness-derived from the registry\'s last-update timestamp; this index does not run the server, so capabilities and tool lists live in the source repository.')
+            + '</p>'
             '</section>'
         )
 
@@ -1594,6 +1718,19 @@ def generate_details(data, out_dir=None, badge_slugs=None, page_sink=None, title
             trust.append(f"<dt>License</dt><dd>{e(gh['license'])}</dd>" if gh.get("license") else "<dt>License</dt><dd>None detected by GitHub</dd>")
         trust.append(f"<dt>Version</dt><dd class=\"n\">{e(version)}</dd>")
         trust.append(f"<dt>Category</dt><dd>{e(cat)}</dd>")
+        certs = s.get("certifications") if isinstance(s.get("certifications"), list) else None
+        if certs:
+            links = []
+            for cert in certs[:6]:
+                if not isinstance(cert, dict):
+                    continue
+                url = safe_url(cert.get("url"))
+                detail = str(cert.get("detail") or cert.get("label") or "").strip()
+                short = "Core engine" if "core engine" in detail else "MCP server" if "MCP server" in detail else detail
+                if url and short:
+                    links.append(f'<a href="{attr(url)}" target="_blank" rel="noopener nofollow">{e(short)}</a>')
+            if links:
+                trust.append("<dt>OpenSSF</dt><dd>OSPS Baseline Level 1 · " + " · ".join(links) + "</dd>")
         npm_order = sorted((x for x in servers if isinstance(x.get("npm_weekly"), int)), key=lambda x: -x["npm_weekly"])
         place = next((i for i, x in enumerate(npm_order, 1) if x.get("name") == name), None)
         listed_n = data.get("server_count") if isinstance(data.get("server_count"), int) else len(servers)
@@ -1796,6 +1933,7 @@ def main():
     items = list(seen.values())
     for it in items:
         it["category"] = category_for(it.get("name"), it.get("title"), it.get("description"))
+        apply_listing_overrides(it)
         d = days_since(it["updated_at"])
         it["updated_days"] = round(d, 1) if d is not None else None
         if d is None:
