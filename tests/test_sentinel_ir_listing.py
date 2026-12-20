@@ -72,6 +72,8 @@ class SentinelIrListing(unittest.TestCase):
             self.assertIn(f"<b>{tool}</b>", page)
         self.assertIn("readOnlyHint: true, destructiveHint: false, openWorldHint: false", page)
         self.assertIn("Read-only", page)
+        self.assertIn("do not modify the analysed project", page)
+        self.assertIn("Optional audit logging can still write call records to a local file.", page)
         self.assertIn("OpenSSF OSPS Baseline Level 1", page)
         self.assertIn("https://www.bestpractices.dev/projects/18427?criteria_level=baseline-1", page)
         self.assertIn("https://www.bestpractices.dev/projects/18428?criteria_level=baseline-1", page)

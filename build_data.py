@@ -1266,6 +1266,9 @@ def _inspector(s, e):
                 out.append(f'<div class="tl"><b>{e(row["name"])}</b><span>{badges}</span>' + (f"<p>{e(detail)}</p>" if detail else "") + "</div>")
         return "".join(out)
     body = rows("tools", "tool") + rows("prompts", "prompt") + rows("resources", "resource")
+    if body and s.get("name") == "io.github.jakcmencz/sentinel-ir-mcp":
+        body = ('<p class="run-note">Read-only means these tools do not modify the analysed project. '
+                'Optional audit logging can still write call records to a local file.</p>') + body
     if not body:
         body = "<p class=\"run-note\">The registry record does not include a tool, prompt, or resource list. Those details live in the source repository, when the publisher linked one. This page does not invent them.</p>"
     certs = s.get("certifications") if isinstance(s.get("certifications"), list) else None
