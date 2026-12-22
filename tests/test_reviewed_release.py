@@ -19,7 +19,8 @@ class ReviewedRelease(unittest.TestCase):
   with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):return build(self.capture,self.out,self.repo,signals=signals)
  def test_full_union_is_retained_with_explicit_status(self):
   m=self.build();self.assertEqual(m['routes'],3);self.assertEqual(m['historical_routes_missing'],[]);self.assertEqual(m['snapshot']['search_records'],1);self.assertEqual(m['snapshot']['deleted_records'],1)
-  pages=json.loads((self.out/'.vercel/output/functions/details.func/pages.json').read_text());self.assertEqual(pages['missing']['state'],'unobserved_reference');self.assertEqual(pages['removed']['state'],'deleted_reference');self.assertEqual(pages['original-current']['identity'],'org.example/current')
+  from detail_store import load
+  pages=load(self.out);self.assertEqual(pages['missing']['state'],'unobserved_reference');self.assertEqual(pages['removed']['state'],'deleted_reference');self.assertEqual(pages['original-current']['identity'],'org.example/current')
  def test_current_identity_keeps_old_slug_and_new_collision_gets_distinct_slug(self):
   history={'routes':{'org-example-current':{'name':'some/other'},'original-current':{'name':'org.example/current'}}};rows=[{'name':'org.example/current'},{'name':'org/example/current'}];r=stable_slugs(rows,history);self.assertEqual(r['org.example/current'],'original-current');self.assertNotEqual(r['org/example/current'],'org-example-current');self.assertEqual(len(set(r.values())),2)
  def test_output_is_new_and_no_private_asset_is_included(self):
@@ -72,9 +73,10 @@ class ReviewedRelease(unittest.TestCase):
   hub=(static/'categories/index.html').read_text();self.assertIn('<link rel="canonical" href="https://getmcpindex.com/categories/">',hub);self.assertNotIn('noindex',hub)
   self.assertNotIn('https://getmcpindex.com/privacy.html',urls)
   self.assertIn('href="/s/original-current"',(static/'index.html').read_text())
-  func=root/'functions/details.func';pages=json.loads((func/'pages.json').read_text());pack=(func/'pages.bin').read_bytes();dictionary=(func/'dictionary.bin').read_bytes()
+  from detail_store import pages_and_body
+  pages,decode_text=pages_and_body(self.out, text=True)
   for slug,row in pages.items():
-   dec=zlib.decompressobj(-15,zdict=dictionary);body=dec.decompress(pack[row['offset']:row['offset']+row['length']]).decode()
+   body=decode_text(slug)
    canonical=re.search(r'<link rel="canonical" href="([^"]+)"',body).group(1)
    if row['state']=='historical_alias':
     self.assertNotIn('noindex',body); self.assertIn(canonical,urls)
@@ -92,22 +94,21 @@ class ReviewedRelease(unittest.TestCase):
  def test_streamed_alias_retains_exact_current_body(self):
   import zlib
   p=self.repo/'route-history.json';history=json.loads(p.read_text());history['routes']['zz-alias']={'name':'org.example/current','title':'Old alias'};p.write_text(json.dumps(history));self.build()
-  func=self.out/'.vercel/output/functions/details.func';pages=json.loads((func/'pages.json').read_text());raw=(func/'pages.bin').read_bytes();dictionary=(func/'dictionary.bin').read_bytes()
-  def decode(slug):
-   row=pages[slug];d=zlib.decompressobj(-15,zdict=dictionary);return d.decompress(raw[row['offset']:row['offset']+row['length']])
-  self.assertEqual(pages['zz-alias']['state'],'historical_alias');self.assertEqual(decode('zz-alias'),decode('original-current'));verify_package(self.out)
+  from detail_store import load, decode
+  pages=load(self.out)
+  self.assertEqual(pages['zz-alias']['state'],'historical_alias');self.assertEqual(decode(self.out,'zz-alias'),decode(self.out,'original-current'));verify_package(self.out)
  def test_incomplete_capture_cannot_create_package(self):
   p=self.capture/'receipt.json';j=json.loads(p.read_text());j['complete']=False;p.write_text(json.dumps(j))
   with self.assertRaises(ValueError):self.build()
   self.assertFalse(self.out.exists())
  def test_real_node_handler_preserves_html_and_rejects_unknown_input(self):
   self.build();script=SOURCE/'tests/packed-pages.test.cjs'
-  run=subprocess.run(['node',str(script),str(self.out/'.vercel/output/functions/details.func/index.js')],capture_output=True,text=True,timeout=20)
+  run=subprocess.run(['node',str(script),str(self.out/'.vercel/output')],capture_output=True,text=True,timeout=20)
   self.assertEqual(run.returncode,0,run.stdout+run.stderr)
  def test_client_and_static_snapshot_are_bound(self):
   m=self.build();html=(self.out/'.vercel/output/static/index.html').read_text();self.assertIn(m['snapshot']['data_sha256'],html);self.assertIn('cursor traversal completed',html.lower());self.assertNotIn('Completeness unverified; refresh paused',html)
  def test_provider_function_and_package_are_bounded(self):
-  m=self.build();self.assertLess(len(m['files']),1600);self.assertLess(sum(x['bytes'] for x in m['files']),MAX_PACKAGE_BYTES);self.assertEqual(json.loads((self.out/'.vercel/output/functions/details.func/.vc-config.json').read_text())['maxDuration'],5)
+  m=self.build();self.assertLess(len(m['files']),1600);self.assertLess(sum(x['bytes'] for x in m['files']),MAX_PACKAGE_BYTES);self.assertEqual(json.loads((self.out/'.vercel/output/functions/details-0.func/.vc-config.json').read_text())['maxDuration'],5)
  def test_live_verifier_rejects_noindex_even_when_bytes_match(self):
   import hashlib
   from verify_release import verify

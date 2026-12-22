@@ -47,10 +47,8 @@ class Wiring(unittest.TestCase):
         return json.loads((self.output / 'config.json').read_text())['routes']
 
     def detail(self, slug):
-        func = self.output / 'functions/details.func'
-        pages = json.loads((func / 'pages.json').read_text()); pack = (func / 'pages.bin').read_bytes(); dictionary = (func / 'dictionary.bin').read_bytes()
-        row = pages[slug]; d = zlib.decompressobj(-15, zdict=dictionary)
-        return d.decompress(pack[row['offset']:row['offset'] + row['length']]).decode()
+        from detail_store import decode
+        return decode(self.output, slug).decode()
 
     def test_badge_routes_go_to_the_one_api_function_before_the_filesystem(self):
         routes = self.routes()

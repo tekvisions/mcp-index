@@ -29,15 +29,15 @@ class SettleOnProduction(unittest.TestCase):
     def serve(self, stale_reads):
         import json, zlib
         root = self.out / '.vercel/output'
-        func = root / 'functions/details.func'
-        pages = json.loads((func / 'pages.json').read_text()); pack = (func / 'pages.bin').read_bytes(); dic = (func / 'dictionary.bin').read_bytes()
+        from detail_store import load, decode
+        pages = load(root)
         seen = {'/': 0}; ok = {'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "frame-ancestors 'none'"}
         def fetcher(url, method):
             path = url.split('getmcpindex.com', 1)[1]
             if path.startswith('/s/'):
                 slug = path[3:].strip('/')
                 if slug not in pages: return 404, ok, b'nf'
-                r = pages[slug]; body = zlib.decompressobj(-15, zdict=dic).decompress(pack[r['offset']:r['offset'] + r['length']])
+                r = pages[slug]; body = decode(root, slug)
                 return 200, dict(ok, **{'X-Content-SHA256': r['sha256']}), (b'' if method == 'HEAD' else body)
             if path == '/':
                 seen['/'] += 1

@@ -34,11 +34,21 @@ MIN_DESCRIPTION=40
 # cap (https://vercel.com/docs/limits). A Node.js function is limited to 250 MB
 # uncompressed, including runtime layers (https://vercel.com/docs/functions/limitations).
 # Promote run 47252230312 measured 232,384,367 package bytes and 137,270,669 in
-# details.func. 300 MB clears that package by about 68 MB. Run 47630691867
-# overflowed the 150 MB packing headroom (160 MB minus 10 MB) while writing
-# extended detail pages. 220 MB stays 30 MB under the 250 MB function limit.
-MAX_PACKAGE_BYTES=300_000_000
+# details.func. Run 51121711942 then packed 103,398 routes into one function:
+# pages.bin 200,533,018 + pages.json 23,149,527 = 223,717,410 function bytes and
+# 304,044,831 package bytes. Gzip cuts that index to 7,402,490 bytes. Eight
+# prefix shards split pages.bin so the largest shard of that release is
+# 33,886,639 bytes. Rebuild of the same capture: 288,465,580 package bytes,
+# 1,584 files, largest function details-6.func 35,437,982 bytes, 103,398 routes.
+# 400 MB package headroom covers catalog growth; Vercel has no total
+# build-output cap while each function stays under 250 MB.
+# 220 MB stays 30 MB under the 250 MB function limit.
+MAX_PACKAGE_BYTES=400_000_000
 MAX_FUNCTION_BYTES=220_000_000
+DETAIL_SHARD_COUNT=8
+# io-github-* is ~60% of packed bytes, so those slugs split on the next character.
+# Groups are a fixed partition of [a-z0-9-]; routing regexes must match detail_shard.
+_IGH_SHARDS=(('139imvy-',0),('25bdfhnsz',1),('0467cgjktuw',2),('8aelopqrx',3))
 DICT_BYTES=32768  # zlib zdict and deflate window
 DICT_SCAN=64  # rendered pages to look through for one that fits the dictionary whole
 # The dictionary page must leave window room for each page's own shared <head>/header (~7 KB): a 32,413-byte
@@ -60,6 +70,58 @@ class ReleaseError(ValueError): pass
 def sha(b):return hashlib.sha256(b).hexdigest()
 def encoded(x):return json.dumps(x,ensure_ascii=False,separators=(',',':')).encode()
 def writejson(path,x):path.write_bytes(encoded(x))
+def writegzjson(path,x):path.write_bytes(gzip.compress(encoded(x),mtime=0,compresslevel=9))
+def detail_shard(slug):
+ """Stable prefix shard for a public /s/<slug> route. Must match detail_shard_routes."""
+ slug=clean_slug(slug)
+ if slug.startswith('io-github-') and len(slug)>10:
+  ch=slug[10]
+  for chars,idx in _IGH_SHARDS:
+   if ch in chars:return idx
+  return 0
+ if slug.startswith('com-'):
+  return 4 if len(slug)>4 and slug[4] in '0123456789abcdefghijklm' else 5
+ return 6 if slug[0]<='m' else 7
+def detail_func_name(shard):
+ if type(shard) is not int or not 0<=shard<DETAIL_SHARD_COUNT:raise ReleaseError('Invalid detail shard')
+ return f'details-{shard}.func'
+def detail_shard_routes():
+ routes=[{'src':f'/s/(io-github-[{chars}][a-z0-9-]*)/?','dest':f'/details-{idx}?route=$1'} for chars,idx in _IGH_SHARDS]
+ routes.append({'src':'/s/(io-github-[a-z0-9-]+)/?','dest':'/details-0?route=$1'})
+ routes.append({'src':'/s/(com-[0-9a-m][a-z0-9-]*)/?','dest':'/details-4?route=$1'})
+ routes.append({'src':'/s/(com-[n-z-][a-z0-9-]*)/?','dest':'/details-5?route=$1'})
+ routes.append({'src':'/s/(com-)/?','dest':'/details-5?route=$1'})
+ routes.append({'src':'/s/([a-m][a-z0-9-]*)/?','dest':'/details-6?route=$1'})
+ routes.append({'src':'/s/([n-z0-9-][a-z0-9-]*)/?','dest':'/details-7?route=$1'})
+ return routes
+def detail_functions(root):
+ root=pathlib.Path(root)
+ functions=root/'functions' if (root/'functions').is_dir() else root
+ found=sorted(p for p in functions.glob('details-*.func') if p.is_dir())
+ legacy=functions/'details.func'
+ if legacy.is_dir():found.append(legacy)
+ if not found:raise ReleaseError('Missing detail functions')
+ return found
+def read_page_index(func):
+ func=pathlib.Path(func)
+ gz=func/'pages.json.gz'
+ if gz.is_file():
+  try:return json.loads(gzip.decompress(gz.read_bytes()))
+  except (OSError,EOFError,json.JSONDecodeError) as error:raise ReleaseError('Unreadable detail index') from error
+ path=func/'pages.json'
+ if path.is_file():return json.loads(path.read_text())
+ raise ReleaseError('Missing detail index')
+def load_pages(output):
+ pages={}
+ for func in detail_functions(output):
+  chunk=read_page_index(func)
+  if not isinstance(chunk,dict):raise ReleaseError('Invalid detail index')
+  overlap=set(pages)&set(chunk)
+  if overlap:raise ReleaseError('Duplicate detail routes')
+  pages.update(chunk)
+ return pages
+def dir_bytes(func):
+ return sum(p.stat().st_size for p in pathlib.Path(func).iterdir() if p.is_file())
 def source_binding(root):
  root=pathlib.Path(root)
  names=set(ASSETS)|{'index.source.html','vercel.json','.catalog-state.json.gz','publication-state.json'}
@@ -355,7 +417,10 @@ def build(capture,out,root=ROOT,signals=None):
   history['routes'].setdefault(row['slug'],{'name':row['name'],'title':row['title'],'first_complete_capture':receipt['finished_at']})
  # Weekly report: this build replaces its own ISO week; earlier weeks stay as cited (persisted in .catalog-state.json.gz).
  data['state_reports']=state_report.merge(prior.get('state_reports'),state_report.compute(data,history['routes']))
- out.mkdir(mode=0o700,parents=True);output=out/'.vercel/output';static=output/'static';static.mkdir(parents=True);func=output/'functions/details.func';func.mkdir(parents=True)
+ out.mkdir(mode=0o700,parents=True);output=out/'.vercel/output';static=output/'static';static.mkdir(parents=True)
+ funcs=[]
+ for shard in range(DETAIL_SHARD_COUNT):
+  dest=output/'functions'/detail_func_name(shard);dest.mkdir(parents=True);funcs.append(dest)
  for name in ASSETS:
   p=root/name
   if p.is_file():(static/name).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,static/name)
@@ -369,10 +434,12 @@ def build(capture,out,root=ROOT,signals=None):
  # tens of thousands of temporary pages on the publisher's disk.
  hub_made,topic_map=hubs.topic_index(data['servers'],data['extended']);hubs.shell.set_hubs(s for s,_,_ in hub_made)
  badges=legacy.generate_badges(data['servers'],str(static));offered={**data,'servers':[x for x in data['servers'] if legacy.indexable(x)]};legacy.generate_feed(offered,badges,str(static));legacy.generate_rss(offered,str(static))
- pages={};route_status={};offset=0;dictionary=None
+ pages={};route_status={};dictionary=None
+ shard_pages=[{} for _ in range(DETAIL_SHARD_COUNT)];shard_offset=[0]*DETAIL_SHARD_COUNT
  by_slug={x['slug']:x for x in data['servers']}
  pending=[]
- with (func/'pages.bin').open('w+b') as packed:
+ packed_files=[(dest/'pages.bin').open('w+b') for dest in funcs]
+ try:
   def append_page(slug,body,row,state):
    nonlocal dictionary
    if not isinstance(body,bytes) or len(body)>1_000_000:raise ReleaseError('Detail page exceeds bound')
@@ -387,16 +454,18 @@ def build(capture,out,root=ROOT,signals=None):
   def settle():
    nonlocal dictionary
    dictionary=next((b for _,b,_,_ in pending if len(b)<=DICT_PAGE_MAX),None) or pending[0][1][:DICT_PAGE_MAX//2]+pending[0][1][-DICT_PAGE_MAX//2:]
-   (func/'dictionary.bin').write_bytes(dictionary)
+   for dest in funcs:(dest/'dictionary.bin').write_bytes(dictionary)
    for item in pending:pack_page(*item)
    pending.clear()
   def pack_page(slug,body,row,state):
-   nonlocal offset
    body=body.replace(b'checks freshness.',b'checks recorded update timestamps, not runtime health.')
    body=body.replace(b'Updated daily from the official registry',b'Last successful snapshot: '+data['generated_at'].encode())
    encoder=zlib.compressobj(9,zlib.DEFLATED,-15,zdict=dictionary);zipped=encoder.compress(body)+encoder.flush()
-   packed.write(zipped);pages[slug]={'offset':offset,'length':len(zipped),'bytes':len(body),'sha256':sha(body),'identity':row['name'],'state':state};route_status[slug]=state;offset+=len(zipped)
-   if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
+   shard=detail_shard(slug);offset=shard_offset[shard]
+   packed_files[shard].write(zipped)
+   record={'offset':offset,'length':len(zipped),'bytes':len(body),'sha256':sha(body),'identity':row['name'],'state':state}
+   pages[slug]=record;shard_pages[shard][slug]=record;route_status[slug]=state;shard_offset[shard]=offset+len(zipped)
+   if shard_offset[shard]>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
   titles=legacy.unique_titles(data['servers']+data['extended']);descs=legacy.unique_descriptions(data['servers']+data['extended'])
   legacy.generate_details(data,str(out),badges,page_sink=lambda slug,body:append_page(slug,body,by_slug[slug],'current'),titles=titles,descriptions=descs,pool=data['servers']+data['extended'],day=data['generated_date'],topics=topic_map)
   if pending:settle()
@@ -407,9 +476,11 @@ def build(capture,out,root=ROOT,signals=None):
    active=current.get(row['name'])
    if active:
     # Historical aliases retain the exact current HTML and canonical identity.
-    original_page=pages[active['slug']];packed.flush();packed.seek(original_page['offset']);zipped=packed.read(original_page['length']);packed.seek(offset)
-    packed.write(zipped);pages[slug]={**original_page,'offset':offset,'state':'historical_alias'};route_status[slug]='historical_alias';offset+=len(zipped)
-    if offset>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
+    original_page=pages[active['slug']];src=packed_files[detail_shard(active['slug'])];dst_shard=detail_shard(slug);dst=packed_files[dst_shard]
+    src.flush();src.seek(original_page['offset']);zipped=src.read(original_page['length']);offset=shard_offset[dst_shard];dst.seek(offset)
+    dst.write(zipped);record={**original_page,'offset':offset,'state':'historical_alias'}
+    pages[slug]=record;shard_pages[dst_shard][slug]=record;route_status[slug]='historical_alias';shard_offset[dst_shard]=offset+len(zipped)
+    if shard_offset[dst_shard]>MAX_FUNCTION_BYTES-10_000_000:raise ReleaseError('Function package byte budget exceeded')
    else:
     meta=metas.get(row['name']);state=exclusion(meta,now) if meta else 'unobserved'
     if state=='deleted':reason='The official registry marks this server as deleted.'
@@ -422,11 +493,17 @@ def build(capture,out,root=ROOT,signals=None):
     target=listed.get(successor) if successor and state=='deprecated' else None
     if target and len(pages)>before and target['slug']!=slug and target['slug'] in pages:
      pages[slug]['redirect']=target['slug'];pages[slug]['state']=route_status[slug]='deprecated_redirect'
- writejson(func/'pages.json',pages)
- shutil.copyfile(root/'packed_pages.js',func/'index.js')
- writejson(func/'.vc-config.json',{'runtime':'nodejs22.x','handler':'index.js','launcherType':'Nodejs','shouldAddHelpers':True,'maxDuration':5})
+ finally:
+  for packed in packed_files:packed.close()
+ if dictionary is None:raise ReleaseError('Missing shared dictionary')
+ for shard,dest in enumerate(funcs):
+  if not (dest/'dictionary.bin').is_file():(dest/'dictionary.bin').write_bytes(dictionary)
+  writegzjson(dest/'pages.json.gz',shard_pages[shard])
+  shutil.copyfile(root/'packed_pages.js',dest/'index.js')
+  writejson(dest/'.vc-config.json',{'runtime':'nodejs22.x','handler':'index.js','launcherType':'Nodejs','shouldAddHelpers':True,'maxDuration':5})
  presentation=render(static,updated_template((root/'index.source.html').read_text()),{x['slug'] for x in data['servers']+data['extended'] if legacy.indexable(x)})
- missing=hubs.not_found(data);(static/'404.html').write_text(missing);(func/'404.html').write_text(missing)
+ missing=hubs.not_found(data);(static/'404.html').write_text(missing)
+ for dest in funcs:(dest/'404.html').write_text(missing)
  hub_urls=hubs.write(static,data)+hubs.write_topics(static,data)+hubs.write_stats(static,data)+guides.write(static,data)+intent_pages.write(static,data)+ranking_pages.write(static,data)
  write_llms(static,data)
  hub_urls+=state_report.write(static,data,data['state_reports'])+badge_page.write(static,data)
@@ -445,7 +522,7 @@ def build(capture,out,root=ROOT,signals=None):
  snapshot={'schema_version':1,'captured_at':data['generated_at'],'source_endpoint':registry_collect.ENDPOINT,'filters':registry_collect.FILTERS,'traversal_complete':True,'atomic_snapshot':False,'source_pages':len(receipt['pages']),'source_records':receipt['total_records'],'records_sha256':receipt['records_sha256'],'search_records':data['server_count'],'deleted_records':data['deleted_count'],'deprecated_records':data['deprecated_count'],'outside_window_records':data['outside_window_count'],'indexable_outside_window_records':len(data['extended']),'indexable_policy':{'registry_status':'active','updated_within_days':INDEXABLE_DAYS,'requires':['description of at least '+str(legacy.INDEX_DESCRIPTION)+' characters','repository not archived','at least '+str(legacy.INDEX_NPM)+' npm downloads last week, or a repository with at least '+str(legacy.INDEX_STARS)+' GitHub stars (credited to one server per repository)'],'indexable_pages':sum(1 for x in data['servers']+data['extended'] if legacy.indexable(x))},'publication_filter':data['publication_filter'],'promotion_metrics':{'head_count':sum(1 for x in data['servers']+data['extended'] if legacy.indexable(x)),'listed_count':data['server_count'],'confirmed_repositories':{x['name']:x['repository'] for x in data['servers']+data['extended'] if isinstance(x.get('repository'),str) and x['repository']}},'data_sha256':sha((static/'data.json').read_bytes()),'route_states':dict(collections.Counter(route_status.values())),'limits':['Publisher declarations, not independently verified functionality, safety or licensing.','Historical routes are retained; missing identities are not guessed to be deleted.','Only registry-active servers updated within the last '+str(RECENCY_DAYS)+' days are listed.','Freshness is the recorded registry timestamp.']}
  writejson(static/'snapshot.json',snapshot)
  security=json.loads((root/'vercel.json').read_text())['headers'][0]['headers']
- config={'version':3,'routes':[*[{'src':'/(.*)','has':[{'type':'host','value':h}],'status':308,'headers':{'Location':'https://getmcpindex.com/$1'}} for h in OLD_HOSTS],{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},{'src':'/s/([a-z0-9-]+)/?','dest':'/details?route=$1'},{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'src':'/servers/([a-z0-9-]+)/?','dest':'/servers/$1/index.html'},{'src':'/servers/?','dest':'/servers/index.html'},{'src':'/remote/?','dest':'/remote/index.html'},{'src':'/stats/?','dest':'/stats/index.html'},{'src':'/guides/([a-z0-9-]+)/?','dest':'/guides/$1/index.html'},{'src':'/guides/?','dest':'/guides/index.html'},{'src':'/ai/?','dest':'/ai/index.html'},{'src':'/best-mcp-servers/?','dest':'/best-mcp-servers/index.html'},{'src':'/(claude-code|cursor|codex|chatgpt|gemini)/?','dest':'/$1/index.html'},{'src':'/(top-mcp-servers|new-mcp-servers|mcp-clients|model-context-protocol|what-is-webmcp)/?','dest':'/$1/index.html'},{'src':'/api/search','dest':'/api?mcp_route=search'},{'src':'/badge/listed/([a-z0-9-]+)\\.svg','dest':'/api?mcp_route=badge&slug=$1'},{'src':'/badge/listed-dark/([a-z0-9-]+)\\.svg','dest':'/api?mcp_route=badge&slug=$1&theme=dark'},{'src':'/badge/?','dest':'/badge/index.html'},{'src':'/state-of-mcp/?','dest':'/state-of-mcp/index.html'},{'src':'/state-of-mcp/([0-9]{4}-w[0-9]{2})/?','dest':'/state-of-mcp/$1/index.html'},{'src':'/api/ai/stack','dest':'/api?mcp_route=stack'},{'src':'/api/ai/config','dest':'/api?mcp_route=config'},{'src':'/(about|contact|editorial-policy|terms|advertising|corrections|privacy)/?','dest':'/$1/index.html'},{'src':'/openapi.yaml','headers':{'Content-Type':'application/yaml; charset=utf-8'},'continue':True},{'src':'/manifest.webmanifest','headers':{'Content-Type':'application/manifest+json'},'continue':True},{'src':'/.well-known/security.txt','headers':{'Content-Type':'text/plain; charset=utf-8'},'continue':True},{'handle':'filesystem'},{'handle':'error'},{'status':404,'src':'/(.*)','dest':'/404.html'}]}
+ config={'version':3,'routes':[*[{'src':'/(.*)','has':[{'type':'host','value':h}],'status':308,'headers':{'Location':'https://getmcpindex.com/$1'}} for h in OLD_HOSTS],{'src':'/(.*)','headers':{x['key']:x['value'] for x in security},'continue':True},*detail_shard_routes(),{'src':'/catalog/([0-9]+)/?','dest':'/catalog/$1/index.html'},{'src':'/category/([a-z0-9-]+)/?','dest':'/category/$1/index.html'},{'src':'/categories/?','dest':'/categories/index.html'},{'src':'/servers/([a-z0-9-]+)/?','dest':'/servers/$1/index.html'},{'src':'/servers/?','dest':'/servers/index.html'},{'src':'/remote/?','dest':'/remote/index.html'},{'src':'/stats/?','dest':'/stats/index.html'},{'src':'/guides/([a-z0-9-]+)/?','dest':'/guides/$1/index.html'},{'src':'/guides/?','dest':'/guides/index.html'},{'src':'/ai/?','dest':'/ai/index.html'},{'src':'/best-mcp-servers/?','dest':'/best-mcp-servers/index.html'},{'src':'/(claude-code|cursor|codex|chatgpt|gemini)/?','dest':'/$1/index.html'},{'src':'/(top-mcp-servers|new-mcp-servers|mcp-clients|model-context-protocol|what-is-webmcp)/?','dest':'/$1/index.html'},{'src':'/api/search','dest':'/api?mcp_route=search'},{'src':'/badge/listed/([a-z0-9-]+)\\.svg','dest':'/api?mcp_route=badge&slug=$1'},{'src':'/badge/listed-dark/([a-z0-9-]+)\\.svg','dest':'/api?mcp_route=badge&slug=$1&theme=dark'},{'src':'/badge/?','dest':'/badge/index.html'},{'src':'/state-of-mcp/?','dest':'/state-of-mcp/index.html'},{'src':'/state-of-mcp/([0-9]{4}-w[0-9]{2})/?','dest':'/state-of-mcp/$1/index.html'},{'src':'/api/ai/stack','dest':'/api?mcp_route=stack'},{'src':'/api/ai/config','dest':'/api?mcp_route=config'},{'src':'/(about|contact|editorial-policy|terms|advertising|corrections|privacy)/?','dest':'/$1/index.html'},{'src':'/openapi.yaml','headers':{'Content-Type':'application/yaml; charset=utf-8'},'continue':True},{'src':'/manifest.webmanifest','headers':{'Content-Type':'application/manifest+json'},'continue':True},{'src':'/.well-known/security.txt','headers':{'Content-Type':'text/plain; charset=utf-8'},'continue':True},{'handle':'filesystem'},{'handle':'error'},{'status':404,'src':'/(.*)','dest':'/404.html'}]}
  writejson(output/'config.json',config)
  writejson(out/'previous-route-slugs.json',sorted(original));writejson(out/'route-history.json',history)
  state=dict(data);state.pop('extended',None);state['servers']=[{k:v for k,v in x.items() if k in ('name','rank','rank_history','first_seen','last_seen','slug')} for x in data['servers']]
@@ -454,7 +531,7 @@ def build(capture,out,root=ROOT,signals=None):
  for p in sorted(output.rglob('*')):
   if p.is_symlink():raise ReleaseError('Symlink in deployment package')
   if p.is_file():files.append({'path':str(p.relative_to(output)),'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())})
- package_bytes=sum(x['bytes'] for x in files); function_bytes=sum(p.stat().st_size for p in func.iterdir())
+ package_bytes=sum(x['bytes'] for x in files); function_bytes=max(dir_bytes(p) for p in (output/'functions').glob('*.func'))
  def _against(actual, cap): return f'{actual} > {cap}' if actual>cap else f'{actual} <= {cap}'
  largest=', '.join(f"{x['path']} ({x['bytes']})" for x in sorted(files, key=lambda x: (x['bytes'], x['path']), reverse=True)[:5])
  if len(files)>MAX_FILES or package_bytes>MAX_PACKAGE_BYTES or function_bytes>MAX_FUNCTION_BYTES:raise ReleaseError('Deployment file/byte budget exceeded: bytes '+_against(package_bytes, MAX_PACKAGE_BYTES)+'; files '+_against(len(files), MAX_FILES)+'; function bytes '+_against(function_bytes, MAX_FUNCTION_BYTES)+'; largest: '+largest)
@@ -476,18 +553,36 @@ def verify_package(out):
   raw=(root/path).read_bytes()
   if sha(raw)!=row['sha256'] or len(raw)!=row['bytes']:raise ReleaseError('Package file hash mismatch: '+rel)
  if sum(x['bytes'] for x in expected.values())>MAX_PACKAGE_BYTES:raise ReleaseError('Package byte bound')
- pages=json.loads((root/'functions/details.func/pages.json').read_text());pack=(root/'functions/details.func/pages.bin').read_bytes();dictionary=(root/'functions/details.func/dictionary.bin').read_bytes()
- if not 1<=len(dictionary)<=32768:raise ReleaseError('Invalid shared dictionary')
+ pages={}
+ expected_funcs={detail_func_name(i) for i in range(DETAIL_SHARD_COUNT)}
+ actual_funcs={p.name for p in (root/'functions').glob('details*.func')}
+ if actual_funcs!=expected_funcs:raise ReleaseError('Detail function set differs')
+ for func_dir in (root/'functions').glob('*.func'):
+  if dir_bytes(func_dir)>MAX_FUNCTION_BYTES:raise ReleaseError('Function byte bound')
+ for shard in range(DETAIL_SHARD_COUNT):
+  func=root/'functions'/detail_func_name(shard)
+  if dir_bytes(func)>MAX_FUNCTION_BYTES:raise ReleaseError('Function byte bound')
+  shard_pages=read_page_index(func);pack=(func/'pages.bin').read_bytes();dictionary=(func/'dictionary.bin').read_bytes()
+  if (func/'pages.json').exists():raise ReleaseError('Uncompressed detail index')
+  if not 1<=len(dictionary)<=32768:raise ReleaseError('Invalid shared dictionary')
+  end=0
+  for slug,row in shard_pages.items():
+   clean_slug(slug)
+   if detail_shard(slug)!=shard:raise ReleaseError('Detail route stored in the wrong shard')
+   if row['offset']!=end or not 0<row['length']<=1_000_000 or not 0<row['bytes']<=1_000_000:raise ReleaseError('Invalid packed range')
+   decoder=zlib.decompressobj(-15,zdict=dictionary)
+   raw=decoder.decompress(pack[end:end+row['length']],1_000_001);end+=row['length']
+   if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:raise ReleaseError('Invalid bounded compressed page')
+   if len(raw)!=row['bytes'] or sha(raw)!=row['sha256']:raise ReleaseError('Packed HTML integrity failure')
+  if end!=len(pack):raise ReleaseError('Trailing or missing packed pages')
+  overlap=set(pages)&set(shard_pages)
+  if overlap:raise ReleaseError('Duplicate detail routes')
+  pages.update(shard_pages)
  if len(pages)!=manifest['routes']:raise ReleaseError('Route count mismatch')
- end=0
  for slug,row in pages.items():
-  clean_slug(slug)
-  if row['offset']!=end or not 0<row['length']<=1_000_000 or not 0<row['bytes']<=1_000_000:raise ReleaseError('Invalid packed range')
-  decoder=zlib.decompressobj(-15,zdict=dictionary)
-  raw=decoder.decompress(pack[end:end+row['length']],1_000_001);end+=row['length']
-  if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:raise ReleaseError('Invalid bounded compressed page')
-  if len(raw)!=row['bytes'] or sha(raw)!=row['sha256']:raise ReleaseError('Packed HTML integrity failure')
- if end!=len(pack):raise ReleaseError('Trailing or missing packed pages')
+  target=row.get('redirect')
+  if target is None:continue
+  if not isinstance(target,str) or target not in pages or target==slug or pages[target].get('redirect') or pages[target].get('state') not in ('current','extended'):raise ReleaseError('Invalid packed redirect')
  data=(root/'static/data.json').read_bytes();home=(root/'static/index.html').read_text()
  if manifest['snapshot']['data_sha256']!=sha(data) or f'data-snapshot-sha256="{sha(data)}"' not in home:raise ReleaseError('Client/snapshot binding failure')
  names=('route-history.json','.catalog-state.json.gz','previous-route-slugs.json')

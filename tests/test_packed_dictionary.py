@@ -25,8 +25,9 @@ class PackedDictionary(unittest.TestCase):
   for f in ['index.source.html','packed_pages.js','vercel.json','style.css','app.js']:shutil.copyfile(SOURCE/f,repo/f)
   (repo/'route-history.json').write_text(json.dumps({'schema_version':1,'routes':{}}))
   with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):build(capture,out,repo)
-  func=out/'.vercel/output/functions/details.func'
-  return (func/'dictionary.bin').read_bytes(),json.loads((func/'pages.json').read_text())
+  from detail_store import load
+  func=out/'.vercel/output/functions/details-0.func'
+  return (func/'dictionary.bin').read_bytes(),load(out)
 
  def test_dictionary_keeps_the_shared_page_head_when_every_page_is_over_32kb(self):
   dictionary,pages=self.build([server(f'org.example/big-{i}',60) for i in range(3)])
@@ -38,7 +39,7 @@ class PackedDictionary(unittest.TestCase):
  def test_dictionary_is_a_whole_page_when_the_top_page_is_over_32kb(self):
   # Rows render newest first, then by name descending: zz-big is the first page rendered, as io-github-rgdevment-tisty (45.9 KB) was on Dec 8.
   dictionary,pages=self.build([server('org.example/zz-big',60)]+[server(f'org.example/small-{i}',0) for i in range(3)])
-  first=min(pages.values(),key=lambda p:p['offset'])
+  first=pages['org-example-zz-big']
   self.assertGreater(first['bytes'],32768)
   self.assertTrue(dictionary.startswith(b'<!DOCTYPE html>'),dictionary[:60])
   self.assertTrue(dictionary.rstrip().endswith(b'</html>'))

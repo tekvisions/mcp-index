@@ -58,12 +58,8 @@ class DeprecatedRedirects(unittest.TestCase):
         return path
 
     def pages(self, out):
-        func = out / '.vercel/output/functions/details.func'
-        pages = json.loads((func / 'pages.json').read_text()); pack = (func / 'pages.bin').read_bytes(); dictionary = (func / 'dictionary.bin').read_bytes()
-        def body(slug):
-            row = pages[slug]; d = zlib.decompressobj(-15, zdict=dictionary)
-            return d.decompress(pack[row['offset']:row['offset'] + row['length']]).decode()
-        return pages, body
+        from detail_store import pages_and_body
+        return pages_and_body(out, text=True)
 
     def history(self):
         h = {CANON_SLUG: {'name': CANON, 'title': 'Super Agent OS'}, 'other-old': {'name': 'org.example/other-old', 'title': 'Other'}}
@@ -74,11 +70,16 @@ class DeprecatedRedirects(unittest.TestCase):
         return [record('org.example/keeper'), canonical_record(canon_status), record('org.example/other-old', 'deprecated', 'Superseded by ' + CANON)] + [record(n, old_status, MSG) for n in OLD.values()]
 
     def serve(self, out, urls):
-        func = out / '.vercel/output/functions/details.func'
-        js = ("const f=require(process.argv[1]+'/index.js');const out=[];"
+        from detail_store import handler_path
+        js = ("const f=require(process.argv[1]);const out=[];"
               "for (const [m,u] of JSON.parse(process.argv[2])) {const r={h:{},statusCode:0,setHeader(k,v){this.h[k.toLowerCase()]=v},end(b){out.push([this.statusCode,this.h,b?String(b):''])}};f({method:m,url:u},r);}"
               "console.log(JSON.stringify(out));")
-        return json.loads(subprocess.run(['node', '-e', js, str(func), json.dumps(urls)], capture_output=True, text=True, check=True).stdout)
+        results = []
+        for method, url in urls:
+            slug = url.split('route=', 1)[1] if 'route=' in url else url.split('/s/', 1)[1].strip('/')
+            handler = handler_path(out, slug)
+            results.extend(json.loads(subprocess.run(['node', '-e', js, str(handler), json.dumps([[method, url]])], capture_output=True, text=True, check=True).stdout))
+        return results
 
     def test_reviewed_deprecated_duplicates_redirect_to_the_canonical_page(self):
         manifest, out = self.build(self.records(), self.history())
@@ -131,12 +132,11 @@ class DeprecatedRedirects(unittest.TestCase):
         from verify_release import verify
         _, out = self.build(self.records(), self.history(), 'verify')
         root = out / '.vercel/output'
-        pages = json.loads((root / 'functions/details.func/pages.json').read_text())
+        from detail_store import load, decode
+        pages = load(out)
         files = {str(p.relative_to(root)): p for p in root.rglob('*') if p.is_file()}
-        pack = (root / 'functions/details.func/pages.bin').read_bytes(); dictionary = (root / 'functions/details.func/dictionary.bin').read_bytes()
         def decoded(slug):
-            row = pages[slug]; d = zlib.decompressobj(-15, zdict=dictionary)
-            return d.decompress(pack[row['offset']:row['offset'] + row['length']])
+            return decode(out, slug)
         sec = {'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "frame-ancestors 'none'"}
         target = {'location': 'https://getmcpindex.com/s/' + CANON_SLUG}
         def make(location):

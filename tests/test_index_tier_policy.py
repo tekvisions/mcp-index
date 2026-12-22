@@ -48,13 +48,8 @@ class IndexTierPolicy(unittest.TestCase):
             collect(capture, fetch=lambda _: page, delay=0)
             build(capture, out, repo, signals=root / 'signals.json.gz')
         cls.static = out / '.vercel/output/static'
-        func = out / '.vercel/output/functions/details.func'
-        cls.index = json.loads((func / 'pages.json').read_text())
-        pack = (func / 'pages.bin').read_bytes(); dictionary = (func / 'dictionary.bin').read_bytes()
-
-        def body(slug):
-            row = cls.index[slug]
-            return zlib.decompressobj(-15, zdict=dictionary).decompress(pack[row['offset']:row['offset'] + row['length']]).decode()
+        from detail_store import pages_and_body
+        cls.index, body = pages_and_body(out, text=True)
         cls.body = staticmethod(body)
         cls.slug = {v['identity']: slug for slug, v in cls.index.items() if v.get('state') == 'current'}
 

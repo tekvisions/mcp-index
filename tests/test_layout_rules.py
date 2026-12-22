@@ -174,9 +174,15 @@ class LayoutRules(unittest.TestCase):
         for p in self.site.rglob("index.html"):
             rel = "/" + str(p.parent.relative_to(self.site)).strip(".") + "/"
             sections[rel.replace("//", "/")] = True
-        # A Vercel build serves /s/<slug> from functions/details.func/pages.json, not from static files.
-        packed = self.site.parent / "functions" / "details.func" / "pages.json"
-        details = set(json.loads(packed.read_text())) if packed.exists() else set()
+        # A Vercel build serves /s/<slug> from sharded detail functions, not from static files.
+        details = set()
+        functions = self.site.parent / "functions"
+        if functions.is_dir():
+            from release_pipeline import load_pages, ReleaseError
+            try:
+                details = set(load_pages(self.site.parent))
+            except ReleaseError:
+                details = set()
         bad = set()
         for path, html in self.pages.items():
             for href in re.findall(r'href="(/[^"#?]*)', html):

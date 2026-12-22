@@ -4,7 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
-const entries = JSON.parse(fs.readFileSync(path.join(__dirname, 'pages.json'), 'utf8'));
+function loadEntries() {
+  const gz = path.join(__dirname, 'pages.json.gz');
+  if (fs.existsSync(gz)) return JSON.parse(zlib.gunzipSync(fs.readFileSync(gz)));
+  return JSON.parse(fs.readFileSync(path.join(__dirname, 'pages.json'), 'utf8'));
+}
+const entries = loadEntries();
 const fd = fs.openSync(path.join(__dirname, 'pages.bin'), 'r');
 const dictionary = fs.readFileSync(path.join(__dirname, 'dictionary.bin'));
 const missing = fs.existsSync(path.join(__dirname, '404.html')) ? fs.readFileSync(path.join(__dirname, '404.html')) : null;
@@ -16,7 +21,7 @@ module.exports = function(req, res) {
   try {url = new URL(String(req.url || ''), 'https://mcp.kymatalabs.com');} catch (_) {res.statusCode=400;return res.end('Invalid URL');}
   const pathname = url.pathname;
   const match = /^\/s\/([a-z0-9-]+)\/?$/.exec(pathname);
-  const rewritten = pathname === '/details' && url.searchParams.getAll('route').length === 1 ? url.searchParams.get('route') : null;
+  const rewritten = /^\/details(?:-[0-9]+)?$/.test(pathname) && url.searchParams.getAll('route').length === 1 ? url.searchParams.get('route') : null;
   const slug = match ? match[1] : (rewritten && /^[a-z0-9-]{1,300}$/.test(rewritten) ? rewritten : null);
   const item = slug && Object.prototype.hasOwnProperty.call(entries, slug) ? entries[slug] : null;
   if (!item) {
@@ -28,7 +33,9 @@ module.exports = function(req, res) {
   // Reviewed successor redirect: a deprecated duplicate answers 301 to the successor's page.
   if (Object.prototype.hasOwnProperty.call(item, 'redirect')) {
     const target = item.redirect;
-    if (typeof target !== 'string' || !/^[a-z0-9-]{1,300}$/.test(target) || target === slug || !Object.prototype.hasOwnProperty.call(entries, target) || Object.prototype.hasOwnProperty.call(entries[target], 'redirect')) {
+    // The successor may live in another detail shard; verify_package already
+    // proved the target exists and is not itself a redirect.
+    if (typeof target !== 'string' || !/^[a-z0-9-]{1,300}$/.test(target) || target === slug || (Object.prototype.hasOwnProperty.call(entries, target) && Object.prototype.hasOwnProperty.call(entries[target], 'redirect'))) {
       res.statusCode=503;res.setHeader('Cache-Control','no-store');return res.end('Saved page unavailable');
     }
     res.statusCode=301;
