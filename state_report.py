@@ -306,7 +306,7 @@ def write(static, data, reports):
         if not isinstance(r.get("transports"), dict):
             continue  # an incomplete stored week keeps its JSON/CSV rows but gets no page
         url = f"{SITE}{BASE}{key}/"
-        title = f"State of the MCP Registry, {_week_label(r).capitalize()} ({_range(r)})" + shell.SUFFIX
+        title = f"State of MCP, Week {int(r['week'].split('-w')[1])} ({_range(r)})" + shell.SUFFIX
         desc = clamp(f"MCP registry statistics for {_week_label(r)}: {r['registry_records']:,} records, {r['listed']:,} active servers, new servers per week, top categories, transports and npm downloads.")
         crumbs = [("Home", SITE + "/"), ("State of the MCP registry", SITE + BASE), (_week_label(r).capitalize(), url)]
         dest = root / key / "index.html"
@@ -315,7 +315,7 @@ def write(static, data, reports):
         urls.append((url, r.get("snapshot_date") or r["week_end"]))
     r = reports[latest_key]
     url = SITE + BASE
-    title = f"State of the MCP Registry: Weekly Report ({_range(r)})" + shell.SUFFIX
+    title = f"State of MCP Weekly ({_range(r)})" + shell.SUFFIX
     desc = clamp(f"Weekly MCP registry report: {r['registry_records']:,} server records, {r['listed']:,} active, {r['new_identities']['this_week']:,} new this week, categories, transports and most downloaded servers.")
     (root / "index.html").write_text(page(title, desc, url, [("Home", SITE + "/"), ("State of the MCP registry", url)], _body(r, reports, True), [_dataset(r, url)]))
     urls.insert(0, (url, r["snapshot_date"]))
