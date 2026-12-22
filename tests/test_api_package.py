@@ -91,9 +91,14 @@ class ApiPackage(unittest.TestCase):
         # (2026-12-06) overflowed the 150 MB packing headroom (MAX_FUNCTION_BYTES - 10 MB)
         # while writing extended detail pages. 220 MB stays 30 MB under Vercel's 250 MB
         # uncompressed Node.js function limit.
-        self.assertEqual(release_pipeline.MAX_PACKAGE_BYTES, 300_000_000)
+        # Run 51121711942 measured 304,044,831 package bytes before gzip+shards.
+        # After that release's 23,149,527-byte index gzips to 7,402,490, the
+        # package is 288,297,794. 400 MB leaves catalog-growth headroom; Vercel
+        # has no total build-output cap while each function stays under 250 MB.
+        self.assertEqual(release_pipeline.MAX_PACKAGE_BYTES, 400_000_000)
         self.assertEqual(release_pipeline.MAX_FUNCTION_BYTES, 220_000_000)
         self.assertLess(232_384_367, release_pipeline.MAX_PACKAGE_BYTES - 50_000_000)
+        self.assertLess(288_297_794, release_pipeline.MAX_PACKAGE_BYTES - 50_000_000)
         self.assertLess(137_270_669, release_pipeline.MAX_FUNCTION_BYTES)
         self.assertLess(release_pipeline.MAX_FUNCTION_BYTES, 250_000_000)
 

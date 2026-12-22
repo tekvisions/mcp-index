@@ -40,12 +40,8 @@ class PublicationFilter(unittest.TestCase):
             return build(capture, out, self.repo), out
 
     def pages(self, out):
-        func = out / '.vercel/output/functions/details.func'
-        pages = json.loads((func / 'pages.json').read_text()); pack = (func / 'pages.bin').read_bytes(); dictionary = (func / 'dictionary.bin').read_bytes()
-        def body(slug):
-            row = pages[slug]; d = zlib.decompressobj(-15, zdict=dictionary)
-            return d.decompress(pack[row['offset']:row['offset'] + row['length']]).decode()
-        return pages, body
+        from detail_store import pages_and_body
+        return pages_and_body(out, text=True)
 
     def test_only_active_recent_servers_are_listed_and_dropped_routes_are_retained(self):
         records = [record('org.example/fresh'), record('org.example/edge', updated_days=RECENCY_DAYS - 1),

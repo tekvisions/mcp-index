@@ -21,7 +21,7 @@ class DictionaryWindow(unittest.TestCase):
 
  def test_dictionary_leaves_window_room_for_the_shared_head(self):
   dictionary,pages=self.build([near_32kb('org.example/zz-big')]+[server(f'org.example/small-{i}',0) for i in range(3)])
-  first=min(pages.values(),key=lambda p:p['offset'])
+  first=pages['org-example-zz-big']
   self.assertGreater(first['bytes'],release_pipeline.DICT_PAGE_MAX,'fixture must render a first page between the cap and 32 KB')
   self.assertLessEqual(first['bytes'],32768)
   self.assertLessEqual(len(dictionary),release_pipeline.DICT_PAGE_MAX,len(dictionary))

@@ -2,7 +2,7 @@
 Read-only, HTTPS, no redirects, bounded response sizes and sequential requests.
 """
 import argparse,datetime,hashlib,json,pathlib,time,urllib.error,urllib.parse,urllib.request
-from release_pipeline import verify_package,ReleaseError
+from release_pipeline import verify_package,ReleaseError,load_pages
 MAX_BODY=65_000_000
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*a,**k):raise ReleaseError('Unexpected release redirect')
@@ -38,7 +38,7 @@ def verify(out,base,receipt,all_historical=False,fetcher=fetch,delay=.15,sleeper
  m=verify_package(out);u=urllib.parse.urlsplit(base)
  if u.scheme!='https' or u.username or u.password or u.port not in (None,443) or u.path not in ('','/') or u.query or u.fragment:raise ReleaseError('Invalid release origin')
  if u.hostname!='getmcpindex.com' and not (u.hostname or '').endswith('-techtalevisions-projects.vercel.app'):raise ReleaseError('Unapproved release host')
- root=out/'.vercel/output';files={x['path']:x for x in m['files']};routes=json.loads((root/'functions/details.func/pages.json').read_text())
+ root=out/'.vercel/output';files={x['path']:x for x in m['files']};routes=load_pages(root)
  observations=[];result={'schema_version':1,'origin':base,'started_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'package_sha256':hashlib.sha256((out/'package-manifest.json').read_bytes()).hexdigest(),'all_historical':all_historical,'candidate_policy':'Each candidate response must retain provider noindex; this is crawler exclusion, not access authentication.','status':'failed','observations':observations}
  def check(path,expected=None,method='GET',status=200):
   attempts=SETTLE_ATTEMPTS if u.hostname=='getmcpindex.com' else 1

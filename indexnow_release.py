@@ -67,11 +67,14 @@ def _rank(url):
 
 
 def content_hashes(package, urls):
-    """sha256 per URL: static HTML from the package, packed detail pages from pages.json."""
+    """sha256 per URL: static HTML from the package, packed detail pages from the shard indexes."""
+    from release_pipeline import load_pages, ReleaseError
     out_dir = pathlib.Path(package) / ".vercel/output"
     static = out_dir / "static"
-    pages_file = out_dir / "functions/details.func/pages.json"
-    packed = json.loads(pages_file.read_text()) if pages_file.exists() else {}
+    try:
+        packed = load_pages(out_dir)
+    except (ReleaseError, OSError, ValueError):
+        packed = {}
     hashes = {}
     for url in urls:
         path = url.split(HOST, 1)[-1] or "/"
