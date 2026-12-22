@@ -89,7 +89,9 @@ def write(static, data, hub_urls, recency_days, indexable_days, min_description)
     _schema_feed(static, hub_urls, day)
     _openapi(static, day)
     (static / ".well-known").mkdir(exist_ok=True)
-    (static / ".well-known/tdmrep.json").write_text(json.dumps([{"location": "/", "tdm-reservation": 0}], indent=2) + "\n")
+    tdmrep = json.dumps([{"location": "/", "tdm-reservation": 0}], indent=2) + "\n"
+    (static / ".well-known/tdmrep.json").write_text(tdmrep)
+    (static / "tdmrep.json").write_text(tdmrep)
     rsl = json.dumps({
         "@context": "https://schema.org", "@type": "CreativeWork", "name": "getmcpindex content reuse notice",
         "url": SITE + "/rsl.json", "license": SITE + "/terms/#reuse",

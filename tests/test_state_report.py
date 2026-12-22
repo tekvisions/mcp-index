@@ -1,5 +1,5 @@
 """Weekly "State of the MCP registry" report: every number comes from the snapshot rows and route history."""
-import csv, io, json, pathlib, re, tempfile, unittest
+import csv, datetime, html, io, json, pathlib, re, tempfile, unittest
 
 import state_report
 
@@ -209,6 +209,80 @@ class Write(unittest.TestCase):
         allowed |= {f"{100 * n / r['listed']:.1f}" for _, n in r["package_types"]}
         stray = [n.rstrip(".,") for n in re.findall(r"\d[\d,.]*", text) if n.rstrip(".,") not in allowed]
         self.assertEqual(stray, [], "every figure on the page must come from the persisted report")
+
+
+def _decoded_title(page):
+    return html.unescape(re.search(r"<title>(.*?)</title>", page).group(1))
+
+
+def _decoded_description(page):
+    return html.unescape(re.search(r'<meta name="description" content="(.*?)">', page).group(1))
+
+
+def _report_for_week(base, key):
+    start, end = state_report.week_bounds(key)
+    report = dict(base, week=key, week_start=start, week_end=end, snapshot_date=start, snapshot=start + "T09:00:00+00:00")
+    return report
+
+
+class TitleLength(unittest.TestCase):
+    """Decoded <title> tags on /state-of-mcp/ pages must stay within 60 characters."""
+
+    def setUp(self):
+        data, routes = fixture()
+        self.data = data
+        self.base = state_report.compute(data, routes)
+
+    def _write(self, reports):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        static = pathlib.Path(tmp.name)
+        state_report.write(static, self.data, reports)
+        return static
+
+    def _assert_page_contract(self, page, label):
+        title = _decoded_title(page)
+        desc = _decoded_description(page)
+        self.assertLessEqual(len(title), 60, f"{label}: {title!r} is {len(title)} chars")
+        self.assertEqual(title.lower().count("getmcpindex"), 1, title)
+        self.assertIn("<h1>State of the MCP registry</h1>", page)
+        self.assertTrue(120 <= len(desc) <= 160, f"{label}: description is {len(desc)} chars: {desc}")
+
+    def test_latest_and_weekly_pages_keep_titles_within_60_chars(self):
+        reports = {
+            "2026-w50": _report_for_week(self.base, "2026-w50"),
+            "2026-w51": _report_for_week(self.base, "2026-w51"),
+        }
+        static = self._write(reports)
+        self._assert_page_contract((static / "state-of-mcp/index.html").read_text(), "/state-of-mcp/")
+        self._assert_page_contract((static / "state-of-mcp/2026-w51/index.html").read_text(), "/state-of-mcp/2026-w51/")
+        self._assert_page_contract((static / "state-of-mcp/2026-w50/index.html").read_text(), "/state-of-mcp/2026-w50/")
+
+    def test_worst_case_cross_month_and_cross_year_titles_stay_within_60_chars(self):
+        # Longest _range() forms: "Sep 28–Oct 4, 2026" and "Dec 28–Jan 3, 2027".
+        for key in ("2026-w40", "2026-w53"):
+            reports = {key: _report_for_week(self.base, key)}
+            static = self._write(reports)
+            latest = (static / "state-of-mcp/index.html").read_text()
+            weekly = (static / f"state-of-mcp/{key}/index.html").read_text()
+            self._assert_page_contract(latest, f"/state-of-mcp/ ({key})")
+            self._assert_page_contract(weekly, f"/state-of-mcp/{key}/")
+            rng = state_report._range(reports[key])
+            self.assertIn(rng, latest)
+            self.assertIn(rng, weekly)
+
+    def test_every_iso_week_title_stays_within_60_chars(self):
+        for year in range(2024, 2033):
+            for week in range(1, 54):
+                try:
+                    datetime.date.fromisocalendar(year, week, 1)
+                except ValueError:
+                    continue
+                key = f"{year}-w{week:02d}"
+                reports = {key: _report_for_week(self.base, key)}
+                static = self._write(reports)
+                self._assert_page_contract((static / "state-of-mcp/index.html").read_text(), f"/state-of-mcp/ ({key})")
+                self._assert_page_contract((static / f"state-of-mcp/{key}/index.html").read_text(), f"/state-of-mcp/{key}/")
 
 
 if __name__ == "__main__":

@@ -30,6 +30,14 @@ class AITrainingPolicyTest(unittest.TestCase):
         self.assertIn("ai-train=yes", robots)
         self.assertEqual(self._json(".well-known/tdmrep.json"), [{"location": "/", "tdm-reservation": 0}])
 
+    def test_root_tdmrep_json_matches_well_known(self):
+        well_known = self._json(".well-known/tdmrep.json")
+        root = self._json("tdmrep.json")
+        self.assertEqual(well_known, [{"location": "/", "tdm-reservation": 0}])
+        self.assertEqual(root, well_known)
+        self.assertEqual(root[0]["tdm-reservation"], 0)
+        self.assertEqual((self.static / "tdmrep.json").read_text(), (self.static / ".well-known/tdmrep.json").read_text())
+
     def test_rsl_json_allows_training_on_both_paths(self):
         rsl = self._json("rsl.json")
         self.assertEqual(rsl["ai"]["training"], "allowed")
