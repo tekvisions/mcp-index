@@ -93,6 +93,15 @@ class MobileSearch(unittest.TestCase):
         self.assertIn("-webkit-line-clamp:2", text)
         self.assertRegex(text, r"@media\(max-width:820px\)\{[^}]*\.chip\{min-height:44px\}")
 
+    def test_open_mobile_menu_uses_an_opaque_surface(self):
+        """The dropdown sits outside .hd, so a translucent --hd fill lets page content bleed through."""
+        text = css()
+        rule = re.search(r"\.hd\.menu-open \.nav\{([^}]*)\}", text)
+        self.assertIsNotNone(rule, "mobile open-menu rule is missing")
+        body = rule.group(1)
+        self.assertIn("background:var(--bg)", body)
+        self.assertNotIn("background:var(--hd)", body)
+
 
 class ServerPage(unittest.TestCase):
     def test_new_badge_is_outside_the_heading_and_title(self):
