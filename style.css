@@ -254,7 +254,7 @@ a.kbar{color:inherit}
 .termlog .ok{color:#34D399}
 .termlog .pr{color:#FF6B2C}
 .srv h1{font-size:52px}
-@media(max-width:640px){.tt button{width:44px;height:44px}.hd.menu-open .nav{display:flex;flex-direction:column;position:absolute;left:0;right:0;top:60px;background:var(--hd);padding:8px 16px 16px;border-bottom:1px solid var(--line);z-index:30}.srv h1{font-size:44px}}
+@media(max-width:640px){.tt button{width:44px;height:44px}.hd.menu-open .nav{display:flex;flex-direction:column;position:absolute;left:0;right:0;top:60px;background:var(--bg);box-shadow:var(--shadow);padding:8px 16px 16px;border-bottom:1px solid var(--line);z-index:30}.srv h1{font-size:44px}}
 time{white-space:nowrap}
 @media(max-width:820px){html.is-searching .filterbar,html.is-searching .cat-browse{display:none}}
 @media(max-width:820px){.filters,.toggles{flex-wrap:nowrap;overflow-x:auto}}
