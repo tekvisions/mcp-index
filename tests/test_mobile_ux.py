@@ -102,6 +102,36 @@ class MobileSearch(unittest.TestCase):
         self.assertIn("background:var(--bg)", body)
         self.assertNotIn("background:var(--hd)", body)
 
+    def test_home_hero_client_pills_wrap_and_search_placeholder_fits(self):
+        """GMI-26: at 390px, .scrollx clips ChatGPT mid-word and the long #hq placeholder clips mid-word."""
+        page = home()
+        hero = page.split('id="home-hero"')[1].split("</section>")[0]
+        pills = re.search(
+            r'<div class="([^"]+)" style="margin-top:16px">\s*'
+            r'<a class="pill ai" href="/claude-code/">Claude Code</a>',
+            hero,
+        )
+        self.assertIsNotNone(pills, "home hero client pills container is missing")
+        classes = pills.group(1).split()
+        self.assertNotIn("scrollx", classes)
+        self.assertIn("chips", classes)
+        self.assertIn(".chips{display:flex;flex-wrap:wrap;gap:8px}", css())
+        for href, label in (
+            ("/claude-code/", "Claude Code"),
+            ("/cursor/", "Cursor"),
+            ("/codex/", "Codex"),
+            ("/chatgpt/", "ChatGPT"),
+            ("/gemini/", "Gemini"),
+            ("/guides/", "Windsurf"),
+        ):
+            self.assertIn(f'<a class="pill ai" href="{href}">{label}</a>', hero)
+        placeholder = re.search(r'<input class="q" id="hq"[^>]*placeholder="([^"]*)"', hero)
+        self.assertIsNotNone(placeholder, "home hero search #hq is missing")
+        text = placeholder.group(1)
+        self.assertLessEqual(len(text), 30, text)
+        self.assertNotRegex(text, r"\b(ble|blende)$")
+        self.assertTrue(text.endswith("…") or text.endswith("..."), text)
+
 
 class ServerPage(unittest.TestCase):
     def test_new_badge_is_outside_the_heading_and_title(self):
