@@ -196,7 +196,7 @@ def make_row(server,meta,now):
       'transport':legacy.transport_of(server),'registries':legacy.registries(server),
       'pkg_ids':{x['registryType']:x['identifier'] for x in packages if isinstance(x.get('registryType'),str) and isinstance(x.get('identifier'),str)},
       'packages':packages,'remotes':remotes,'repository':legacy.repository_for(name,server.get('repository')),
-      'website':legacy.safe_url(server.get('websiteUrl')),'published_at':published,'updated_at':updated,'is_latest':True,'updated_days':round(max(0,days),1) if days is not None else None,
+      'website':legacy.website_for(name,server.get('websiteUrl')),'published_at':published,'updated_at':updated,'is_latest':True,'updated_days':round(max(0,days),1) if days is not None else None,
       'health':'unknown' if days is None else 'active' if days<=30 else 'maintained' if days<=120 else 'stale','is_new':pd is not None and 0<=pd<=7,
       'category':legacy.category_for(name,title,desc)}
  legacy.apply_listing_overrides(row)

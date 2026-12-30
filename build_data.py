@@ -158,6 +158,22 @@ TOOL_OVERRIDES = {
     ],
 }
 
+# Publisher-confirmed display names, keyed by registry name. Applied on every
+# rebuild so the daily registry re-sync cannot restore a superseded product title.
+# io.github.figranium/figranium-mcp: founder Aser Nasr asked to list the product as
+# Figranium Browsers MCP (2026-12-30). Publisher stays Figranium; the registry
+# identifier and /s/io-github-figranium-figranium-mcp slug stay unchanged.
+TITLE_OVERRIDES = {
+    "io.github.figranium/figranium-mcp": "Figranium Browsers MCP",
+}
+
+# Publisher-confirmed homepages, keyed by registry name. The official registry
+# record for earlier Figranium MCP versions omitted websiteUrl.
+# io.github.figranium/figranium-mcp: founder confirmed https://figranium.dev (2026-12-30).
+WEBSITE_OVERRIDES = {
+    "io.github.figranium/figranium-mcp": "https://figranium.dev",
+}
+
 # Publisher-confirmed third-party attestations, keyed by registry name. These are
 # links to the issuer's own pages, not a getmcpindex safety review.
 # io.github.jakcmencz/sentinel-ir-mcp: Linux Foundation OpenSSF OSPS Baseline Level 1,
@@ -188,11 +204,22 @@ def category_for(name, title, desc):
     return categorize(category_text(title, desc, name))
 
 
+def website_for(name, website_url):
+    """Homepage for a registry record: a publisher-confirmed override if one exists, else websiteUrl."""
+    if name in WEBSITE_OVERRIDES:
+        return WEBSITE_OVERRIDES[name]
+    return safe_url(website_url)
+
+
 def apply_listing_overrides(row):
-    """Apply publisher-confirmed category, tool and certification corrections onto a catalog row."""
+    """Apply publisher-confirmed title, homepage, category, tool and certification corrections onto a catalog row."""
     if not isinstance(row, dict):
         return row
     name = row.get("name")
+    if name in TITLE_OVERRIDES:
+        row["title"] = TITLE_OVERRIDES[name]
+    if name in WEBSITE_OVERRIDES:
+        row["website"] = WEBSITE_OVERRIDES[name]
     if name in CATEGORY_OVERRIDES:
         row["category"] = CATEGORY_OVERRIDES[name]
     tools = tools_for(name, row.get("tools"))
@@ -958,6 +985,8 @@ def _monogram(label):
 def display_name(title, name):
     """Readable server name. Publisher titles that are slug-shaped
     ("playwright-mcp", "mcp_aws_s3-server") become "Playwright MCP"; real titles stay."""
+    if name in TITLE_OVERRIDES:
+        return TITLE_OVERRIDES[name]
     base = re.sub(r"\s+", " ", (title or (name or "server").split("/")[-1])).strip()
     if re.fullmatch(r"[a-z0-9]+(?:\.[a-z0-9]+)+", base):
         return base  # a domain such as "ohmyho.st" is already a name
@@ -1099,6 +1128,10 @@ def seo_description(server, ident=False):
         name = name[:20] + "…" + name[-27:]
     room = max(40, 110 - len(name) - 1) if ident else 110
     desc = re.sub(r"\s+", " ", (server.get("description") or "")).strip().rstrip(".")
+    shown = TITLE_OVERRIDES.get(server.get("name") or "")
+    if shown and shown not in desc:
+        desc = (shown + ". " + desc).strip()
+        room = min(room, 110)
     if len(desc) > room:
         desc = desc[:room - 3]
         desc = desc[:desc.rfind(" ")].rstrip(" ,.;:—-") + "…"
@@ -1912,7 +1945,7 @@ def main():
                             for p in (s.get("packages") or [])
                             if p.get("registryType") and p.get("identifier")},
                 "repository": repository_for(name, s.get("repository")),
-                "website": safe_url(s.get("websiteUrl")),
+                "website": website_for(name, s.get("websiteUrl")),
                 "published_at": meta.get("publishedAt"),
                 "updated_at": meta.get("updatedAt") or meta.get("publishedAt"),
                 "is_latest": bool(meta.get("isLatest")),
