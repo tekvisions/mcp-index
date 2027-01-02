@@ -522,7 +522,7 @@ def build(capture,out,root=ROOT,signals=None):
   (static/'badge/historical/reference.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="20"><title>Historical getmcpindex badge; current registry rank is not asserted</title><rect width="170" height="20" fill="#555"/><text x="8" y="14" fill="white" font-size="11">MCP Index · historical reference</text></svg>')
   for i in range(0,len(historical_badges),25):
    chunk='|'.join(historical_badges[i:i+25])
-   historical_badge_routes.append({'src':'/badge/(?:'+chunk+')\.svg','dest':'/badge/historical/reference.svg'})
+   historical_badge_routes.append({'src':'/badge/(?:'+chunk+')[.]svg','dest':'/badge/historical/reference.svg'})
  day=data['generated_date']
  urls=[(SITE+'/',day)]+[(SITE+'/s/'+x['slug'],(x.get('updated_at') or day)[:10]) for x in data['servers']+data['extended'] if legacy.indexable(x)]+hub_urls
  sitemap_pages.write(static,sitemap_pages.prioritize(urls,data['servers']+data['extended']),day)
